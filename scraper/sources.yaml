@@ -1,152 +1,108 @@
-# Sociétés suivies par Stage Radar.
-#
-# Chaque société a :
-#   name       : nom affiché
-#   structure  : Banque, Boutique, Fonds, Asset manager, Hedge fund, Trading, Broker, Commodities, Marché, Assurance, Audit, Autre
-#   domain     : site de la société (sert au logo)
-#   careers    : page carrière (bouton "Site carrière")
-#   type + paramètres du connecteur :
-#     greenhouse  -> board: identifiant Greenhouse (boards.greenhouse.io/<board>)
-#     lever       -> board: identifiant Lever (jobs.lever.co/<board>)
-#     workday     -> url: https://<tenant>.wdN.myworkdayjobs.com/<site>   (ex. Morgan Stanley)
-#     oracle_hcm  -> host + site_number (JPMorgan)
-#     links       -> urls: pages de recherche + link_pattern: morceau d'URL des offres
-#     intercept   -> urls + response_pattern + champs JSON (Natixis)
-#   all_internships: true si la page ne liste déjà que des stages
-#   verified   : false = pas encore confirmé (si la source reste rouge dans "État des sources", corrige l'adresse)
+# Sociétés suivies par Stage Radar — une ligne par société.
+#   structure : Banque, Boutique, Fonds, Asset manager, Hedge fund, Trading, Broker, Commodities, Marché, Assurance, Audit, Autre
+#   region    : France & Europe, Américaine, Internationale
+#   type      : greenhouse | lever | smartrecruiters | ashby (board: identifiant)
+#               workday (url) | oracle_hcm (host + site_number) | atom (urls: flux)
+#               links (urls + link_pattern, page ouverte dans un navigateur) | html (pareil, sans navigateur)
+#               intercept (Natixis)
+#   all_internships: true si la page ne liste que des stages
+#   verified: false = pas encore confirmé (si la société reste rouge dans « Sociétés », corriger l'adresse)
 
 keywords: [intern, internship, "summer analyst", stage, "off-cycle", trainee]
 
 sources:
 
-  # ================= Banques =================
-  - {name: BNP Paribas, structure: Banque, domain: group.bnpparibas, careers: "https://group.bnpparibas/en/careers/all-job-offers",
-     type: links, all_internships: true, verified: true, link_pattern: "/careers/job-offer/",
-     urls: ["https://group.bnpparibas/en/careers/all-job-offers/trainee-internship?q=global%20markets",
-            "https://group.bnpparibas/en/careers/all-job-offers/trainee-internship?q=sales",
-            "https://group.bnpparibas/en/careers/all-job-offers/trainee-internship?q=trading",
-            "https://group.bnpparibas/en/careers/all-job-offers/trainee-internship?q=structuring",
-            "https://group.bnpparibas/en/careers/all-job-offers/trainee-internship?q=M%26A",
-            "https://group.bnpparibas/en/careers/all-job-offers/trainee-internship?q=asset%20management",
-            "https://group.bnpparibas/en/careers/all-job-offers/trainee-internship?q=corporate%20finance"]}
+# ============ Banques — France & Europe ============
+- {name: BNP Paribas, structure: Banque, region: France & Europe, domain: group.bnpparibas, careers: "https://group.bnpparibas/en/careers/all-job-offers", type: html, all_internships: true, verified: false, link_pattern: "/careers/job-offer/", urls: ["https://group.bnpparibas/en/careers/all-job-offers/trainee-internship?q=global%20markets", "https://group.bnpparibas/en/careers/all-job-offers/trainee-internship?q=sales", "https://group.bnpparibas/en/careers/all-job-offers/trainee-internship?q=trading", "https://group.bnpparibas/en/careers/all-job-offers/trainee-internship?q=structuring", "https://group.bnpparibas/en/careers/all-job-offers/trainee-internship?q=M%26A", "https://group.bnpparibas/en/careers/all-job-offers/trainee-internship?q=asset%20management", "https://group.bnpparibas/en/careers/all-job-offers/trainee-internship?q=corporate%20finance", "https://group.bnpparibas/en/careers/all-job-offers/trainee-internship?q=wealth", "https://group.bnpparibas/en/careers/all-job-offers/trainee-internship?q=research", "https://group.bnpparibas/en/careers/all-job-offers/trainee-internship?q=commodities", "https://group.bnpparibas/en/careers/all-job-offers/trainee-internship?q=capital%20markets", "https://group.bnpparibas/en/careers/all-job-offers/trainee-internship?q=quant"]}
+- {name: Société Générale, structure: Banque, region: France & Europe, domain: societegenerale.com, careers: "https://careers.societegenerale.com", type: links, all_internships: true, verified: true, link_pattern: "/(job-offers|offres-d-emploi)/", urls: ["https://careers.societegenerale.com/en/search?refinementList%5BjobType%5D%5B0%5D=INTERNSHIP", "https://careers.societegenerale.com/en/search?refinementList%5BjobType%5D%5B0%5D=INTERNSHIP&query=market", "https://careers.societegenerale.com/en/search?refinementList%5BjobType%5D%5B0%5D=INTERNSHIP&query=sales", "https://careers.societegenerale.com/en/search?refinementList%5BjobType%5D%5B0%5D=INTERNSHIP&query=finance"]}
+- {name: Natixis, structure: Banque, region: France & Europe, domain: natixis.com, careers: "https://recrutement.natixis.com/en/our-job-offers", type: intercept, verified: true, urls: ["https://recrutement.natixis.com/en/our-job-offers?tax_brands=natixis-cib&external=true"], response_pattern: "/wp-json/bpce/v1/search/jobs", items_path: data.items, title_field: title, link_field: link.url, link_base: "https://recrutement.natixis.com", location_field: localisation}
+- {name: Oddo BHF, structure: Banque, region: France & Europe, domain: oddo-bhf.com, careers: "https://www.oddo-bhf.com/fr/decouvrez-nos-offres-demplois/", type: links, verified: true, link_pattern: "/oddo/fr/offres/", urls: ["https://recrutement.altays-progiciels.com/oddo/"]}
+- {name: Crédit Agricole CIB, structure: Banque, region: France & Europe, domain: ca-cib.com, careers: "https://jobs.ca-cib.com", type: links, verified: false, link_pattern: "/(nos-offres|offre)/[^?]+", urls: ["https://groupecreditagricole.jobs/fr/nos-offres/?entities=ca-cib&contract=stage"]}
+- {name: Deutsche Bank, structure: Banque, region: France & Europe, domain: db.com, careers: "https://careers.db.com", type: workday, verified: false, url: "https://db.wd3.myworkdayjobs.com/DBWebsite"}
+- {name: HSBC, structure: Banque, region: Internationale, domain: hsbc.com, careers: "https://www.hsbc.com/careers", type: workday, verified: false, url: "https://hsbc.wd3.myworkdayjobs.com/External"}
+- {name: UBS, structure: Banque, region: France & Europe, domain: ubs.com, careers: "https://www.ubs.com/careers", type: workday, verified: false, url: "https://ubs.wd3.myworkdayjobs.com/UBS_Graduates_and_Interns"}
+- {name: ING, structure: Banque, region: France & Europe, domain: ing.com, careers: "https://www.ing.jobs", type: workday, verified: false, url: "https://ing.wd3.myworkdayjobs.com/ICSGBLCOR"}
 
-  - {name: Société Générale, structure: Banque, domain: societegenerale.com, careers: "https://careers.societegenerale.com",
-     type: links, all_internships: true, verified: true, link_pattern: "/(job-offers|offres-d-emploi)/",
-     urls: ["https://careers.societegenerale.com/en/search?refinementList%5BjobType%5D%5B0%5D=INTERNSHIP"]}
+# ============ Banques — US / UK / Asie ============
+- {name: J.P. Morgan, structure: Banque, region: Américaine, domain: jpmorganchase.com, careers: "https://careers.jpmorgan.com", type: oracle_hcm, verified: true, host: "https://jpmc.fa.oraclecloud.com", site_number: CX_1001}
+- {name: Goldman Sachs, structure: Banque, region: Américaine, domain: goldmansachs.com, careers: "https://higher.gs.com/campus", type: links, verified: true, link_pattern: "/roles/[0-9]+", urls: ["https://higher.gs.com/campus?page=1", "https://higher.gs.com/campus?page=2", "https://higher.gs.com/campus?page=3", "https://higher.gs.com/campus?page=4", "https://higher.gs.com/campus?page=5", "https://higher.gs.com/campus?page=6", "https://higher.gs.com/campus?page=7", "https://higher.gs.com/campus?page=8", "https://higher.gs.com/campus?page=9", "https://higher.gs.com/campus?page=10", "https://higher.gs.com/campus?page=11", "https://higher.gs.com/campus?page=12"]}
+- {name: Morgan Stanley, structure: Banque, region: Américaine, domain: morganstanley.com, careers: "https://www.morganstanley.com/careers", type: workday, verified: true, url: "https://ms.wd5.myworkdayjobs.com/External"}
+- {name: Jefferies, structure: Banque, region: Américaine, domain: jefferies.com, careers: "https://www.jefferies.com/careers/students-and-graduates", type: atom, verified: true, urls: ["https://jefferies.tal.net/vx/mobile-0/appcentre-1/brand-4/candidate/jobboard/vacancy/2/feed"]}
+- {name: Citi, structure: Banque, region: Américaine, domain: citi.com, careers: "https://jobs.citi.com", type: links, verified: true, link_pattern: "/job/", urls: ["https://jobs.citi.com/search-jobs/summer%20analyst", "https://jobs.citi.com/search-jobs/intern", "https://jobs.citi.com/search-jobs/off-cycle", "https://jobs.citi.com/search-jobs/placement"]}
+- {name: Barclays, structure: Banque, region: France & Europe, domain: barclays.com, careers: "https://search.jobs.barclays/internships", type: links, verified: true, link_pattern: "/job/", urls: ["https://search.jobs.barclays/search-jobs/internship", "https://search.jobs.barclays/search-jobs/summer%20analyst", "https://search.jobs.barclays/search-jobs/off-cycle"]}
+- {name: Bank of America, structure: Banque, region: Américaine, domain: bankofamerica.com, careers: "https://campus.bankofamerica.com", type: links, verified: false, link_pattern: "/job-detail/", urls: ["https://careers.bankofamerica.com/en-us/job-search?ref=search&search=getAllJobs&keywords=intern"]}
+- {name: RBC, structure: Banque, region: Américaine, domain: rbc.com, careers: "https://jobs.rbc.com", type: workday, verified: false, url: "https://rbc.wd3.myworkdayjobs.com/RBCGLOBAL1"}
+- {name: Nomura, structure: Banque, region: Internationale, domain: nomura.com, careers: "https://www.nomura.com/careers", type: workday, verified: false, url: "https://nomura.wd3.myworkdayjobs.com/Nomura_Campus"}
+- {name: MUFG, structure: Banque, region: Internationale, domain: mufg.jp, careers: "https://www.mufgamericas.com/careers", type: workday, verified: false, url: "https://mufgub.wd3.myworkdayjobs.com/MUFG-Careers"}
+- {name: State Street, structure: Banque, region: Américaine, domain: statestreet.com, careers: "https://careers.statestreet.com", type: workday, verified: false, url: "https://statestreet.wd1.myworkdayjobs.com/Global"}
+- {name: Northern Trust, structure: Banque, region: Américaine, domain: northerntrust.com, careers: "https://careers.northerntrust.com", type: workday, verified: false, url: "https://ntrs.wd1.myworkdayjobs.com/northerntrust"}
+- {name: BMO, structure: Banque, region: Américaine, domain: bmo.com, careers: "https://jobs.bmo.com", type: workday, verified: false, url: "https://bmo.wd3.myworkdayjobs.com/External"}
+- {name: TD, structure: Banque, region: Américaine, domain: td.com, careers: "https://jobs.td.com", type: workday, verified: false, url: "https://td.wd3.myworkdayjobs.com/TD_Bank_Careers"}
 
-  - {name: Natixis, structure: Banque, domain: natixis.com, careers: "https://recrutement.natixis.com/en/our-job-offers",
-     type: intercept, verified: true,
-     urls: ["https://recrutement.natixis.com/en/our-job-offers?tax_brands=natixis-cib&external=true"],
-     response_pattern: "/wp-json/bpce/v1/search/jobs", items_path: data.items, title_field: title,
-     link_field: link.url, link_base: "https://recrutement.natixis.com", location_field: localisation}
+# ============ Boutiques M&A ============
+- {name: Lincoln International, structure: Boutique, region: Américaine, domain: lincolninternational.com, careers: "https://www.lincolninternational.com/careers/", type: greenhouse, board: lincolninternational, verified: true}
+- {name: William Blair, structure: Boutique, region: Américaine, domain: williamblair.com, careers: "https://www.williamblair.com/careers", type: greenhouse, board: williamblair, verified: true}
+- {name: Evercore, structure: Boutique, region: Américaine, domain: evercore.com, careers: "https://www.evercore.com/careers/", type: workday, verified: false, url: "https://evercore.wd1.myworkdayjobs.com/Evercore_Campus_Careers"}
+- {name: Houlihan Lokey, structure: Boutique, region: Américaine, domain: hl.com, careers: "https://hl.com/careers/", type: workday, verified: false, url: "https://hl.wd1.myworkdayjobs.com/Campus"}
 
-  - {name: J.P. Morgan, structure: Banque, domain: jpmorganchase.com, careers: "https://careers.jpmorgan.com",
-     type: oracle_hcm, verified: true, host: "https://jpmc.fa.oraclecloud.com", site_number: CX_1001}
+# ============ Asset managers / Fonds ============
+- {name: BlackRock, structure: Asset manager, region: Américaine, domain: blackrock.com, careers: "https://careers.blackrock.com", type: links, verified: true, link_pattern: "/job/", urls: ["https://careers.blackrock.com/search-jobs/intern", "https://careers.blackrock.com/search-jobs/summer%20internship"]}
+- {name: PIMCO, structure: Asset manager, region: Américaine, domain: pimco.com, careers: "https://www.pimco.com/careers", type: workday, verified: false, url: "https://pimco.wd1.myworkdayjobs.com/pimco-careers"}
+- {name: Franklin Templeton, structure: Asset manager, region: Américaine, domain: franklintempleton.com, careers: "https://www.franklintempleton.com/careers", type: workday, verified: false, url: "https://franklintempleton.wd5.myworkdayjobs.com/Primary-External-1"}
+- {name: Invesco, structure: Asset manager, region: Américaine, domain: invesco.com, careers: "https://careers.invesco.com", type: workday, verified: false, url: "https://invesco.wd1.myworkdayjobs.com/IVZ"}
+- {name: Capital Group, structure: Asset manager, region: Américaine, domain: capitalgroup.com, careers: "https://www.capitalgroup.com/about-us/careers.html", type: workday, verified: false, url: "https://capgroup.wd1.myworkdayjobs.com/capitalgroupcareers"}
+- {name: Blackstone, structure: Fonds, region: Américaine, domain: blackstone.com, careers: "https://www.blackstone.com/careers/", type: workday, verified: false, url: "https://blackstone.wd1.myworkdayjobs.com/Blackstone_Campus_Careers"}
+- {name: KKR, structure: Fonds, region: Américaine, domain: kkr.com, careers: "https://www.kkr.com/careers", type: workday, verified: false, url: "https://kkr.wd1.myworkdayjobs.com/KKR"}
+- {name: Tikehau Capital, structure: Fonds, region: France & Europe, domain: tikehaucapital.com, careers: "https://www.tikehaucapital.com/fr/careers", type: smartrecruiters, board: tikehaucapital, verified: true}
+- {name: Capza, structure: Fonds, region: France & Europe, domain: capza.co, careers: "https://www.capza.co/careers/", type: smartrecruiters, board: capza, verified: true}
 
-  - {name: Morgan Stanley, structure: Banque, domain: morganstanley.com, careers: "https://www.morganstanley.com/careers",
-     type: workday, verified: true, url: "https://ms.wd5.myworkdayjobs.com/External"}
+# ============ Brokers / marchés ============
+- {name: Kepler Cheuvreux, structure: Broker, region: France & Europe, domain: keplercheuvreux.com, careers: "https://keplercheuvreux.teamtailor.com/jobs", type: links, verified: true, link_pattern: "/jobs/[0-9]+", urls: ["https://keplercheuvreux.teamtailor.com/jobs"]}
+- {name: TP ICAP, structure: Broker, region: France & Europe, domain: tpicap.com, careers: "https://www.tpicap.com/tpicap/careers", type: smartrecruiters, board: tpicap, verified: true}
+- {name: Tradition, structure: Broker, region: France & Europe, domain: tradition.com, careers: "https://www.tradition.com/careers", type: smartrecruiters, board: tradition, verified: true}
+- {name: Clear Street, structure: Broker, region: Américaine, domain: clearstreet.io, careers: "https://clearstreet.io/careers", type: greenhouse, board: clearstreet, verified: true}
 
-  - {name: Citi, structure: Banque, domain: citi.com, careers: "https://jobs.citi.com",
-     type: links, verified: true, link_pattern: "/job/",
-     urls: ["https://jobs.citi.com/search-jobs/summer%20analyst", "https://jobs.citi.com/search-jobs/intern", "https://jobs.citi.com/search-jobs/off-cycle"]}
+# ============ Trading / market makers ============
+- {name: Jane Street, structure: Trading, region: Américaine, domain: janestreet.com, careers: "https://www.janestreet.com/join-jane-street/", type: greenhouse, board: janestreet, verified: true}
+- {name: IMC, structure: Trading, region: France & Europe, domain: imc.com, careers: "https://www.imc.com/eu/careers", type: greenhouse, board: imc, verified: true}
+- {name: Jump Trading, structure: Trading, region: Américaine, domain: jumptrading.com, careers: "https://www.jumptrading.com/careers/", type: greenhouse, board: jumptrading, verified: true}
+- {name: Akuna Capital, structure: Trading, region: Américaine, domain: akunacapital.com, careers: "https://akunacapital.com/careers", type: greenhouse, board: akunacapital, verified: true}
+- {name: DRW, structure: Trading, region: Américaine, domain: drw.com, careers: "https://drw.com/work-at-drw/", type: greenhouse, board: drweng, verified: true}
+- {name: Five Rings, structure: Trading, region: Américaine, domain: fiverings.com, careers: "https://fiverings.com/careers/", type: greenhouse, board: fiveringsllc, verified: true}
+- {name: Tower Research, structure: Trading, region: Américaine, domain: tower-research.com, careers: "https://www.tower-research.com/open-positions", type: greenhouse, board: towerresearchcapital, verified: true}
+- {name: Virtu, structure: Trading, region: Américaine, domain: virtu.com, careers: "https://www.virtu.com/careers/", type: greenhouse, board: virtu, verified: true}
+- {name: Flow Traders, structure: Trading, region: France & Europe, domain: flowtraders.com, careers: "https://www.flowtraders.com/careers", type: greenhouse, board: flowtraders, verified: true}
+- {name: DV Trading, structure: Trading, region: Américaine, domain: dvtrading.co, careers: "https://www.dvtrading.co/careers", type: greenhouse, board: dvtrading, verified: true}
+- {name: Chicago Trading Company, structure: Trading, region: Américaine, domain: chicagotrading.com, careers: "https://www.chicagotrading.com/careers", type: greenhouse, board: chicagotrading, verified: true}
+- {name: Belvedere Trading, structure: Trading, region: Américaine, domain: belvederetrading.com, careers: "https://www.belvederetrading.com/careers", type: lever, board: belvederetrading, verified: true}
+- {name: Gelber Group, structure: Trading, region: Américaine, domain: gelbergroup.com, careers: "https://www.gelbergroup.com/careers", type: greenhouse, board: gelbergroup, verified: true}
+- {name: Geneva Trading, structure: Trading, region: Américaine, domain: genevatrading.com, careers: "https://genevatrading.com/careers/", type: greenhouse, board: genevatrading, verified: true}
+- {name: TransMarket Group, structure: Trading, region: Américaine, domain: transmarketgroup.com, careers: "https://www.transmarketgroup.com/careers", type: greenhouse, board: transmarketgroup, verified: true}
+- {name: Wincent, structure: Trading, region: France & Europe, domain: wincent.com, careers: "https://www.wincent.com/careers", type: ashby, board: wincent, verified: true}
+- {name: Keyrock, structure: Trading, region: France & Europe, domain: keyrock.com, careers: "https://keyrock.com/careers/", type: ashby, board: keyrock, verified: true}
+- {name: B2C2, structure: Trading, region: France & Europe, domain: b2c2.com, careers: "https://www.b2c2.com/careers", type: greenhouse, board: b2c2, verified: true}
+- {name: Flowdesk, structure: Trading, region: France & Europe, domain: flowdesk.co, careers: "https://www.flowdesk.co/careers", type: greenhouse, board: flowdesk, verified: true}
+- {name: Amber Group, structure: Trading, region: Internationale, domain: ambergroup.io, careers: "https://jobs.lever.co/ambergroup", type: lever, board: ambergroup, verified: true}
 
-  - {name: Barclays, structure: Banque, domain: barclays.com, careers: "https://search.jobs.barclays/internships",
-     type: links, verified: true, link_pattern: "/job/",
-     urls: ["https://search.jobs.barclays/search-jobs/internship", "https://search.jobs.barclays/search-jobs/summer%20analyst"]}
+# ============ Hedge funds ============
+- {name: Point72, structure: Hedge fund, region: Américaine, domain: point72.com, careers: "https://careers.point72.com", type: greenhouse, board: point72, verified: true}
+- {name: Schonfeld, structure: Hedge fund, region: Américaine, domain: schonfeld.com, careers: "https://www.schonfeld.com/careers/", type: greenhouse, board: schonfeld, verified: true}
+- {name: Squarepoint Capital, structure: Hedge fund, region: France & Europe, domain: squarepoint-capital.com, careers: "https://www.squarepoint-capital.com/careers", type: greenhouse, board: squarepointcapital, verified: true}
+- {name: Man Group, structure: Hedge fund, region: France & Europe, domain: man.com, careers: "https://www.man.com/careers", type: greenhouse, board: mangroup, verified: true}
+- {name: AQR, structure: Hedge fund, region: Américaine, domain: aqr.com, careers: "https://careers.aqr.com", type: greenhouse, board: aqr, verified: true}
+- {name: Capital Fund Management, structure: Hedge fund, region: France & Europe, domain: cfm.com, careers: "https://www.cfm.com/careers/", type: greenhouse, board: cfm, verified: true}
+- {name: WorldQuant, structure: Hedge fund, region: Américaine, domain: worldquant.com, careers: "https://www.worldquant.com/career-listing/", type: greenhouse, board: worldquant, verified: true}
+- {name: ExodusPoint, structure: Hedge fund, region: Américaine, domain: exoduspoint.com, careers: "https://www.exoduspoint.com/careers", type: greenhouse, board: exoduspoint, verified: true}
+- {name: Voleon Group, structure: Hedge fund, region: Américaine, domain: voleon.com, careers: "https://voleon.com/careers", type: ashby, board: voleon, verified: true}
+- {name: Viking Global Investors, structure: Hedge fund, region: Américaine, domain: vikingglobal.com, careers: "https://www.vikingglobal.com/careers", type: greenhouse, board: vikingglobalinvestors, verified: true}
+- {name: Aquatic Capital Management, structure: Hedge fund, region: Américaine, domain: aquaticcapital.com, careers: "https://aquaticcapital.com/careers", type: greenhouse, board: aquaticcapitalmanagement, verified: true}
 
-  - {name: Goldman Sachs, structure: Banque, domain: goldmansachs.com, careers: "https://higher.gs.com",
-     type: links, verified: false, link_pattern: "/roles/",
-     urls: ["https://higher.gs.com/results?EXPERIENCE_LEVEL=Summer%20Analyst&sort=POSTED_DATE",
-            "https://higher.gs.com/results?EXPERIENCE_LEVEL=Off-Cycle%20Intern&sort=POSTED_DATE"]}
+# ============ Crypto / fintech ============
+- {name: Coinbase, structure: Autre, region: Américaine, domain: coinbase.com, careers: "https://www.coinbase.com/careers", type: greenhouse, board: coinbase, verified: true}
+- {name: Robinhood, structure: Autre, region: Américaine, domain: robinhood.com, careers: "https://careers.robinhood.com", type: greenhouse, board: robinhood, verified: true}
+- {name: Galaxy Digital, structure: Autre, region: Américaine, domain: galaxy.com, careers: "https://www.galaxy.com/careers", type: greenhouse, board: galaxydigitalservices, verified: true}
 
-  - {name: Bank of America, structure: Banque, domain: bankofamerica.com, careers: "https://campus.bankofamerica.com",
-     type: links, verified: false, link_pattern: "/job-detail/",
-     urls: ["https://careers.bankofamerica.com/en-us/job-search?ref=search&search=getAllJobs&keywords=intern"]}
-
-  - {name: Crédit Agricole CIB, structure: Banque, domain: ca-cib.com, careers: "https://jobs.ca-cib.com",
-     type: links, verified: false, link_pattern: "/(nos-offres|offre)/[^?]+",
-     urls: ["https://groupecreditagricole.jobs/fr/nos-offres/?entities=ca-cib&contract=stage"]}
-
-  # ================= Asset managers =================
-  - {name: BlackRock, structure: Asset manager, domain: blackrock.com, careers: "https://careers.blackrock.com",
-     type: links, verified: true, link_pattern: "/job/",
-     urls: ["https://careers.blackrock.com/search-jobs/intern", "https://careers.blackrock.com/search-jobs/summer%20internship"]}
-
-  # ================= Brokers / boutiques =================
-  - {name: Kepler Cheuvreux, structure: Broker, domain: keplercheuvreux.com, careers: "https://keplercheuvreux.teamtailor.com/jobs",
-     type: links, verified: true, link_pattern: "/jobs/[0-9]+",
-     urls: ["https://keplercheuvreux.teamtailor.com/jobs?query=stage", "https://keplercheuvreux.teamtailor.com/jobs?query=intern"]}
-
-  - {name: Lincoln International, structure: Boutique, domain: lincolninternational.com, careers: "https://www.lincolninternational.com/careers/",
-     type: greenhouse, board: lincolninternational, verified: true}
-
-  - {name: William Blair, structure: Boutique, domain: williamblair.com, careers: "https://www.williamblair.com/careers",
-     type: greenhouse, board: williamblair, verified: true}
-
-  - {name: Clear Street, structure: Broker, domain: clearstreet.io, careers: "https://clearstreet.io/careers",
-     type: greenhouse, board: clearstreet, verified: true}
-
-  # ================= Trading / market makers =================
-  - {name: Jane Street, structure: Trading, domain: janestreet.com, careers: "https://www.janestreet.com/join-jane-street/",
-     type: greenhouse, board: janestreet, verified: true}
-  - {name: IMC, structure: Trading, domain: imc.com, careers: "https://www.imc.com/eu/careers",
-     type: greenhouse, board: imc, verified: true}
-  - {name: Jump Trading, structure: Trading, domain: jumptrading.com, careers: "https://www.jumptrading.com/careers/",
-     type: greenhouse, board: jumptrading, verified: true}
-  - {name: Akuna Capital, structure: Trading, domain: akunacapital.com, careers: "https://akunacapital.com/careers",
-     type: greenhouse, board: akunacapital, verified: true}
-  - {name: DRW, structure: Trading, domain: drw.com, careers: "https://drw.com/work-at-drw/",
-     type: greenhouse, board: drweng, verified: true}
-  - {name: Five Rings, structure: Trading, domain: fiverings.com, careers: "https://fiverings.com/careers/",
-     type: greenhouse, board: fiveringsllc, verified: true}
-  - {name: Tower Research, structure: Trading, domain: tower-research.com, careers: "https://www.tower-research.com/open-positions",
-     type: greenhouse, board: towerresearchcapital, verified: true}
-  - {name: Virtu, structure: Trading, domain: virtu.com, careers: "https://www.virtu.com/careers/",
-     type: greenhouse, board: virtu, verified: true}
-  - {name: Flow Traders, structure: Trading, domain: flowtraders.com, careers: "https://www.flowtraders.com/careers",
-     type: greenhouse, board: flowtraders, verified: true}
-  - {name: DV Trading, structure: Trading, domain: dvtrading.co, careers: "https://www.dvtrading.co/careers",
-     type: greenhouse, board: dvtrading, verified: true}
-  - {name: Gelber Group, structure: Trading, domain: gelbergroup.com, careers: "https://www.gelbergroup.com/careers",
-     type: greenhouse, board: gelbergroup, verified: true}
-  - {name: Geneva Trading, structure: Trading, domain: genevatrading.com, careers: "https://genevatrading.com/careers/",
-     type: greenhouse, board: genevatrading, verified: true}
-  - {name: TransMarket Group, structure: Trading, domain: transmarketgroup.com, careers: "https://www.transmarketgroup.com/careers",
-     type: greenhouse, board: transmarketgroup, verified: true}
-  - {name: Flowdesk, structure: Trading, domain: flowdesk.co, careers: "https://www.flowdesk.co/careers",
-     type: greenhouse, board: flowdesk, verified: true}
-  - {name: Amber Group, structure: Trading, domain: ambergroup.io, careers: "https://jobs.lever.co/ambergroup",
-     type: lever, board: ambergroup, verified: true}
-
-  # ================= Hedge funds =================
-  - {name: Point72, structure: Hedge fund, domain: point72.com, careers: "https://careers.point72.com",
-     type: greenhouse, board: point72, verified: true}
-  - {name: Schonfeld, structure: Hedge fund, domain: schonfeld.com, careers: "https://www.schonfeld.com/careers/",
-     type: greenhouse, board: schonfeld, verified: true}
-  - {name: Squarepoint Capital, structure: Hedge fund, domain: squarepoint-capital.com, careers: "https://www.squarepoint-capital.com/careers",
-     type: greenhouse, board: squarepointcapital, verified: true}
-  - {name: Man Group, structure: Hedge fund, domain: man.com, careers: "https://www.man.com/careers",
-     type: greenhouse, board: mangroup, verified: true}
-  - {name: AQR, structure: Hedge fund, domain: aqr.com, careers: "https://careers.aqr.com",
-     type: greenhouse, board: aqr, verified: true}
-  - {name: Capital Fund Management, structure: Hedge fund, domain: cfm.com, careers: "https://www.cfm.com/careers/",
-     type: greenhouse, board: cfm, verified: true}
-  - {name: WorldQuant, structure: Hedge fund, domain: worldquant.com, careers: "https://www.worldquant.com/career-listing/",
-     type: greenhouse, board: worldquant, verified: true}
-  - {name: Viking Global Investors, structure: Hedge fund, domain: vikingglobal.com, careers: "https://www.vikingglobal.com/careers",
-     type: greenhouse, board: vikingglobalinvestors, verified: true}
-  - {name: Aquatic Capital Management, structure: Hedge fund, domain: aquaticcapital.com, careers: "https://aquaticcapital.com/careers",
-     type: greenhouse, board: aquaticcapitalmanagement, verified: true}
-
-  # ================= Crypto / fintech =================
-  - {name: Coinbase, structure: Autre, domain: coinbase.com, careers: "https://www.coinbase.com/careers",
-     type: greenhouse, board: coinbase, verified: true}
-  - {name: Robinhood, structure: Autre, domain: robinhood.com, careers: "https://careers.robinhood.com",
-     type: greenhouse, board: robinhood, verified: true}
-  - {name: Galaxy Digital, structure: Autre, domain: galaxy.com, careers: "https://www.galaxy.com/careers",
-     type: greenhouse, board: galaxydigitalservices, verified: true}
-
-  # ================= Commodities =================
-  - {name: TotalEnergies Trading, structure: Commodities, domain: totalenergies.com, careers: "https://jobs.totalenergies.com",
-     type: links, verified: false, link_pattern: "/JobDetail/",
-     urls: ["https://jobs.totalenergies.com/en_US/careers/SearchJobs/trading%20intern"]}
+# ============ Commodities ============
+- {name: Vitol, structure: Commodities, region: Internationale, domain: vitol.com, careers: "https://www.vitol.com/careers/", type: smartrecruiters, board: vitol, verified: true}
+- {name: TotalEnergies Trading, structure: Commodities, region: France & Europe, domain: totalenergies.com, careers: "https://jobs.totalenergies.com", type: links, verified: false, link_pattern: "/JobDetail/", urls: ["https://jobs.totalenergies.com/en_US/careers/SearchJobs/trading%20intern"]}
+- {name: Bunge, structure: Commodities, region: Internationale, domain: bunge.com, careers: "https://jobs.bunge.com", type: workday, verified: false, url: "https://bunge.wd1.myworkdayjobs.com/Bunge_Careers"}
