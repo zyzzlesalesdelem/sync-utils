@@ -1,0 +1,419 @@
+"""Stage Radar - récupère les offres de stage sur les sites carrières et met à jour site/offers.json.
+
+Lancement :  python scraper/scrape.py                # toutes les sociétés
+             python scraper/scrape.py "Jane Street"  # une seule (pour tester)
+"""
+from __future__ import annotations
+
+import asyncio
+import hashlib
+import json
+import os
+import re
+import sys
+import urllib.parse
+import urllib.request
+from datetime import datetime, timedelta, timezone
+from pathlib import Path
+
+import yaml
+
+ROOT = Path(__file__).resolve().parent.parent
+SOURCES_FILE = ROOT / "scraper" / "sources.yaml"
+OFFERS_FILE = ROOT / "site" / "offers.json"
+UA = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0 Safari/537.36"
+MISSING_RUNS_BEFORE_REMOVAL = 3
+NOW = datetime.now(timezone.utc)
+
+# ============================================================ classification
+
+INTERN_RE = re.compile(
+    r"\b(intern|interns|internship|internships|stage|stagiaire|trainee|summer analyst|summer associate|"
+    r"summer|off[- ]?cycle|praktikum|praktikant|c[ée]sure|gap year|placement|working student|werkstudent|"
+    r"alternance|alternant|apprenti|apprentice|v\.?i\.?e\.?|insight)\b", re.I)
+NOT_INTERN_RE = re.compile(r"\b(senior|vice president|\bvp\b|director|managing director|head of|lead|principal)\b", re.I)
+
+PROGRAMMES = [
+    ("Summer Associate", r"summer associate"),
+    ("Summer Analyst", r"summer (analyst|intern|internship)|internship program(me)?|\bsummer\b"),
+    ("Off-cycle", r"off[- ]?cycle|placement"),
+    ("Alternance", r"alternan|apprenti|apprentice|work[- ]study"),
+    ("VIE", r"\bv\.?i\.?e\.?\b|volontariat international|international volunteer"),
+    ("Insight", r"\binsight|spring week|discovery"),
+    ("Stage", r"intern|stage|stagiaire|trainee|praktik|c[ée]sure|gap year|working student|werkstudent"),
+]
+PROGRAMMES_RE = [(n, re.compile(rx, re.I)) for n, rx in PROGRAMMES]
+
+DIVISIONS = [
+    ("Quant / Strats", r"\bquant|\bstrats?\b|quantitative|algorithmic|financial engineering|ing[ée]nierie financi"),
+    ("Structuration", r"structur"),
+    ("Capital Markets", r"capital markets|\becm\b|\bdcm\b|syndicat|origination|leveraged finance|acquisition finance"),
+    ("Markets / S&T", r"\bsales\b|trading|trader|\bmarkets?\b|salle des march|market mak|\bs&t\b|ficc|equities|"
+                      r"fixed income|\brates\b|\bfx\b|forex|commodit|derivatives|d[ée]riv[ée]s|broking|broker|vente"),
+    ("Research", r"research|recherche|economist|[ée]conomiste|strategist"),
+    ("M&A", r"\bm&a\b|mergers|fusions|acquisitions|transaction services|corporate finance|financial advisory|restructuring|valuation"),
+    ("Banque d’affaires", r"investment bank|banque d.affaires|\bibd\b|coverage|advisory|corporate banking analyst"),
+    ("Private equity", r"private equity|capital[- ]investissement|venture|\blbo\b|growth equity|private (debt|credit|markets)|infrastructure invest|buyout"),
+    ("Wealth / AM", r"asset manag|gestion d.actifs|portfolio|wealth|patrimoine|private bank|investment manag|fund|investment solutions|\bopcvm\b"),
+    ("Crédit / Corporate banking", r"credit analys|corporate banking|financement|lending|trade finance|project finance|real estate finance"),
+    ("ALM / Trésorerie", r"\balm\b|treasury|tr[ée]sorerie|liquidity|funding"),
+    ("Compliance / KYC", r"compliance|\bkyc\b|\baml\b|conformit|financial crime"),
+]
+DIVISIONS_RE = [(n, re.compile(rx, re.I)) for n, rx in DIVISIONS]
+NON_FRONT = {"Compliance / KYC", "ALM / Trésorerie"}
+
+CITIES = {
+    "Paris": r"paris|la d[ée]fense|puteaux|charenton|montrouge|courbevoie|rueil|neuilly|levallois",
+    "Londres": r"london|londres", "New York": r"new york|\bnyc\b|jersey city", "Genève": r"geneva|gen[èe]ve|nyon",
+    "Zurich": r"z[uü]rich", "Francfort": r"frankfurt|francfort", "Milan": r"milan", "Madrid": r"madrid",
+    "Luxembourg": r"luxembourg", "Bruxelles": r"brussels|bruxelles", "Amsterdam": r"amsterdam", "Lyon": r"\blyon\b",
+    "Monaco": r"monaco", "Dubaï": r"duba[iï]", "Singapour": r"singapore|singapour", "Hong Kong": r"hong kong",
+    "Tokyo": r"tokyo", "Chicago": r"chicago", "Boston": r"boston", "San Francisco": r"san francisco",
+    "Lisbonne": r"lisbon|lisbonne", "Houston": r"houston", "Toronto": r"toronto", "Sydney": r"sydney",
+    "Mumbai": r"mumbai", "Sao Paulo": r"s[ãa]o paulo", "Miami": r"miami", "Dublin": r"dublin", "Stockholm": r"stockholm",
+    "Munich": r"munich|m[üu]nchen", "Austin": r"austin", "Shanghai": r"shanghai", "Abou Dhabi": r"abu dhabi",
+}
+CITIES_RE = [(n, re.compile(rx, re.I)) for n, rx in CITIES.items()]
+YEAR_RE = re.compile(r"\b(202[5-9]|2030)\b")
+
+
+def clean(t: str) -> str:
+    t = re.sub(r"<[^>]+>", " ", t or "")
+    t = t.replace("&amp;", "&").replace("&#039;", "'").replace("&quot;", '"').replace("&nbsp;", " ")
+    return re.sub(r"\s+", " ", t).strip()
+
+
+def first(regexes, text):
+    for name, rx in regexes:
+        if rx.search(text):
+            return name
+    return ""
+
+
+def classify(title: str, extra: str, location: str) -> dict:
+    text = f"{title} {extra}"
+    programme = first(PROGRAMMES_RE, title) or first(PROGRAMMES_RE, extra)
+    division = first(DIVISIONS_RE, title) or first(DIVISIONS_RE, extra)
+    year = ""
+    m = YEAR_RE.search(title)
+    if m:
+        year = f"Été {m.group(1)}" if programme in ("Summer Analyst", "Summer Associate") else m.group(1)
+    city = first(CITIES_RE, location) or first(CITIES_RE, title) or clean(location).split(",")[0][:30]
+    fo = bool(division) and division not in NON_FRONT
+    if fo:
+        metier = "Front office"
+    elif re.search(r"software|engineer|developer|d[ée]veloppeur|\bdata\b|\bit\b|technolog|cyber|machine learning|\bai\b", title, re.I):
+        metier = "Tech / Data"
+    elif re.search(r"risk|risque|audit|compliance|conformit|control|contr[ôo]le|\bkyc\b|\baml\b", title, re.I):
+        metier = "Risques / Contrôle"
+    elif re.search(r"operations|op[ée]rations|middle|back office|settlement|onboarding", title, re.I):
+        metier = "Middle / Back office"
+    else:
+        metier = "Autre"
+    return {"programme": programme or "Stage", "division": division, "year": year, "city": city,
+            "front_office": fo, "metier": metier}
+
+
+def is_internship(title: str, extra: str, all_internships: bool) -> bool:
+    if NOT_INTERN_RE.search(title) and not re.search(r"intern|stage|summer", title, re.I):
+        return False
+    return all_internships or bool(INTERN_RE.search(title) or EXTRA_INTERN_RE.search(extra))
+
+
+EXTRA_INTERN_RE = re.compile(r"\b(intern|interns|internship|internships|stage|stagiaire|trainee|alternance|v\.?i\.?e\.?)\b", re.I)
+
+
+def get_path(obj, path):
+    for k in (path or "").split("."):
+        if obj is None or not k:
+            return obj
+        obj = obj[int(k)] if isinstance(obj, list) else obj.get(k)
+    return obj
+
+
+def http_json(url, data=None, timeout=40):
+    body = json.dumps(data).encode() if data is not None else None
+    req = urllib.request.Request(url, data=body, headers={
+        "User-Agent": UA, "Accept": "application/json", **({"Content-Type": "application/json"} if body else {})})
+    with urllib.request.urlopen(req, timeout=timeout) as r:
+        return json.load(r)
+
+
+def iso(dt) -> str:
+    return dt.astimezone(timezone.utc).isoformat(timespec="seconds")
+
+# ============================================================ connecteurs API (sans navigateur)
+
+
+def fetch_greenhouse(src, cfg):
+    data = http_json(f"https://boards-api.greenhouse.io/v1/boards/{src['board']}/jobs?content=true")
+    out = []
+    for j in data.get("jobs", []):
+        depts = " ".join(d.get("name", "") for d in j.get("departments", []))
+        out.append({"title": j["title"], "url": j["absolute_url"], "location": (j.get("location") or {}).get("name", ""),
+                    "extra": depts, "published": j.get("first_published") or j.get("updated_at")})
+    return out
+
+
+def fetch_lever(src, cfg):
+    out = []
+    for j in http_json(f"https://api.lever.co/v0/postings/{src['board']}?mode=json"):
+        c = j.get("categories", {})
+        out.append({"title": j["text"], "url": j["hostedUrl"], "location": c.get("location", ""),
+                    "extra": f"{c.get('commitment','')} {c.get('team','')}",
+                    "published": iso(datetime.fromtimestamp(j["createdAt"] / 1000, timezone.utc)) if j.get("createdAt") else None})
+    return out
+
+
+def workday_posted(text):
+    t = (text or "").lower()
+    if "today" in t:
+        return iso(NOW)
+    if "yesterday" in t:
+        return iso(NOW - timedelta(days=1))
+    m = re.search(r"(\d+)\+? days", t)
+    return iso(NOW - timedelta(days=int(m.group(1)))) if m else None
+
+
+def fetch_workday(src, cfg):
+    u = urllib.parse.urlparse(src["url"])
+    tenant = u.netloc.split(".")[0]
+    site = [p for p in u.path.split("/") if p and not re.match(r"^[a-z]{2}-[A-Z]{2}$", p)][0]
+    api = f"https://{u.netloc}/wday/cxs/{tenant}/{site}/jobs"
+    out = {}
+    for kw in src.get("keywords", cfg["keywords"]):
+        offset = 0
+        while offset < 300:
+            data = http_json(api, {"appliedFacets": {}, "limit": 20, "offset": offset, "searchText": kw})
+            posts = data.get("jobPostings", [])
+            for j in posts:
+                url = f"https://{u.netloc}/en-US/{site}{j['externalPath']}"
+                out[url] = {"title": j["title"], "url": url, "location": j.get("locationsText", ""),
+                            "extra": "", "published": workday_posted(j.get("postedOn"))}
+            offset += 20
+            if len(posts) < 20 or offset >= data.get("total", 0):
+                break
+    return list(out.values())
+
+
+def fetch_oracle_hcm(src, cfg):
+    out = {}
+    for kw in src.get("keywords", cfg["keywords"]):
+        finder = f"findReqs;siteNumber={src['site_number']},keyword={kw},limit=200,sortBy=POSTING_DATES_DESC"
+        data = http_json(f"{src['host']}/hcmRestApi/resources/latest/recruitingCEJobRequisitions?onlyData=true"
+                         f"&expand=requisitionList&finder={urllib.parse.quote(finder, safe=';=,')}")
+        for block in data.get("items", []):
+            for j in block.get("requisitionList", []):
+                url = f"{src['host']}/hcmUI/CandidateExperience/en/sites/{src['site_number']}/job/{j['Id']}"
+                out[url] = {"title": j.get("Title", ""), "url": url, "location": j.get("PrimaryLocation", ""),
+                            "extra": "", "published": j.get("PostedDate")}
+    return list(out.values())
+
+# ============================================================ connecteurs navigateur (Playwright)
+
+LOAD_MORE = re.compile(r"(load|show|see|view) more|voir plus|afficher plus|plus d.offres|more (jobs|results)", re.I)
+COOKIE = re.compile(r"^(accept|accepter|tout accepter|accept all|j.accepte|i agree|refuser|reject all|continuer sans accepter|ok)$", re.I)
+
+
+async def prepare_page(page):
+    try:
+        for b in await page.get_by_role("button").all():
+            if COOKIE.match((await b.inner_text(timeout=500)).strip()):
+                await b.click(timeout=1500)
+                break
+    except Exception:
+        pass
+    for _ in range(5):
+        await page.mouse.wheel(0, 8000)
+        await page.wait_for_timeout(900)
+        clicked = False
+        try:
+            for b in await page.get_by_role("button").all():
+                if LOAD_MORE.search((await b.inner_text(timeout=500)).strip()) and await b.is_visible():
+                    await b.click(timeout=2000)
+                    await page.wait_for_timeout(1500)
+                    clicked = True
+                    break
+        except Exception:
+            pass
+        if not clicked:
+            break
+
+
+async def fetch_links(ctx, src, cfg):
+    pattern = re.compile(src["link_pattern"], re.I)
+    found = {}
+    for url in src["urls"]:
+        page = await ctx.new_page()
+        try:
+            await page.goto(url, wait_until="domcontentloaded", timeout=45000)
+            await page.wait_for_timeout(3500)
+            await prepare_page(page)
+            anchors = await page.eval_on_selector_all("a[href]", """els => els.map(a => {
+                const h = a.querySelector('h1,h2,h3,h4,h5,[class*="title" i]');
+                const box = a.closest('li,article,tr,[class*="card" i],[class*="job" i],[class*="result" i]') || a;
+                return {href: a.href, heading: h ? h.innerText : '', text: a.innerText, around: box.innerText};
+            })""")
+            for a in anchors:
+                href = a["href"].split("#")[0]
+                if not pattern.search(urllib.parse.urlparse(href).path):
+                    continue
+                title = clean(a["heading"]) or clean((a["text"] or "").split("\n")[0])
+                if len(title) < 4:
+                    continue
+                around = clean(a["around"])[:400]
+                prev = found.get(href)
+                if prev is None or len(title) < len(prev["title"]):
+                    found[href] = {"title": title[:180], "url": href, "location": around, "extra": around, "published": None}
+        finally:
+            await page.close()
+    return list(found.values())
+
+
+async def fetch_intercept(ctx, src, cfg):
+    rx = re.compile(src["response_pattern"])
+    payloads = []
+
+    async def on_response(resp):
+        if rx.search(resp.url):
+            try:
+                payloads.append(await resp.json())
+            except Exception:
+                pass
+
+    for url in src["urls"]:
+        page = await ctx.new_page()
+        page.on("response", on_response)
+        try:
+            await page.goto(url, wait_until="domcontentloaded", timeout=45000)
+            await page.wait_for_timeout(5000)
+            await prepare_page(page)
+            await page.wait_for_timeout(1500)
+        finally:
+            await page.close()
+    found = {}
+    for data in payloads:
+        for it in get_path(data, src["items_path"]) or []:
+            title, link = clean(str(get_path(it, src["title_field"]) or "")), get_path(it, src["link_field"])
+            if title and link:
+                link = urllib.parse.urljoin(src.get("link_base", ""), link)
+                loc = clean(str(get_path(it, src.get("location_field")) or ""))
+                found[link] = {"title": title, "url": link, "location": loc, "extra": json.dumps(it)[:300], "published": None}
+    return list(found.values())
+
+
+API = {"greenhouse": fetch_greenhouse, "lever": fetch_lever, "workday": fetch_workday, "oracle_hcm": fetch_oracle_hcm}
+BROWSER = {"links": fetch_links, "intercept": fetch_intercept}
+
+# ============================================================ main
+
+
+async def run() -> int:
+    cfg = yaml.safe_load(SOURCES_FILE.read_text(encoding="utf-8"))
+    sources = cfg["sources"]
+    only = set(sys.argv[1:])
+    if only:
+        sources = [s for s in sources if s["name"] in only]
+
+    prev = json.loads(OFFERS_FILE.read_text(encoding="utf-8")) if OFFERS_FILE.exists() else {}
+    old = {o["id"]: o for o in prev.get("offers", [])}
+    now = iso(NOW)
+    results, status = {}, []
+
+    async def handle(src, coro):
+        name = src["name"]
+        try:
+            raw = await coro
+            kept = []
+            for r in raw:
+                title = clean(r["title"])
+                if not title or not is_internship(title, r.get("extra", ""), src.get("all_internships", False)):
+                    continue
+                c = classify(title, r.get("extra", ""), r.get("location", ""))
+                kept.append({"id": hashlib.sha1(r["url"].encode()).hexdigest()[:12], "title": title, "url": r["url"],
+                             "company": name, "structure": src["structure"], "published": r.get("published"), **c})
+            results[name] = kept
+            status.append({"company": name, "ok": len(raw) > 0, "found": len(raw), "kept": len(kept)})
+            print(f"[OK]     {name:28} {len(raw):4} offres, {len(kept):3} stages")
+        except Exception as e:
+            status.append({"company": name, "ok": False, "found": 0, "kept": 0, "error": str(e)[:200]})
+            print(f"[ERREUR] {name:28} {e}")
+
+    # 1) API en parallèle
+    api_src = [s for s in sources if s["type"] in API]
+    await asyncio.gather(*(handle(s, asyncio.to_thread(API[s["type"]], s, cfg)) for s in api_src))
+
+    # 2) sites à ouvrir dans un navigateur
+    br_src = [s for s in sources if s["type"] in BROWSER]
+    if br_src:
+        from playwright.async_api import async_playwright
+        async with async_playwright() as p:
+            browser = await p.chromium.launch()
+            ctx = await browser.new_context(user_agent=UA, locale="fr-FR", viewport={"width": 1366, "height": 900})
+            for s in br_src:
+                await handle(s, BROWSER[s["type"]](ctx, s, cfg))
+            await browser.close()
+
+    # 3) fusion avec l'historique
+    offers, seen, new = [], set(), []
+    ok_companies = {s["company"] for s in status if s["ok"]}
+    for items in results.values():
+        for o in items:
+            if o["id"] in seen:
+                continue
+            seen.add(o["id"])
+            p = old.get(o["id"])
+            o["first_seen"] = p["first_seen"] if p else now
+            o["published"] = o["published"] or (p or {}).get("published") or o["first_seen"]
+            o["missing"] = 0
+            if not p:
+                new.append(o)
+            offers.append(o)
+    for oid, o in old.items():
+        if oid in seen or (only and o["company"] not in only):
+            if oid not in seen:
+                offers.append(o)
+            continue
+        if o["company"] in ok_companies:
+            o["missing"] = o.get("missing", 0) + 1
+            if o["missing"] >= MISSING_RUNS_BEFORE_REMOVAL:
+                continue
+        offers.append(o)
+    offers.sort(key=lambda o: o["first_seen"], reverse=True)
+
+    if only:
+        status += [s for s in prev.get("status", []) if s["company"] not in only]
+    meta = {s["name"]: {"structure": s["structure"], "domain": s.get("domain", ""), "careers": s.get("careers", "")}
+            for s in cfg["sources"]}
+    for s in status:
+        s.update(meta.get(s["company"], {}))
+    status.sort(key=lambda s: s["company"])
+    OFFERS_FILE.parent.mkdir(parents=True, exist_ok=True)
+    OFFERS_FILE.write_text(json.dumps({"updated": now, "status": status, "offers": offers},
+                                      ensure_ascii=False, separators=(",", ":")), encoding="utf-8")
+    print(f"\n{len(offers)} offres, dont {sum(o['front_office'] for o in offers)} front office, {len(new)} nouvelles.")
+    if old:
+        notify(new)
+    return 0
+
+
+def notify(new):
+    """Alerte téléphone via l'appli gratuite ntfy. NTFY_TOPIC obligatoire ; NTFY_FILTER optionnel (ex. 'sales|commodit')."""
+    topic = os.environ.get("NTFY_TOPIC")
+    if not topic:
+        return
+    flt = os.environ.get("NTFY_FILTER")
+    sel = [o for o in new if o["front_office"] and (not flt or re.search(flt, f"{o['title']} {o['company']} {o['division']}", re.I))]
+    if not sel:
+        return
+    lines = [f"• {o['company']} : {o['title']}" for o in sel[:10]] + ([f"… et {len(sel)-10} autres"] if len(sel) > 10 else [])
+    req = urllib.request.Request(f"https://ntfy.sh/{topic}", data="\n".join(lines).encode(), method="POST",
+                                 headers={"Title": f"{len(sel)} nouvelle(s) offre(s) de stage", "Tags": "briefcase"})
+    try:
+        urllib.request.urlopen(req, timeout=20)
+    except Exception as e:
+        print(f"ntfy : {e}")
+
+
+if __name__ == "__main__":
+    sys.exit(asyncio.run(run()))
