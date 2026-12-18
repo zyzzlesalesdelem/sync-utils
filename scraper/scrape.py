@@ -23,9 +23,12 @@ import yaml
 ROOT = Path(__file__).resolve().parent.parent
 SOURCES_FILE = ROOT / "scraper" / "sources.yaml"
 OFFERS_FILE = ROOT / "site" / "offers.json"
-UA = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0 Safari/537.36"
+UA = "Mozilla/5.0 (compatible; StageRadar/1.0; suivi personnel d'offres de stage)"
 MISSING_RUNS_BEFORE_REMOVAL = 3
 NOW = datetime.now(timezone.utc)
+# passage complet (sites ouverts dans un navigateur) seulement 3 fois par jour, sinon passage rapide (API)
+FULL = os.environ.get("FULL", "1") == "1"
+DATE_CHECKS_PER_RUN = 80
 
 # ============================================================ classification
 
@@ -195,6 +198,66 @@ def http_json(url, data=None, timeout=40):
             raise
 
 
+DATE_KEYS = re.compile(r'"(?:datePosted|datePublished|postedDate|posted_date|publicationDate|publishedDate|PostedDate|postingDate|releasedDate|createdAt|created_at)"\s*:\s*"([^"]{8,30})"')
+META_DATE = re.compile(r'<meta[^>]+(?:property|name|itemprop)="(?:article:published_time|datePosted|date|DC.date.issued)"[^>]+content="([^"]{8,30})"', re.I)
+DATE_CONTEXT = re.compile(r"(?:posted|publi[ée]e?|date de publication|posting date|date publi|mise en ligne|published|ver[öo]ffentlicht)[^\n<]{0,40}", re.I)
+
+
+def parse_any_date(v: str):
+    v = (v or "").strip()
+    try:
+        dt = datetime.fromisoformat(v.replace("Z", "+00:00"))
+        if dt.tzinfo is None:
+            dt = dt.replace(tzinfo=timezone.utc)
+        return iso(dt) if NOW - timedelta(days=500) < dt <= NOW + timedelta(days=1) else None
+    except ValueError:
+        return find_date(v)
+
+
+def date_from_html(html: str):
+    """Date de publication d'une page d'offre : données structurées (JobPosting) puis texte 'Publiée le …'."""
+    for rx in (DATE_KEYS, META_DATE):
+        for m in rx.finditer(html):
+            d = parse_any_date(m.group(1))
+            if d:
+                return d
+    text = re.sub(r"<[^>]+>", " ", html)
+    for m in DATE_CONTEXT.finditer(text):
+        d = find_date(m.group(0))
+        if d:
+            return d
+    return None
+
+
+def fetch_page(url, timeout=15):
+    req = urllib.request.Request(url, headers={"User-Agent": UA, "Accept": "text/html,application/xhtml+xml"})
+    with urllib.request.urlopen(req, timeout=timeout) as r:
+        return r.read(1_500_000).decode("utf-8", "ignore")
+
+
+async def enrich_dates(offers):
+    """Pour les offres sans date, on ouvre la page de l'offre (quelques dizaines par passage) pour lire sa date."""
+    todo = [o for o in offers if not o.get("published") and o.get("date_tries", 0) < 2 and not o.get("missing")]
+    todo.sort(key=lambda o: (o.get("baseline", False), o.get("date_tries", 0), o["first_seen"]), reverse=False)
+    todo = sorted(todo, key=lambda o: (o.get("date_tries", 0), o.get("baseline", False)))[:DATE_CHECKS_PER_RUN]
+    sem = asyncio.Semaphore(8)
+    found = 0
+
+    async def one(o):
+        nonlocal found
+        async with sem:
+            try:
+                html = await asyncio.wait_for(asyncio.to_thread(fetch_page, o["url"]), 20)
+                d = date_from_html(html)
+            except Exception:
+                d = None
+            o["date_tries"] = o.get("date_tries", 0) + 1
+            if d:
+                o["published"], found = d, found + 1
+    await asyncio.gather(*(one(o) for o in todo))
+    print(f"Dates retrouvées : {found}/{len(todo)} pages d'offres ouvertes")
+
+
 def iso(dt) -> str:
     return dt.astimezone(timezone.utc).isoformat(timespec="seconds")
 
@@ -362,7 +425,11 @@ GENERIC_LINK = re.compile(r"^(learn more|read more|en savoir plus|voir l.offre|v
 async def fetch_links(ctx, src, cfg):
     pattern = re.compile(src["link_pattern"], re.I)
     found = {}
+    empty = 0
     for url in src["urls"]:
+        if empty >= 2:  # deux pages vides de suite : la liste est finie (ou le site refuse), on arrête
+            break
+        matched = False
         page = await ctx.new_page()
         try:
             await page.goto(url, wait_until="domcontentloaded", timeout=45000)
@@ -392,8 +459,17 @@ async def fetch_links(ctx, src, cfg):
                 prev = found.get(href)
                 if prev is None or len(title) < len(prev["title"]):
                     found[href] = {"title": title[:180], "url": href, "location": around, "extra": around, "published": None}
+            matched = any(pattern.search(urllib.parse.urlparse(a["href"]).path) for a in anchors)
+            if not matched:
+                body = clean(await page.inner_text("body"))[:160]
+                print(f"    [diag] {src['name']}: 0 lien d'offre sur {url[:80]} | titre={await page.title()!r} | {len(anchors)} liens | {body!r}")
+        except Exception as e:
+            print(f"    [diag] {src['name']}: erreur sur {url[:80]} : {str(e)[:120]}")
+            if not found and url == src["urls"][0] and len(src["urls"]) == 1:
+                raise
         finally:
             await page.close()
+        empty = empty + 1 if not matched else 0
     return list(found.values())
 
 
@@ -431,12 +507,49 @@ async def fetch_intercept(ctx, src, cfg):
 
 API = {"greenhouse": fetch_greenhouse, "lever": fetch_lever, "workday": fetch_workday, "oracle_hcm": fetch_oracle_hcm,
        "smartrecruiters": fetch_smartrecruiters, "ashby": fetch_ashby, "atom": fetch_atom, "html": fetch_html}
-BROWSER = {"links": fetch_links, "intercept": fetch_intercept}
+async def fetch_workday_browser(ctx, src, cfg):
+    """Workday refuse les appels directs depuis GitHub (erreur 429) : on ouvre la page carrière comme
+    un visiteur, avec une recherche, et on lit les offres que la page charge elle-même."""
+    u = urllib.parse.urlparse(src["url"])
+    base = f"https://{u.netloc}{u.path.rstrip('/')}"
+    site = [p for p in u.path.split("/") if p and not re.match(r"^[a-z]{2}-[A-Z]{2}$", p)][0]
+    out = {}
+
+    async def on_response(resp):
+        if "/wday/cxs/" in resp.url and resp.url.endswith("/jobs"):
+            try:
+                data = await resp.json()
+            except Exception:
+                return
+            for j in data.get("jobPostings", []) or []:
+                url = f"https://{u.netloc}/en-US/{site}{j.get('externalPath', '')}"
+                out[url] = {"title": j.get("title", ""), "url": url, "location": j.get("locationsText", ""),
+                            "extra": "", "published": workday_posted(j.get("postedOn"))}
+
+    for kw in src.get("browser_keywords", ["intern"]):
+        page = await ctx.new_page()
+        page.on("response", on_response)
+        try:
+            await page.goto(f"{base}?q={urllib.parse.quote(kw)}", wait_until="domcontentloaded", timeout=45000)
+            await page.wait_for_timeout(6000)
+            for _ in range(3):  # pages suivantes de résultats
+                nxt = page.locator('button[aria-label="next"]')
+                if await nxt.count() == 0 or not await nxt.first.is_enabled():
+                    break
+                await nxt.first.click(timeout=3000)
+                await page.wait_for_timeout(2500)
+            if not out:
+                print(f"    [diag] {src['name']}: rien de chargé | titre={await page.title()!r}")
+        except Exception as e:
+            print(f"    [diag] {src['name']}: {str(e)[:120]}")
+        finally:
+            await page.close()
+    return list(out.values())
+
+
+BROWSER = {"links": fetch_links, "intercept": fetch_intercept, "workday": fetch_workday_browser}
 
 # ============================================================ main
-
-
-WORKDAY_PER_RUN = 4
 
 
 async def run() -> int:
@@ -482,41 +595,32 @@ async def run() -> int:
             print(f"[ERREUR] {name:28} {err}  ({time.monotonic()-t1:.0f}s)")
 
     # 1) API en parallèle
-    api_src = [s for s in sources if s["type"] in API and s["type"] != "workday"]
+    api_src = [s for s in sources if s["type"] in API and s["type"] not in BROWSER]
     await asyncio.gather(*(handle(s, asyncio.to_thread(API[s["type"]], s, cfg)) for s in api_src))
-
-    # Workday limite les requêtes : une banque après l'autre, avec une pause (en même temps que le navigateur)
-    async def workday_chain():
-        # Workday répond "trop de requêtes" si on enchaîne les banques : on en fait seulement
-        # quelques-unes par passage, à tour de rôle, avec une longue pause entre chacune.
-        wd = [s for s in sources if s["type"] == "workday"]
-        if not only and len(wd) > WORKDAY_PER_RUN:
-            groups = [wd[i:i + WORKDAY_PER_RUN] for i in range(0, len(wd), WORKDAY_PER_RUN)]
-            turn = int(NOW.timestamp() // (3 * 3600)) % len(groups)
-            todo = groups[turn]
-            skipped = {s["name"] for s in wd} - {s["name"] for s in todo}
-            status.extend({**st, "carried": True} for st in prev.get("status", []) if st["company"] in skipped)
-        else:
-            todo = wd
-        for i, s in enumerate(todo):
-            if i:
-                await asyncio.sleep(20)
-            await handle(s, asyncio.to_thread(API["workday"], s, cfg), limit=150)
 
     # 2) sites à ouvrir dans un navigateur
     async def browser_chain():
         br_src = [s for s in sources if s["type"] in BROWSER]
+        if not FULL and not only:
+            names = {s["name"] for s in br_src}
+            status.extend({**st, "carried": True} for st in prev.get("status", []) if st["company"] in names)
+            return
         if not br_src:
             return
         from playwright.async_api import async_playwright
         async with async_playwright() as p:
             browser = await p.chromium.launch()
-            ctx = await browser.new_context(user_agent=UA, locale="fr-FR", viewport={"width": 1366, "height": 900})
-            for s in br_src:
-                await handle(s, BROWSER[s["type"]](ctx, s, cfg), limit=300 if len(s.get("urls", [])) > 10 else 180)
+            ctx = await browser.new_context(locale="fr-FR", viewport={"width": 1366, "height": 900})
+
+            async def chain(items):
+                for s in items:
+                    await handle(s, BROWSER[s["type"]](ctx, s, cfg), limit=300 if len(s.get("urls", [])) > 10 else 180)
+            # deux files en parallèle : les sites Workday d'un côté, les autres de l'autre
+            await asyncio.gather(chain([s for s in br_src if s["type"] == "workday"]),
+                                 chain([s for s in br_src if s["type"] != "workday"]))
             await browser.close()
 
-    await asyncio.gather(workday_chain(), browser_chain())
+    await browser_chain()
     print(f"Durée totale : {time.monotonic()-t0:.0f}s")
 
     # 3) fusion avec l'historique
@@ -534,6 +638,8 @@ async def run() -> int:
             p = old.get(o["id"])
             o["first_seen"] = p["first_seen"] if p else now
             o["published"] = o["published"] or (p or {}).get("published")
+            if p and p.get("date_tries"):
+                o["date_tries"] = p["date_tries"]
             # offre déjà en ligne au tout premier passage sur cette société : on ne connaît pas sa vraie date
             o["baseline"] = p.get("baseline", False) if p else (name not in companies_known)
             o["missing"] = 0
@@ -550,7 +656,8 @@ async def run() -> int:
             if o["missing"] >= MISSING_RUNS_BEFORE_REMOVAL:
                 continue
         offers.append(o)
-    offers.sort(key=lambda o: o["first_seen"], reverse=True)
+    await enrich_dates(offers)
+    offers.sort(key=lambda o: o.get("published") or "", reverse=True)
 
     if only:
         status += [s for s in prev.get("status", []) if s["company"] not in only]
@@ -563,7 +670,7 @@ async def run() -> int:
     OFFERS_FILE.parent.mkdir(parents=True, exist_ok=True)
     OFFERS_FILE.write_text(json.dumps({"updated": now, "status": status, "offers": offers},
                                       ensure_ascii=False, separators=(",", ":")), encoding="utf-8")
-    print(f"\n{len(offers)} offres, dont {sum(o['front_office'] for o in offers)} front office, {len(new)} nouvelles.")
+    print(f"\n{len(offers)} offres, dont {sum(bool(o.get('front_office')) for o in offers)} front office, {len(new)} nouvelles.")
     if old:
         notify(new)
     return 0
