@@ -216,7 +216,7 @@ function fdate(iso){return iso?new Date(iso).toLocaleDateString('fr-FR',{day:'nu
 function pub(o){return o.published||(o.baseline?null:o.first_seen)}
 function age(o){const p=pub(o);return p?Date.now()-new Date(p):Infinity}
 function isNew(o){return age(o)<2*DAY}
-function when(o){return o.published?'publiée '+ago(o.published):(o.baseline?'date non communiquée':'repérée '+ago(o.first_seen))}
+function when(o){if(o.published)return 'publiée '+ago(o.published);const f=new Date(o.first_seen).toLocaleDateString('fr-FR',{day:'numeric',month:'short'});return o.baseline?'date non publiée · vue le '+f:'repérée '+ago(o.first_seen)}
 function logo(name){const m=META[name]||{};const l=esc(name[0]||'?');return m.domain?`<div class="logo"><img loading="lazy" src="https://www.google.com/s2/favicons?domain=${esc(m.domain)}&sz=128" alt="" onerror="this.parentNode.textContent='${l}'"></div>`:`<div class="logo">${l}</div>`}
 function abbr(n){const w=n.replace(/[^\w\s&.]/g,'').split(/\s+/).filter(Boolean);return w.length>1?w.map(x=>x[0]).join('').toUpperCase().slice(0,3):n.slice(0,10)}
 function star(on,id){return`<button class="star ${on?'on':''}" data-fav="${id}" title="Favori"><svg class="ico" style="width:22px;height:22px"><use href="#i-star"/></svg></button>`}
@@ -360,7 +360,7 @@ document.addEventListener('mousedown',e=>{const it=e.target.closest('[data-pickc
 (async()=>{
   try{D=await(await fetch('offers.json?'+Date.now())).json()}catch(e){$('list').innerHTML='<div class="empty">Pas encore de données : lance le robot une première fois dans GitHub (onglet Actions).</div>';$('maj').textContent='Pas de données';return}
   D.status.forEach(s=>META[s.company]=s);
-  $('maj').textContent=D.updated?'Maj '+new Date(D.updated).toLocaleString('fr-FR',{day:'numeric',month:'short',hour:'2-digit',minute:'2-digit'}).replace(' ',' ').replace(',',' à'):'—';
+  $('maj').textContent=D.updated?'Maj '+ago(D.updated):'—';$('maj').title=D.updated?new Date(D.updated).toLocaleString('fr-FR'):'';
   $('sAll').textContent=D.offers.length.toLocaleString('fr-FR');
   $('sFO').textContent=D.offers.filter(o=>o.front_office).length.toLocaleString('fr-FR');
   const cos=[...new Set(D.offers.map(o=>o.company))].sort((a,b)=>a.localeCompare(b,'fr'));
