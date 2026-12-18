@@ -436,6 +436,8 @@ async def settle(page, name):
             break
         await page.wait_for_timeout(2000)
     title = (await page.title()) or ""
+    if "community.workday.com" in page.url:
+        raise RuntimeError("adresse Workday introuvable (à corriger dans sources.yaml)")
     if re.search(r"maintenance|page d.attente|fermeture", title, re.I):
         raise Blocked("site de recrutement fermé temporairement : à consulter directement")
     if DENIED.search(title) or CHALLENGE.search(title.strip()):
@@ -614,7 +616,7 @@ async def fetch_workday_browser(ctx, src, cfg):
                 await page.wait_for_timeout(2500)
             if not out:
                 print(f"    [diag] {src['name']}: rien de chargé | titre={await page.title()!r}")
-        except Blocked:
+        except (Blocked, RuntimeError):
             raise
         except Exception as e:
             print(f"    [diag] {src['name']}: {str(e)[:120]}")
