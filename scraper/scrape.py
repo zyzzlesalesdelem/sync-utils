@@ -223,7 +223,10 @@ def date_from_html(html: str):
                 return d
     text = re.sub(r"<[^>]+>", " ", html)
     for m in DATE_CONTEXT.finditer(text):
-        d = find_date(m.group(0))
+        snippet = m.group(0)
+        if not re.search(r"\d", snippet):  # "Postulez dès aujourd'hui" n'est pas une date de publication
+            continue
+        d = find_date(snippet)
         if d:
             return d
     return None
@@ -237,6 +240,9 @@ def fetch_page(url, timeout=15):
 
 async def enrich_dates(offers):
     """Pour les offres sans date, on ouvre la page de l'offre (quelques dizaines par passage) pour lire sa date."""
+    for o in offers:  # correction : anciennes dates lues à tort ("aujourd'hui" dans le texte de la page)
+        if o.get("date_tries") and o.get("published") and not o.get("date_src") and o.get("baseline"):
+            o["published"], o["date_tries"] = None, 0
     todo = [o for o in offers if not o.get("published") and o.get("date_tries", 0) < 2 and not o.get("missing")]
     todo.sort(key=lambda o: (o.get("baseline", False), o.get("date_tries", 0), o["first_seen"]), reverse=False)
     todo = sorted(todo, key=lambda o: (o.get("date_tries", 0), o.get("baseline", False)))[:DATE_CHECKS_PER_RUN]
@@ -253,7 +259,7 @@ async def enrich_dates(offers):
                 d = None
             o["date_tries"] = o.get("date_tries", 0) + 1
             if d:
-                o["published"], found = d, found + 1
+                o["published"], o["date_src"], found = d, "page", found + 1
     await asyncio.gather(*(one(o) for o in todo))
     print(f"Dates retrouvées : {found}/{len(todo)} pages d'offres ouvertes")
 
@@ -716,8 +722,10 @@ async def run() -> int:
             p = old.get(o["id"])
             o["first_seen"] = p["first_seen"] if p else now
             o["published"] = o["published"] or (p or {}).get("published")
-            if p and p.get("date_tries"):
-                o["date_tries"] = p["date_tries"]
+            if p:
+                for k in ("date_tries", "date_src"):
+                    if p.get(k):
+                        o[k] = p[k]
             # offre déjà en ligne au tout premier passage sur cette société : on ne connaît pas sa vraie date
             o["baseline"] = p.get("baseline", False) if p else (name not in companies_known)
             o["missing"] = 0
