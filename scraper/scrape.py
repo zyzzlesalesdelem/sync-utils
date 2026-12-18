@@ -30,16 +30,20 @@ NOW = datetime.now(timezone.utc)
 INTERN_RE = re.compile(
     r"\b(intern|interns|internship|internships|stage|stagiaire|trainee|summer analyst|summer associate|"
     r"summer|off[- ]?cycle|praktikum|praktikant|c[ée]sure|gap year|placement|working student|werkstudent|"
-    r"alternance|alternant|apprenti|apprentice|v\.?i\.?e\.?|insight)\b", re.I)
+    r"alternance|alternant|apprenti|apprentice|v\.?i\.?e\.?|insight|spring week|fin d.[ée]tudes)\b", re.I)
 NOT_INTERN_RE = re.compile(r"\b(senior|vice president|\bvp\b|director|managing director|head of|lead|principal)\b", re.I)
 
 PROGRAMMES = [
+    ("Fin d'études", r"fin d.[ée]tudes|end[- ]of[- ]studies|final[- ]year internship|graduation internship"),
+    ("Césure", r"c[ée]sure|gap year"),
+    ("Working student", r"working student|werkstudent"),
+    ("Spring", r"spring (week|insight|internship|program)|insight (week|program|day)"),
     ("Summer Associate", r"summer associate"),
     ("Summer Analyst", r"summer (analyst|intern|internship)|internship program(me)?|\bsummer\b"),
-    ("Off-cycle", r"off[- ]?cycle|placement"),
+    ("Off-cycle", r"off[- ]?cycle|seasonal"),
+    ("Placement", r"placement|industrial year|sandwich"),
     ("Alternance", r"alternan|apprenti|apprentice|work[- ]study"),
     ("VIE", r"\bv\.?i\.?e\.?\b|volontariat international|international volunteer"),
-    ("Insight", r"\binsight|spring week|discovery"),
     ("Stage", r"intern|stage|stagiaire|trainee|praktik|c[ée]sure|gap year|working student|werkstudent"),
 ]
 PROGRAMMES_RE = [(n, re.compile(rx, re.I)) for n, rx in PROGRAMMES]
@@ -97,7 +101,7 @@ def classify(title: str, extra: str, location: str) -> dict:
     year = ""
     m = YEAR_RE.search(title)
     if m:
-        year = f"Été {m.group(1)}" if programme in ("Summer Analyst", "Summer Associate") else m.group(1)
+        year = m.group(1)
     city = first(CITIES_RE, location) or first(CITIES_RE, title) or clean(location).split(",")[0][:30]
     fo = bool(division) and division not in NON_FRONT
     if fo:
@@ -165,6 +169,64 @@ def fetch_lever(src, cfg):
     return out
 
 
+def fetch_smartrecruiters(src, cfg):
+    out, offset = [], 0
+    while offset < 1000:
+        d = http_json(f"https://api.smartrecruiters.com/v1/companies/{src['board']}/postings?limit=100&offset={offset}")
+        for j in d.get("content", []):
+            loc = j.get("location") or {}
+            out.append({"title": j["name"], "url": f"https://jobs.smartrecruiters.com/{src['board']}/{j['id']}",
+                        "location": f"{loc.get('city','')}, {loc.get('country','')}",
+                        "extra": (j.get("typeOfEmployment") or {}).get("label", ""), "published": j.get("releasedDate")})
+        offset += 100
+        if offset >= d.get("totalFound", 0):
+            break
+    return out
+
+
+def fetch_ashby(src, cfg):
+    d = http_json(f"https://api.ashbyhq.com/posting-api/job-board/{src['board']}")
+    return [{"title": j["title"], "url": j["jobUrl"], "location": j.get("location", ""),
+             "extra": f"{j.get('employmentType','')} {j.get('department','')}", "published": j.get("publishedAt")}
+            for j in d.get("jobs", [])]
+
+
+def fetch_atom(src, cfg):
+    import xml.etree.ElementTree as ET
+    ns = {"a": "http://www.w3.org/2005/Atom"}
+    out = []
+    for url in src["urls"]:
+        req = urllib.request.Request(url, headers={"User-Agent": UA})
+        root = ET.fromstring(urllib.request.urlopen(req, timeout=40).read())
+        for e in root.findall("a:entry", ns):
+            link = e.find("a:link[@rel='alternate']", ns)
+            href = (link.get("href") if link is not None else e.findtext("a:id", "", ns)).split("?")[0]
+            out.append({"title": e.findtext("a:title", "", ns), "url": href, "location": e.findtext("a:title", "", ns),
+                        "extra": "", "published": e.findtext("a:published", None, ns)})
+    return out
+
+
+def fetch_html(src, cfg):
+    """Pages HTML classiques (sans JavaScript) : on lit les liens directement."""
+    pattern = re.compile(src["link_pattern"], re.I)
+    found = {}
+    for url in src["urls"]:
+        req = urllib.request.Request(url, headers={"User-Agent": UA, "Accept-Language": "fr-FR,fr;q=0.9,en;q=0.8",
+                                                   "Accept": "text/html,application/xhtml+xml"})
+        html = urllib.request.urlopen(req, timeout=40).read().decode("utf-8", "ignore")
+        for m in re.finditer(r'<a\b[^>]*href="([^"]+)"[^>]*>(.*?)</a>', html, re.S | re.I):
+            href = urllib.parse.urljoin(url, m.group(1)).split("#")[0]
+            if not pattern.search(urllib.parse.urlparse(href).path):
+                continue
+            inner = m.group(2)
+            h = re.search(r"<h[1-6][^>]*>(.*?)</h[1-6]>", inner, re.S | re.I)
+            text = clean(inner)
+            title = clean(h.group(1)) if h else text
+            if len(title) >= 4 and (href not in found or len(title) < len(found[href]["title"])):
+                found[href] = {"title": title[:180], "url": href, "location": text, "extra": text, "published": None}
+    return list(found.values())
+
+
 def workday_posted(text):
     t = (text or "").lower()
     if "today" in t:
@@ -223,7 +285,7 @@ async def prepare_page(page):
                 break
     except Exception:
         pass
-    for _ in range(5):
+    for _ in range(14):
         await page.mouse.wheel(0, 8000)
         await page.wait_for_timeout(900)
         clicked = False
@@ -302,7 +364,8 @@ async def fetch_intercept(ctx, src, cfg):
     return list(found.values())
 
 
-API = {"greenhouse": fetch_greenhouse, "lever": fetch_lever, "workday": fetch_workday, "oracle_hcm": fetch_oracle_hcm}
+API = {"greenhouse": fetch_greenhouse, "lever": fetch_lever, "workday": fetch_workday, "oracle_hcm": fetch_oracle_hcm,
+       "smartrecruiters": fetch_smartrecruiters, "ashby": fetch_ashby, "atom": fetch_atom, "html": fetch_html}
 BROWSER = {"links": fetch_links, "intercept": fetch_intercept}
 
 # ============================================================ main
@@ -383,7 +446,8 @@ async def run() -> int:
 
     if only:
         status += [s for s in prev.get("status", []) if s["company"] not in only]
-    meta = {s["name"]: {"structure": s["structure"], "domain": s.get("domain", ""), "careers": s.get("careers", "")}
+    meta = {s["name"]: {"structure": s["structure"], "domain": s.get("domain", ""), "careers": s.get("careers", ""),
+                        "region": s.get("region", "")}
             for s in cfg["sources"]}
     for s in status:
         s.update(meta.get(s["company"], {}))
