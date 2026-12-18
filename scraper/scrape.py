@@ -12,6 +12,7 @@ import os
 import re
 import sys
 import urllib.parse
+import urllib.error
 import urllib.request
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
@@ -136,11 +137,19 @@ def get_path(obj, path):
 
 
 def http_json(url, data=None, timeout=40):
+    import time
     body = json.dumps(data).encode() if data is not None else None
-    req = urllib.request.Request(url, data=body, headers={
-        "User-Agent": UA, "Accept": "application/json", **({"Content-Type": "application/json"} if body else {})})
-    with urllib.request.urlopen(req, timeout=timeout) as r:
-        return json.load(r)
+    for attempt in range(5):
+        req = urllib.request.Request(url, data=body, headers={
+            "User-Agent": UA, "Accept": "application/json", **({"Content-Type": "application/json"} if body else {})})
+        try:
+            with urllib.request.urlopen(req, timeout=timeout) as r:
+                return json.load(r)
+        except urllib.error.HTTPError as e:
+            if e.code in (429, 503) and attempt < 4:
+                time.sleep(5 * (attempt + 1))  # le site demande de ralentir : on attend puis on réessaie
+                continue
+            raise
 
 
 def iso(dt) -> str:
@@ -243,9 +252,9 @@ def fetch_workday(src, cfg):
     site = [p for p in u.path.split("/") if p and not re.match(r"^[a-z]{2}-[A-Z]{2}$", p)][0]
     api = f"https://{u.netloc}/wday/cxs/{tenant}/{site}/jobs"
     out = {}
-    for kw in src.get("keywords", cfg["keywords"]):
+    for kw in src.get("keywords", ["intern", "summer analyst", "stage"]):
         offset = 0
-        while offset < 300:
+        while offset < 200:
             data = http_json(api, {"appliedFacets": {}, "limit": 20, "offset": offset, "searchText": kw})
             posts = data.get("jobPostings", [])
             for j in posts:
@@ -255,6 +264,7 @@ def fetch_workday(src, cfg):
             offset += 20
             if len(posts) < 20 or offset >= data.get("total", 0):
                 break
+            __import__("time").sleep(1)
     return list(out.values())
 
 
@@ -403,8 +413,12 @@ async def run() -> int:
             print(f"[ERREUR] {name:28} {e}")
 
     # 1) API en parallèle
-    api_src = [s for s in sources if s["type"] in API]
+    api_src = [s for s in sources if s["type"] in API and s["type"] != "workday"]
     await asyncio.gather(*(handle(s, asyncio.to_thread(API[s["type"]], s, cfg)) for s in api_src))
+    # Workday limite les requêtes : une banque après l'autre, avec une pause
+    for s in [s for s in sources if s["type"] == "workday"]:
+        await handle(s, asyncio.to_thread(API["workday"], s, cfg))
+        await asyncio.sleep(3)
 
     # 2) sites à ouvrir dans un navigateur
     br_src = [s for s in sources if s["type"] in BROWSER]
