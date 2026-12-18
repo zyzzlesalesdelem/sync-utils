@@ -1,0 +1,44 @@
+name: Scraper les offres
+
+on:
+  schedule:
+    - cron: "17 6-22/2 * * *"   # toutes les 2 h de 7h à 23h (heure de Paris en hiver)
+  workflow_dispatch:        # bouton "Run workflow" pour lancer à la main
+
+permissions:
+  contents: write
+
+concurrency:
+  group: scrape
+  cancel-in-progress: false
+
+jobs:
+  scrape:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+
+      - name: Installer les dépendances
+        run: |
+          pip install -r requirements.txt
+          python -m playwright install --with-deps chromium
+
+      - name: Lancer le scraper
+        env:
+          NTFY_TOPIC: ${{ secrets.NTFY_TOPIC }}
+        run: python scraper/scrape.py
+
+      - name: Enregistrer les nouvelles offres
+        run: |
+          git config user.name "stage-radar-bot"
+          git config user.email "actions@users.noreply.github.com"
+          git add site/offers.json
+          git diff --cached --quiet || git commit -m "Offres mises à jour"
+          git pull --rebase
+          git push
