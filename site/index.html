@@ -82,6 +82,10 @@ label.f{display:flex;flex-direction:column;gap:7px;font-size:13.5px;color:#c9ced
 .ago{color:var(--muted);font-size:13.5px}
 .pager{display:flex;gap:8px;justify-content:center;margin-top:18px}
 .empty{color:var(--muted);text-align:center;padding:50px 0}
+#manual{margin:0 0 14px;border:1px dashed var(--line2);border-radius:12px;padding:10px 14px;font-size:13.5px;color:var(--muted)}
+#manual:empty{display:none}
+#manual a{color:#d8dce4;font-weight:700;text-decoration:none;margin-right:12px;white-space:nowrap}
+#manual a:hover{text-decoration:underline}
 
 .d-head{display:flex;gap:16px;align-items:center}
 .d-head .logo{width:64px;height:64px}
@@ -186,6 +190,7 @@ code{background:var(--card2);border:1px solid var(--line2);border-radius:6px;pad
     </section>
 
     <div class="count" id="count"></div>
+    <div id="manual"></div>
     <div id="list"></div>
     <div class="pager" id="pager"></div>
   </div>
@@ -366,6 +371,8 @@ document.addEventListener('mousedown',e=>{const it=e.target.closest('[data-pickc
   const cos=[...new Set(D.offers.map(o=>o.company))].sort((a,b)=>a.localeCompare(b,'fr'));
   fill('fMetier',D.offers.map(o=>o.metier));fill('fStruct',D.offers.map(o=>o.structure));fill('fCity',D.offers.map(o=>o.city));
   fill('fDiv',D.offers.map(o=>o.division));fill('fProg',D.offers.map(o=>o.programme));fill('fYear',D.offers.map(o=>o.year),(a,b)=>a.replace(/\D/g,'').localeCompare(b.replace(/\D/g,'')));
+  const blocked=D.status.filter(s=>/protégé|ferm/i.test(s.error||'')&&s.careers);
+  if(blocked.length)$('manual').innerHTML='<b>À consulter directement</b> (ces sites bloquent les robots) : '+blocked.map(s=>`<a href="${esc(s.careers)}" target="_blank" rel="noopener">${esc(s.company)} ↗</a>`).join('');
   renderViews();renderAlerts();render();
   store.set('lastVisit',Date.now());
 })();
