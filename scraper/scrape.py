@@ -436,6 +436,9 @@ BROWSER = {"links": fetch_links, "intercept": fetch_intercept}
 # ============================================================ main
 
 
+WORKDAY_PER_RUN = 4
+
+
 async def run() -> int:
     cfg = yaml.safe_load(SOURCES_FILE.read_text(encoding="utf-8"))
     sources = cfg["sources"]
@@ -484,9 +487,21 @@ async def run() -> int:
 
     # Workday limite les requêtes : une banque après l'autre, avec une pause (en même temps que le navigateur)
     async def workday_chain():
-        for s in [s for s in sources if s["type"] == "workday"]:
+        # Workday répond "trop de requêtes" si on enchaîne les banques : on en fait seulement
+        # quelques-unes par passage, à tour de rôle, avec une longue pause entre chacune.
+        wd = [s for s in sources if s["type"] == "workday"]
+        if not only and len(wd) > WORKDAY_PER_RUN:
+            groups = [wd[i:i + WORKDAY_PER_RUN] for i in range(0, len(wd), WORKDAY_PER_RUN)]
+            turn = int(NOW.timestamp() // (3 * 3600)) % len(groups)
+            todo = groups[turn]
+            skipped = {s["name"] for s in wd} - {s["name"] for s in todo}
+            status.extend({**st, "carried": True} for st in prev.get("status", []) if st["company"] in skipped)
+        else:
+            todo = wd
+        for i, s in enumerate(todo):
+            if i:
+                await asyncio.sleep(20)
             await handle(s, asyncio.to_thread(API["workday"], s, cfg), limit=150)
-            await asyncio.sleep(3)
 
     # 2) sites à ouvrir dans un navigateur
     async def browser_chain():
@@ -506,7 +521,7 @@ async def run() -> int:
 
     # 3) fusion avec l'historique
     offers, seen, new = [], set(), []
-    ok_companies = {s["company"] for s in status if s["ok"]}
+    ok_companies = {s["company"] for s in status if s["ok"] and not s.get("carried")}
     companies_known = {o["company"] for o in old.values()}
     for o in old.values():  # anciennes versions : date inventée = date de repérage
         if o.get("published") == o.get("first_seen") and "baseline" not in o:
