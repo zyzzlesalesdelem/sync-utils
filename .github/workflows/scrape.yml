@@ -32,7 +32,7 @@ jobs:
       - name: Lancer le scraper
         env:
           NTFY_TOPIC: ${{ secrets.NTFY_TOPIC }}
-        run: python scraper/scrape.py
+        run: python -u scraper/scrape.py
 
       - name: Enregistrer les nouvelles offres
         run: |
