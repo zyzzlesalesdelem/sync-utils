@@ -100,6 +100,8 @@ label.f{display:flex;flex-direction:column;gap:7px;font-size:13.5px;color:#c9ced
 .others span{color:var(--muted)}
 .status{margin-top:18px}
 .close-d{display:none}
+.copick{position:relative}.colist{position:absolute;z-index:30;left:0;right:0;top:calc(100% + 6px);max-height:340px;overflow:auto;background:#141925;border:1px solid var(--line2);border-radius:14px;padding:6px;box-shadow:0 20px 50px rgba(0,0,0,.5)}
+.coit{display:flex;gap:12px;align-items:center;padding:8px 10px;border-radius:10px;cursor:pointer}.coit:hover{background:var(--card2)}.coit .logo{width:34px;height:34px;border-radius:9px;font-size:14px}.coit .logo img{width:22px;height:22px}.coit b{font-weight:700;font-size:14.5px}.coit small{display:block;color:var(--muted);font-size:12.5px}.colet{color:var(--muted);font-size:12px;padding:8px 10px 2px;font-weight:700}
 
 .modal{position:fixed;inset:0;background:rgba(0,0,0,.6);display:none;align-items:flex-start;justify-content:center;z-index:50;padding:60px 16px;overflow:auto}
 .modal.open{display:flex}
@@ -154,7 +156,7 @@ code{background:var(--card2);border:1px solid var(--line2);border-radius:6px;pad
       <div class="search"><svg class="ico" style="color:var(--muted)"><use href="#i-search"/></svg>
         <input id="q" placeholder="Titre, société, ville, division, programme, année…"></div>
       <div class="grid">
-        <label class="f">Quelle société ?<div class="sel"><input id="fCo" list="coList" placeholder="Goldman, BNP, Jane Street, Kepler…"><datalist id="coList"></datalist></div></label>
+        <label class="f">Quelle société ?<div class="sel copick"><input id="fCo" autocomplete="off" placeholder="Goldman, BNP, Jane Street, Kepler…"><div class="colist" id="coList" hidden></div></div></label>
         <label class="f">Métier<div class="sel"><select id="fMetier"><option value="">Tous</option></select></div></label>
         <label class="f">Structure<div class="sel"><select id="fStruct"><option value="">Toutes</option></select></div></label>
       </div>
@@ -167,7 +169,7 @@ code{background:var(--card2);border:1px solid var(--line2);border-radius:6px;pad
       <div class="row3">
         <label class="f">Publication<div class="sel"><select id="fSort">
           <option value="recent">Plus récentes</option><option value="old">Plus anciennes</option>
-          <option value="24h">Dernières 24 h</option><option value="7d">7 derniers jours</option><option value="az">Société A → Z</option></select></div></label>
+          <option value="24h">Publiées depuis 24 h</option><option value="7d">Publiées depuis 7 jours</option><option value="30d">Publiées depuis 30 jours</option><option value="az">Société A → Z</option></select></div></label>
         <label class="tog"><input type="checkbox" id="tFO" checked><span></span>Front office</label>
         <label class="tog"><input type="checkbox" id="tFav"><span></span>Favoris</label>
         <label class="tog"><input type="checkbox" id="tNew"><span></span>Nouvelles</label>
@@ -210,7 +212,9 @@ const TOGS=['tFO','tFav','tNew'];
 
 function ago(iso){if(!iso)return'';const m=(Date.now()-new Date(iso))/6e4;if(m<60)return`il y a ${Math.max(1,Math.round(m))} min`;const h=m/60;if(h<24)return`il y a ${Math.round(h)} h`;const d=h/24;if(d<30)return`il y a ${Math.round(d)} j`;return`il y a ${Math.round(d/30)} mois`}
 function fdate(iso){return iso?new Date(iso).toLocaleDateString('fr-FR',{day:'numeric',month:'short'}):''}
-function isNew(o){return Date.now()-new Date(o.first_seen)<2*DAY}
+function pub(o){return o.published||o.first_seen}
+function age(o){return Date.now()-new Date(pub(o))}
+function isNew(o){return age(o)<2*DAY}
 function logo(name){const m=META[name]||{};const l=esc(name[0]||'?');return m.domain?`<div class="logo"><img loading="lazy" src="https://www.google.com/s2/favicons?domain=${esc(m.domain)}&sz=128" alt="" onerror="this.parentNode.textContent='${l}'"></div>`:`<div class="logo">${l}</div>`}
 function abbr(n){const w=n.replace(/[^\w\s&.]/g,'').split(/\s+/).filter(Boolean);return w.length>1?w.map(x=>x[0]).join('').toUpperCase().slice(0,3):n.slice(0,10)}
 function star(on,id){return`<button class="star ${on?'on':''}" data-fav="${id}" title="Favori"><svg class="ico" style="width:22px;height:22px"><use href="#i-star"/></svg></button>`}
@@ -221,7 +225,7 @@ function setState(s){FIELDS.forEach(f=>$(f).value=s[f]??($(f).tagName==='SELECT'
 function match(o,s){
   const q=(s.q||'').toLowerCase().trim();
   if(q&&!q.split(/\s+/).every(w=>[o.title,o.company,o.city,o.division,o.programme,o.year,o.structure].join(' ').toLowerCase().includes(w)))return false;
-  if(s.fCo&&!o.company.toLowerCase().includes(s.fCo.toLowerCase()))return false;
+  if(s.fCo&&o.company!==s.fCo&&!o.company.toLowerCase().includes(s.fCo.toLowerCase()))return false;
   if(s.fMetier&&o.metier!==s.fMetier)return false;
   if(s.fStruct&&o.structure!==s.fStruct)return false;
   if(s.fCity&&o.city!==s.fCity)return false;
@@ -231,15 +235,17 @@ function match(o,s){
   if(s.tFO&&!o.front_office)return false;
   if(s.tFav&&!favs.has(o.id))return false;
   if(s.tNew&&!isNew(o))return false;
-  if(s.fSort==='24h'&&Date.now()-new Date(o.first_seen)>DAY)return false;
-  if(s.fSort==='7d'&&Date.now()-new Date(o.first_seen)>7*DAY)return false;
+  if(s.fSort==='24h'&&age(o)>DAY)return false;
+  if(s.fSort==='7d'&&age(o)>7*DAY)return false;
+  if(s.fSort==='30d'&&age(o)>30*DAY)return false;
   return true;
 }
 function filtered(s=state()){
   const r=D.offers.filter(o=>match(o,s));
-  if(s.fSort==='old')r.sort((a,b)=>a.first_seen.localeCompare(b.first_seen));
-  else if(s.fSort==='az')r.sort((a,b)=>a.company.localeCompare(b.company,'fr')||b.first_seen.localeCompare(a.first_seen));
-  else r.sort((a,b)=>b.first_seen.localeCompare(a.first_seen));
+  const t=o=>new Date(pub(o)).getTime()||0;
+  if(s.fSort==='old')r.sort((a,b)=>t(a)-t(b));
+  else if(s.fSort==='az')r.sort((a,b)=>a.company.localeCompare(b.company,'fr')||t(b)-t(a));
+  else r.sort((a,b)=>t(b)-t(a));
   return r;
 }
 
@@ -255,7 +261,7 @@ function render(){
       <div><div class="co">${esc(o.company)}</div><div class="ti">${esc(o.title)}</div>
         ${o.city?`<div class="loc"><svg class="ico" style="width:16px;height:16px"><use href="#i-pin"/></svg>${esc(o.city)}</div>`:''}
         <div class="tags">${isNew(o)?'<span class="tag new">Nouveau</span>':''}${tags(o)}${apps[o.id]?`<span class="tag">${esc(apps[o.id])}</span>`:''}</div></div>
-      <div class="right">${star(favs.has(o.id),o.id)}<span class="ago">${ago(o.published||o.first_seen)}</span></div>
+      <div class="right">${star(favs.has(o.id),o.id)}<span class="ago">${ago(pub(o))}</span></div>
     </article>`).join(''):'<div class="empty">Aucune offre avec ces filtres.</div>';
   const pg=[];if(pages>1){if(page>1)pg.push(`<button class="btn" data-page="${page-1}">← Précédent</button>`);if(page<pages)pg.push(`<button class="btn" data-page="${page+1}">Suivant →</button>`)}
   $('pager').innerHTML=pg.join('');
@@ -270,7 +276,7 @@ function showDetail(id,open=true){
     <button class="btn close-d" data-closedetail>← Retour</button>
     <div class="d-head">${logo(o.company)}<div><div class="co">${esc(o.company)}</div><div class="d-title">${esc(o.title)}</div></div></div>
     <div class="d-tags">${o.city?`<span class="tag">${esc(o.city)}</span>`:''}${o.division?`<span class="tag g">${esc(o.division)}</span>`:''}<span class="tag g">${esc(o.programme)}</span>${o.year?`<span class="tag">${esc(o.year)}</span>`:''}</div>
-    <div class="d-meta">Repérée ${fdate(o.first_seen)} • publiée ${ago(o.published||o.first_seen)} • ${esc(o.structure)}</div>
+    <div class="d-meta">Repérée ${fdate(o.first_seen)} • publiée ${ago(pub(o))} • ${esc(o.structure)}</div>
     <div class="d-actions">
       <button class="btn" data-fav="${o.id}"><svg class="ico" ${favs.has(o.id)?'style="fill:var(--warn);color:var(--warn)"':''}><use href="#i-star"/></svg>Favori</button>
       <a class="btn primary" href="${esc(o.url)}" target="_blank" rel="noopener"><svg class="ico"><use href="#i-ext"/></svg>Voir l'offre</a>
@@ -284,7 +290,7 @@ function showDetail(id,open=true){
   if(open&&innerWidth<=1150)$('detail').classList.add('open');
 }
 
-function fill(id,vals){const sel=$(id);[...new Set(vals)].filter(Boolean).sort((a,b)=>a.localeCompare(b,'fr')).forEach(v=>sel.add(new Option(v,v)))}
+function fill(id,vals,order){const sel=$(id),c={};vals.filter(Boolean).forEach(v=>c[v]=(c[v]||0)+1);let keys=Object.keys(c);keys.sort(order||((a,b)=>c[b]-c[a]||a.localeCompare(b,'fr')));keys.forEach(v=>sel.add(new Option(`${v} (${c[v]})`,v)))}
 function renderViews(){const v=$('views');v.length=1;views.forEach((x,i)=>v.add(new Option(x.name,i)))}
 function followedCounts(){
   const since=lastVisit||0;
@@ -335,6 +341,20 @@ $('views').onchange=e=>{if(e.target.value!=='')setState(views[+e.target.value].s
 $('saveView').onclick=()=>{const n=prompt('Nom de la vue :','Ma vue');if(n){views.push({name:n,s:state()});store.set('views',views);renderViews()}};
 $('followFilters').onclick=()=>{const n=prompt('Nom de cette alerte :','Mes filtres');if(n){follows.filters.push({name:n,s:state()});store.set('follows',follows);renderAlerts();alert('Filtres suivis. Les nouvelles offres apparaîtront dans « Alertes ».')}};
 
+function renderCoList(){
+  const q=$('fCo').value.trim().toLowerCase(), n={};
+  D.offers.forEach(o=>{if(!$('tFO').checked||o.front_office)n[o.company]=(n[o.company]||0)+1});
+  const cos=D.status.map(s=>s.company).filter(c=>!q||c.toLowerCase().includes(q)).sort((a,b)=>a.localeCompare(b,'fr'));
+  let last='',h='';
+  cos.forEach(c=>{const m=META[c]||{},L=c[0].toUpperCase();if(L!==last){h+=`<div class="colet">${esc(L)}</div>`;last=L}
+    h+=`<div class="coit" data-pickco="${esc(c)}">${logo(c)}<div><b>${esc(c)}</b><small>${esc(m.structure||'')} · ${esc(m.region||'')} · ${n[c]||0} offre${(n[c]||0)>1?'s':''}</small></div></div>`});
+  $('coList').innerHTML=h||'<div class="colet">Aucune société</div>';
+}
+$('fCo').addEventListener('focus',()=>{renderCoList();$('coList').hidden=false});
+$('fCo').addEventListener('input',renderCoList);
+document.addEventListener('mousedown',e=>{const it=e.target.closest('[data-pickco]');if(it){e.preventDefault();$('fCo').value=it.dataset.pickco;$('coList').hidden=true;page=1;render();return}
+  if(!e.target.closest('.copick'))$('coList').hidden=true});
+
 (async()=>{
   try{D=await(await fetch('offers.json?'+Date.now())).json()}catch(e){$('list').innerHTML='<div class="empty">Pas encore de données : lance le robot une première fois dans GitHub (onglet Actions).</div>';$('maj').textContent='Pas de données';return}
   D.status.forEach(s=>META[s.company]=s);
@@ -342,9 +362,8 @@ $('followFilters').onclick=()=>{const n=prompt('Nom de cette alerte :','Mes filt
   $('sAll').textContent=D.offers.length.toLocaleString('fr-FR');
   $('sFO').textContent=D.offers.filter(o=>o.front_office).length.toLocaleString('fr-FR');
   const cos=[...new Set(D.offers.map(o=>o.company))].sort((a,b)=>a.localeCompare(b,'fr'));
-  $('coList').innerHTML=cos.map(c=>`<option value="${esc(c)}">`).join('');
   fill('fMetier',D.offers.map(o=>o.metier));fill('fStruct',D.offers.map(o=>o.structure));fill('fCity',D.offers.map(o=>o.city));
-  fill('fDiv',D.offers.map(o=>o.division));fill('fProg',D.offers.map(o=>o.programme));fill('fYear',D.offers.map(o=>o.year));
+  fill('fDiv',D.offers.map(o=>o.division));fill('fProg',D.offers.map(o=>o.programme));fill('fYear',D.offers.map(o=>o.year),(a,b)=>a.replace(/\D/g,'').localeCompare(b.replace(/\D/g,'')));
   renderViews();renderAlerts();render();
   store.set('lastVisit',Date.now());
 })();
