@@ -212,9 +212,11 @@ const TOGS=['tFO','tFav','tNew'];
 
 function ago(iso){if(!iso)return'';const m=(Date.now()-new Date(iso))/6e4;if(m<60)return`il y a ${Math.max(1,Math.round(m))} min`;const h=m/60;if(h<24)return`il y a ${Math.round(h)} h`;const d=h/24;if(d<30)return`il y a ${Math.round(d)} j`;return`il y a ${Math.round(d/30)} mois`}
 function fdate(iso){return iso?new Date(iso).toLocaleDateString('fr-FR',{day:'numeric',month:'short'}):''}
-function pub(o){return o.published||o.first_seen}
-function age(o){return Date.now()-new Date(pub(o))}
+// date utile : vraie publication, sinon date de repérage (sauf offres déjà en ligne au 1er passage)
+function pub(o){return o.published||(o.baseline?null:o.first_seen)}
+function age(o){const p=pub(o);return p?Date.now()-new Date(p):Infinity}
 function isNew(o){return age(o)<2*DAY}
+function when(o){return o.published?'publiée '+ago(o.published):(o.baseline?'date non communiquée':'repérée '+ago(o.first_seen))}
 function logo(name){const m=META[name]||{};const l=esc(name[0]||'?');return m.domain?`<div class="logo"><img loading="lazy" src="https://www.google.com/s2/favicons?domain=${esc(m.domain)}&sz=128" alt="" onerror="this.parentNode.textContent='${l}'"></div>`:`<div class="logo">${l}</div>`}
 function abbr(n){const w=n.replace(/[^\w\s&.]/g,'').split(/\s+/).filter(Boolean);return w.length>1?w.map(x=>x[0]).join('').toUpperCase().slice(0,3):n.slice(0,10)}
 function star(on,id){return`<button class="star ${on?'on':''}" data-fav="${id}" title="Favori"><svg class="ico" style="width:22px;height:22px"><use href="#i-star"/></svg></button>`}
@@ -242,8 +244,8 @@ function match(o,s){
 }
 function filtered(s=state()){
   const r=D.offers.filter(o=>match(o,s));
-  const t=o=>new Date(pub(o)).getTime()||0;
-  if(s.fSort==='old')r.sort((a,b)=>t(a)-t(b));
+  const t=o=>{const p=pub(o);return p?new Date(p).getTime():0};
+  if(s.fSort==='old')r.sort((a,b)=>(t(a)||9e15)-(t(b)||9e15));
   else if(s.fSort==='az')r.sort((a,b)=>a.company.localeCompare(b.company,'fr')||t(b)-t(a));
   else r.sort((a,b)=>t(b)-t(a));
   return r;
@@ -261,7 +263,7 @@ function render(){
       <div><div class="co">${esc(o.company)}</div><div class="ti">${esc(o.title)}</div>
         ${o.city?`<div class="loc"><svg class="ico" style="width:16px;height:16px"><use href="#i-pin"/></svg>${esc(o.city)}</div>`:''}
         <div class="tags">${isNew(o)?'<span class="tag new">Nouveau</span>':''}${tags(o)}${apps[o.id]?`<span class="tag">${esc(apps[o.id])}</span>`:''}</div></div>
-      <div class="right">${star(favs.has(o.id),o.id)}<span class="ago">${ago(pub(o))}</span></div>
+      <div class="right">${star(favs.has(o.id),o.id)}<span class="ago">${when(o)}</span></div>
     </article>`).join(''):'<div class="empty">Aucune offre avec ces filtres.</div>';
   const pg=[];if(pages>1){if(page>1)pg.push(`<button class="btn" data-page="${page-1}">← Précédent</button>`);if(page<pages)pg.push(`<button class="btn" data-page="${page+1}">Suivant →</button>`)}
   $('pager').innerHTML=pg.join('');
@@ -276,7 +278,7 @@ function showDetail(id,open=true){
     <button class="btn close-d" data-closedetail>← Retour</button>
     <div class="d-head">${logo(o.company)}<div><div class="co">${esc(o.company)}</div><div class="d-title">${esc(o.title)}</div></div></div>
     <div class="d-tags">${o.city?`<span class="tag">${esc(o.city)}</span>`:''}${o.division?`<span class="tag g">${esc(o.division)}</span>`:''}<span class="tag g">${esc(o.programme)}</span>${o.year?`<span class="tag">${esc(o.year)}</span>`:''}</div>
-    <div class="d-meta">Repérée ${fdate(o.first_seen)} • publiée ${ago(pub(o))} • ${esc(o.structure)}</div>
+    <div class="d-meta">Repérée le ${fdate(o.first_seen)} • ${when(o)} • ${esc(o.structure)}</div>
     <div class="d-actions">
       <button class="btn" data-fav="${o.id}"><svg class="ico" ${favs.has(o.id)?'style="fill:var(--warn);color:var(--warn)"':''}><use href="#i-star"/></svg>Favori</button>
       <a class="btn primary" href="${esc(o.url)}" target="_blank" rel="noopener"><svg class="ico"><use href="#i-ext"/></svg>Voir l'offre</a>
