@@ -182,7 +182,7 @@ def get_path(obj, path):
     return obj
 
 
-def http_json(url, data=None, timeout=40):
+def http_json(url, data=None, timeout=40, retries=3):
     import time
     body = json.dumps(data).encode() if data is not None else None
     for attempt in range(5):
@@ -192,7 +192,7 @@ def http_json(url, data=None, timeout=40):
             with urllib.request.urlopen(req, timeout=timeout) as r:
                 return json.load(r)
         except urllib.error.HTTPError as e:
-            if e.code in (429, 503) and attempt < 3:
+            if e.code in (429, 503) and attempt < retries:
                 time.sleep(4 * (attempt + 1))  # le site demande de ralentir : on attend puis on réessaie
                 continue
             raise
@@ -367,7 +367,7 @@ def fetch_workday(src, cfg):
     for kw in src.get("keywords", ["intern", "summer analyst", "stage"]):
         offset = 0
         while offset < 100:
-            data = http_json(api, {"appliedFacets": {}, "limit": 20, "offset": offset, "searchText": kw})
+            data = http_json(api, {"appliedFacets": {}, "limit": 20, "offset": offset, "searchText": kw}, retries=src.get("_retries", 3))
             posts = data.get("jobPostings", [])
             for j in posts:
                 url = f"https://{u.netloc}/en-US/{site}{j['externalPath']}"
@@ -590,6 +590,12 @@ API = {"json_get": fetch_json_get, "eightfold": fetch_eightfold, "greenhouse": f
 async def fetch_workday_browser(ctx, src, cfg):
     """Workday refuse les appels directs depuis GitHub (erreur 429) : on ouvre la page carrière comme
     un visiteur, avec une recherche, et on lit les offres que la page charge elle-même."""
+    try:  # d'abord l'API directe (rapide) ; si Workday la refuse, on passe par la page
+        res = await asyncio.to_thread(fetch_workday, {**src, "_retries": 0, "keywords": ["intern", "stage"]}, cfg)
+        if res:
+            return res
+    except Exception:
+        pass
     u = urllib.parse.urlparse(src["url"])
     base = f"https://{u.netloc}{u.path.rstrip('/')}"
     site = [p for p in u.path.split("/") if p and not re.match(r"^[a-z]{2}-[A-Z]{2}$", p)][0]
