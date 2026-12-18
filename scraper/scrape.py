@@ -313,7 +313,8 @@ def fetch_workday(src, cfg):
 def fetch_oracle_hcm(src, cfg):
     out = {}
     for kw in src.get("keywords", cfg["keywords"]):
-        finder = f"findReqs;siteNumber={src['site_number']},keyword={kw},limit=200,sortBy=POSTING_DATES_DESC"
+        kwpart = f",keyword={kw}" if kw else ""
+        finder = f"findReqs;siteNumber={src['site_number']}{kwpart},limit=200,sortBy=POSTING_DATES_DESC"
         data = http_json(f"{src['host']}/hcmRestApi/resources/latest/recruitingCEJobRequisitions?onlyData=true"
                          f"&expand=requisitionList&finder={urllib.parse.quote(finder, safe=';=,')}")
         for block in data.get("items", []):
@@ -354,6 +355,9 @@ async def prepare_page(page):
             break
 
 
+GENERIC_LINK = re.compile(r"^(learn more|read more|en savoir plus|voir l.offre|view( job| details)?|apply( now)?|postuler|details|d.tails|more|plus)$", re.I)
+
+
 async def fetch_links(ctx, src, cfg):
     pattern = re.compile(src["link_pattern"], re.I)
     found = {}
@@ -366,16 +370,24 @@ async def fetch_links(ctx, src, cfg):
             anchors = await page.eval_on_selector_all("a[href]", """els => els.map(a => {
                 const h = a.querySelector('h1,h2,h3,h4,h5,[class*="title" i]');
                 const box = a.closest('li,article,tr,[class*="card" i],[class*="job" i],[class*="result" i]') || a;
-                return {href: a.href, heading: h ? h.innerText : '', text: a.innerText, around: box.innerText};
+                let card = a;
+                for (let i = 0; i < 6 && card.parentElement; i++) {
+                    card = card.parentElement;
+                    if ((card.innerText || '').trim().length > (a.innerText || '').trim().length + 12) break;
+                }
+                return {href: a.href, heading: h ? h.innerText : '', text: a.innerText, around: box.innerText, card: card.innerText};
             })""")
             for a in anchors:
                 href = a["href"].split("#")[0]
                 if not pattern.search(urllib.parse.urlparse(href).path):
                     continue
                 title = clean(a["heading"]) or clean((a["text"] or "").split("\n")[0])
-                if len(title) < 4:
+                if GENERIC_LINK.match(title or ""):
+                    # lien du type "En savoir plus" : on prend la 1re ligne de la carte autour
+                    title = clean((a["card"] or "").split("\n")[0])
+                if len(title) < 4 or GENERIC_LINK.match(title):
                     continue
-                around = clean(a["around"])[:400]
+                around = clean(a["around"] if len(clean(a["around"])) > len(title) + 5 else a["card"])[:400]
                 prev = found.get(href)
                 if prev is None or len(title) < len(prev["title"]):
                     found[href] = {"title": title[:180], "url": href, "location": around, "extra": around, "published": None}
