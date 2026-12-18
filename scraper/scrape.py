@@ -128,6 +128,48 @@ def is_internship(title: str, extra: str, all_internships: bool) -> bool:
 EXTRA_INTERN_RE = re.compile(r"\b(intern|interns|internship|internships|stage|stagiaire|trainee|alternance|v\.?i\.?e\.?)\b", re.I)
 
 
+MONTHS = {"jan": 1, "janv": 1, "feb": 2, "fev": 2, "févr": 2, "mar": 3, "mars": 3, "apr": 4, "avr": 4, "may": 5, "mai": 5,
+          "jun": 6, "juin": 6, "jul": 7, "juil": 7, "aug": 8, "aou": 8, "août": 8, "sep": 9, "sept": 9, "oct": 10,
+          "nov": 11, "dec": 12, "déc": 12}
+
+
+def find_date(text: str):
+    """Cherche une date de publication écrite sur la page (ex. 'Posted Nov. 20, 2026', '20/11/2026', 'il y a 3 jours')."""
+    t = (text or "").lower()
+    m = re.search(r"(?:il y a|posted|publi[ée]e?)?\s*(\d{1,2})\s*(jours?|days?|heures?|hours?)\s*(?:ago)?", t)
+    if m and re.search(r"il y a|ago|posted|publi", t[max(0, m.start() - 12):m.end() + 5]):
+        n = int(m.group(1))
+        return iso(NOW - (timedelta(hours=n) if m.group(2).startswith(("h", "heure")) else timedelta(days=n)))
+    if re.search(r"posted today|aujourd.hui|today", t):
+        return iso(NOW)
+    if re.search(r"yesterday|hier", t):
+        return iso(NOW - timedelta(days=1))
+    m = re.search(r"\b(20\d\d)-(\d\d)-(\d\d)\b", t)
+    if m:
+        y, mo, d = map(int, m.groups())
+    else:
+        m = re.search(r"\b(\d{1,2})[/.](\d{1,2})[/.](20\d\d)\b", t)
+        if m:
+            d, mo, y = map(int, m.groups())
+            if mo > 12:  # format américain mois/jour
+                d, mo = mo, d
+        else:
+            m = re.search(r"\b([a-zéû]{3,5})\.?\s+(\d{1,2}),?\s+(20\d\d)\b", t) or re.search(r"\b(\d{1,2})\s+([a-zéû]{3,5})\.?\s+(20\d\d)\b", t)
+            if not m:
+                return None
+            a1, a2, y = m.groups()
+            mon, d = (a1, a2) if a1[0].isalpha() else (a2, a1)
+            mo = MONTHS.get(mon[:4].rstrip(".")) or MONTHS.get(mon[:3])
+            if not mo:
+                return None
+            d, y = int(d), int(y)
+    try:
+        dt = datetime(int(y), int(mo), int(d), 12, tzinfo=timezone.utc)
+    except ValueError:
+        return None
+    return iso(dt) if NOW - timedelta(days=400) < dt <= NOW + timedelta(days=1) else None
+
+
 def get_path(obj, path):
     for k in (path or "").split("."):
         if obj is None or not k:
@@ -404,7 +446,8 @@ async def run() -> int:
                     continue
                 c = classify(title, r.get("extra", ""), r.get("location", ""))
                 kept.append({"id": hashlib.sha1(r["url"].encode()).hexdigest()[:12], "title": title, "url": r["url"],
-                             "company": name, "structure": src["structure"], "published": r.get("published"), **c})
+                             "company": name, "structure": src["structure"],
+                             "published": r.get("published") or find_date(r.get("extra", "")), **c})
             results[name] = kept
             status.append({"company": name, "ok": len(raw) > 0, "found": len(raw), "kept": len(kept)})
             print(f"[OK]     {name:28} {len(raw):4} offres, {len(kept):3} stages")
@@ -434,16 +477,22 @@ async def run() -> int:
     # 3) fusion avec l'historique
     offers, seen, new = [], set(), []
     ok_companies = {s["company"] for s in status if s["ok"]}
-    for items in results.values():
+    companies_known = {o["company"] for o in old.values()}
+    for o in old.values():  # anciennes versions : date inventée = date de repérage
+        if o.get("published") == o.get("first_seen") and "baseline" not in o:
+            o["published"], o["baseline"] = None, True
+    for name, items in results.items():
         for o in items:
             if o["id"] in seen:
                 continue
             seen.add(o["id"])
             p = old.get(o["id"])
             o["first_seen"] = p["first_seen"] if p else now
-            o["published"] = o["published"] or (p or {}).get("published") or o["first_seen"]
+            o["published"] = o["published"] or (p or {}).get("published")
+            # offre déjà en ligne au tout premier passage sur cette société : on ne connaît pas sa vraie date
+            o["baseline"] = p.get("baseline", False) if p else (name not in companies_known)
             o["missing"] = 0
-            if not p:
+            if not p and not o["baseline"]:
                 new.append(o)
             offers.append(o)
     for oid, o in old.items():
