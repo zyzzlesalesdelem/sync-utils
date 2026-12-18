@@ -13,6 +13,7 @@ import re
 import sys
 import urllib.parse
 import urllib.error
+import time
 import urllib.request
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
@@ -188,8 +189,8 @@ def http_json(url, data=None, timeout=40):
             with urllib.request.urlopen(req, timeout=timeout) as r:
                 return json.load(r)
         except urllib.error.HTTPError as e:
-            if e.code in (429, 503) and attempt < 4:
-                time.sleep(5 * (attempt + 1))  # le site demande de ralentir : on attend puis on réessaie
+            if e.code in (429, 503) and attempt < 3:
+                time.sleep(4 * (attempt + 1))  # le site demande de ralentir : on attend puis on réessaie
                 continue
             raise
 
@@ -296,7 +297,7 @@ def fetch_workday(src, cfg):
     out = {}
     for kw in src.get("keywords", ["intern", "summer analyst", "stage"]):
         offset = 0
-        while offset < 200:
+        while offset < 100:
             data = http_json(api, {"appliedFacets": {}, "limit": 20, "offset": offset, "searchText": kw})
             posts = data.get("jobPostings", [])
             for j in posts:
@@ -447,10 +448,19 @@ async def run() -> int:
     now = iso(NOW)
     results, status = {}, []
 
-    async def handle(src, coro):
+    t0 = time.monotonic()
+    DEADLINE = 13 * 60  # au-delà, on saute les sociétés restantes pour toujours enregistrer le résultat
+
+    async def handle(src, coro, limit=240):
         name = src["name"]
+        t1 = time.monotonic()
+        if t1 - t0 > DEADLINE:
+            coro.close()
+            status.append({"company": name, "ok": False, "found": 0, "kept": 0, "error": "temps dépassé, réessai au prochain passage"})
+            print(f"[SAUTÉ]  {name}")
+            return
         try:
-            raw = await coro
+            raw = await asyncio.wait_for(coro, timeout=limit)
             kept = []
             for r in raw:
                 title = clean(r["title"])
@@ -462,29 +472,37 @@ async def run() -> int:
                              "published": r.get("published") or find_date(r.get("extra", "")), **c})
             results[name] = kept
             status.append({"company": name, "ok": len(raw) > 0, "found": len(raw), "kept": len(kept)})
-            print(f"[OK]     {name:28} {len(raw):4} offres, {len(kept):3} stages")
+            print(f"[OK]     {name:28} {len(raw):4} offres, {len(kept):3} stages  ({time.monotonic()-t1:.0f}s)")
         except Exception as e:
-            status.append({"company": name, "ok": False, "found": 0, "kept": 0, "error": str(e)[:200]})
-            print(f"[ERREUR] {name:28} {e}")
+            err = "trop long" if isinstance(e, asyncio.TimeoutError) else str(e)[:200]
+            status.append({"company": name, "ok": False, "found": 0, "kept": 0, "error": err})
+            print(f"[ERREUR] {name:28} {err}  ({time.monotonic()-t1:.0f}s)")
 
     # 1) API en parallèle
     api_src = [s for s in sources if s["type"] in API and s["type"] != "workday"]
     await asyncio.gather(*(handle(s, asyncio.to_thread(API[s["type"]], s, cfg)) for s in api_src))
-    # Workday limite les requêtes : une banque après l'autre, avec une pause
-    for s in [s for s in sources if s["type"] == "workday"]:
-        await handle(s, asyncio.to_thread(API["workday"], s, cfg))
-        await asyncio.sleep(3)
+
+    # Workday limite les requêtes : une banque après l'autre, avec une pause (en même temps que le navigateur)
+    async def workday_chain():
+        for s in [s for s in sources if s["type"] == "workday"]:
+            await handle(s, asyncio.to_thread(API["workday"], s, cfg), limit=150)
+            await asyncio.sleep(3)
 
     # 2) sites à ouvrir dans un navigateur
-    br_src = [s for s in sources if s["type"] in BROWSER]
-    if br_src:
+    async def browser_chain():
+        br_src = [s for s in sources if s["type"] in BROWSER]
+        if not br_src:
+            return
         from playwright.async_api import async_playwright
         async with async_playwright() as p:
             browser = await p.chromium.launch()
             ctx = await browser.new_context(user_agent=UA, locale="fr-FR", viewport={"width": 1366, "height": 900})
             for s in br_src:
-                await handle(s, BROWSER[s["type"]](ctx, s, cfg))
+                await handle(s, BROWSER[s["type"]](ctx, s, cfg), limit=300 if len(s.get("urls", [])) > 10 else 180)
             await browser.close()
+
+    await asyncio.gather(workday_chain(), browser_chain())
+    print(f"Durée totale : {time.monotonic()-t0:.0f}s")
 
     # 3) fusion avec l'historique
     offers, seen, new = [], set(), []
