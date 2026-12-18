@@ -419,6 +419,29 @@ async def prepare_page(page):
             break
 
 
+CHALLENGE = re.compile(r"^(un instant|just a moment|one moment|vérification|checking)", re.I)
+DENIED = re.compile(r"access denied|forbidden|request blocked|attention required", re.I)
+
+
+class Blocked(Exception):
+    pass
+
+
+async def settle(page, name):
+    """Si le site affiche une page d'attente ("Un instant…"), on attend qu'elle passe d'elle-même, comme
+    un navigateur normal (max 20 s). Si le site refuse l'accès, on s'arrête : on ne contourne pas."""
+    for _ in range(10):
+        title = (await page.title()) or ""
+        if not CHALLENGE.search(title.strip()):
+            break
+        await page.wait_for_timeout(2000)
+    title = (await page.title()) or ""
+    if re.search(r"maintenance|page d.attente|fermeture", title, re.I):
+        raise Blocked("site de recrutement fermé temporairement : à consulter directement")
+    if DENIED.search(title) or CHALLENGE.search(title.strip()):
+        raise Blocked(f"site protégé contre les robots ({title.strip()[:40]}) : à consulter directement")
+
+
 GENERIC_LINK = re.compile(r"^(learn more|read more|en savoir plus|voir l.offre|view( job| details)?|apply( now)?|postuler|details|d.tails|more|plus)$", re.I)
 
 
@@ -426,7 +449,10 @@ async def fetch_links(ctx, src, cfg):
     pattern = re.compile(src["link_pattern"], re.I)
     found = {}
     empty = 0
-    for url in src["urls"]:
+    urls = list(src["urls"])
+    if src.get("pages"):  # liste paginée : on ajoute &page=2, 3, …
+        urls += [f"{urls[0]}&page={n}" for n in range(2, src["pages"] + 1)]
+    for url in urls:
         if empty >= 2:  # deux pages vides de suite : la liste est finie (ou le site refuse), on arrête
             break
         matched = False
@@ -434,6 +460,7 @@ async def fetch_links(ctx, src, cfg):
         try:
             await page.goto(url, wait_until="domcontentloaded", timeout=45000)
             await page.wait_for_timeout(3500)
+            await settle(page, src["name"])
             await prepare_page(page)
             anchors = await page.eval_on_selector_all("a[href]", """els => els.map(a => {
                 const h = a.querySelector('h1,h2,h3,h4,h5,[class*="title" i]');
@@ -463,9 +490,11 @@ async def fetch_links(ctx, src, cfg):
             if not matched:
                 body = clean(await page.inner_text("body"))[:160]
                 print(f"    [diag] {src['name']}: 0 lien d'offre sur {url[:80]} | titre={await page.title()!r} | {len(anchors)} liens | {body!r}")
+        except Blocked:
+            raise
         except Exception as e:
             print(f"    [diag] {src['name']}: erreur sur {url[:80]} : {str(e)[:120]}")
-            if not found and url == src["urls"][0] and len(src["urls"]) == 1:
+            if not found and url == urls[0] and len(urls) == 1:
                 raise
         finally:
             await page.close()
@@ -489,7 +518,9 @@ async def fetch_intercept(ctx, src, cfg):
         page.on("response", on_response)
         try:
             await page.goto(url, wait_until="domcontentloaded", timeout=45000)
-            await page.wait_for_timeout(5000)
+            await page.wait_for_timeout(3000)
+            await settle(page, src["name"])
+            await page.wait_for_timeout(2000)
             await prepare_page(page)
             await page.wait_for_timeout(1500)
         finally:
@@ -505,7 +536,48 @@ async def fetch_intercept(ctx, src, cfg):
     return list(found.values())
 
 
-API = {"greenhouse": fetch_greenhouse, "lever": fetch_lever, "workday": fetch_workday, "oracle_hcm": fetch_oracle_hcm,
+def fetch_eightfold(src, cfg):
+    """Portails Eightfold (ex. HSBC) : API publique de recherche, avec la date de création de l'offre."""
+    out = {}
+    for kw in src.get("keywords", ["intern", "internship", "summer analyst", "stage"]):
+        start = 0
+        while start < 200:
+            q = urllib.parse.urlencode({"domain": src["domain_param"], "query": kw, "start": start, "num": 10, "sort_by": "timestamp"})
+            data = http_json(f"{src['host']}/api/apply/v2/jobs?{q}")
+            pos = data.get("positions", []) or []
+            for j in pos:
+                url = j.get("canonicalPositionUrl") or f"{src['host']}/careers/job/{j['id']}"
+                ts = j.get("t_create") or j.get("t_update")
+                out[url] = {"title": j.get("name", ""), "url": url, "location": j.get("location", ""),
+                            "extra": j.get("department") or "",
+                            "published": iso(datetime.fromtimestamp(ts, timezone.utc)) if ts else None}
+            start += 10
+            if len(pos) < 10 or start >= (data.get("count") or 0):
+                break
+    return list(out.values())
+
+
+def fetch_json_get(src, cfg):
+    """Liste d'offres publiée en JSON par le site lui-même (ex. Bank of America campus)."""
+    data = http_json(src["api"])
+    out = {}
+    for j in get_path(data, src["items_path"]) or []:
+        title, link = clean(str(get_path(j, src["title_field"]) or "")), get_path(j, src["link_field"])
+        if not (title and link):
+            continue
+        link = urllib.parse.urljoin(src.get("link_base", ""), link)
+        pub, raw = None, get_path(j, src.get("date_field"))
+        if raw and src.get("date_format"):
+            try:
+                pub = iso(datetime.strptime(str(raw), src["date_format"]).replace(hour=12, tzinfo=timezone.utc))
+            except ValueError:
+                pub = None
+        loc = " ".join(str(get_path(j, f) or "") for f in src.get("location_fields", []))
+        out[link] = {"title": title, "url": link, "location": loc, "extra": "", "published": pub or (parse_any_date(str(raw)) if raw else None)}
+    return list(out.values())
+
+
+API = {"json_get": fetch_json_get, "eightfold": fetch_eightfold, "greenhouse": fetch_greenhouse, "lever": fetch_lever, "workday": fetch_workday, "oracle_hcm": fetch_oracle_hcm,
        "smartrecruiters": fetch_smartrecruiters, "ashby": fetch_ashby, "atom": fetch_atom, "html": fetch_html}
 async def fetch_workday_browser(ctx, src, cfg):
     """Workday refuse les appels directs depuis GitHub (erreur 429) : on ouvre la page carrière comme
@@ -531,7 +603,9 @@ async def fetch_workday_browser(ctx, src, cfg):
         page.on("response", on_response)
         try:
             await page.goto(f"{base}?q={urllib.parse.quote(kw)}", wait_until="domcontentloaded", timeout=45000)
-            await page.wait_for_timeout(6000)
+            await page.wait_for_timeout(3000)
+            await settle(page, src["name"])
+            await page.wait_for_timeout(4000)
             for _ in range(3):  # pages suivantes de résultats
                 nxt = page.locator('button[aria-label="next"]')
                 if await nxt.count() == 0 or not await nxt.first.is_enabled():
@@ -540,6 +614,8 @@ async def fetch_workday_browser(ctx, src, cfg):
                 await page.wait_for_timeout(2500)
             if not out:
                 print(f"    [diag] {src['name']}: rien de chargé | titre={await page.title()!r}")
+        except Blocked:
+            raise
         except Exception as e:
             print(f"    [diag] {src['name']}: {str(e)[:120]}")
         finally:
