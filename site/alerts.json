@@ -1,0 +1,34 @@
+{
+ "companies": [],
+ "filters": [
+  {
+   "name": "Sales & Trading (front office)",
+   "s": {
+    "fDiv": "Markets / S&T",
+    "tFO": true
+   }
+  },
+  {
+   "name": "Sales (mot-clé)",
+   "s": {
+    "q": "sales",
+    "tFO": true
+   }
+  },
+  {
+   "name": "Structuration",
+   "s": {
+    "fDiv": "Structuration",
+    "tFO": true
+   }
+  },
+  {
+   "name": "Commodities",
+   "s": {
+    "q": "commodit"
+   }
+  }
+ ],
+ "all_fo": false,
+ "updated": "2026-12-19T12:20:00Z"
+}
