@@ -824,22 +824,65 @@ async def run() -> int:
     return 0
 
 
+def alert_match(o, f):
+    """Même logique que les filtres du site (recherche, société, métier, structure, ville, division, programme, année, FO)."""
+    q = (f.get("q") or "").lower().split()
+    hay = " ".join(str(o.get(k) or "") for k in ("title", "company", "city", "division", "programme", "year", "structure")).lower()
+    if any(w not in hay for w in q):
+        return False
+    co = f.get("fCo") or ""
+    if co and o["company"] != co and co.lower() not in o["company"].lower():
+        return False
+    for key, field in (("fMetier", "metier"), ("fStruct", "structure"), ("fCity", "city"), ("fDiv", "division"),
+                       ("fProg", "programme"), ("fYear", "year")):
+        if f.get(key) and str(o.get(field) or "") != f[key]:
+            return False
+    return not (f.get("tFO") and not o.get("front_office"))
+
+
 def notify(new):
-    """Alerte téléphone via l'appli gratuite ntfy. NTFY_TOPIC obligatoire ; NTFY_FILTER optionnel (ex. 'sales|commodit')."""
+    from zoneinfo import ZoneInfo
+    """Notification téléphone (appli gratuite ntfy) pour chaque nouvelle offre qui correspond à une alerte du site.
+    Le topic est dans le secret GitHub NTFY_TOPIC ; les alertes dans site/alerts.json (réglées depuis le site)."""
     topic = os.environ.get("NTFY_TOPIC")
     if not topic:
         return
-    flt = os.environ.get("NTFY_FILTER")
-    sel = [o for o in new if o["front_office"] and (not flt or re.search(flt, f"{o['title']} {o['company']} {o['division']}", re.I))]
-    if not sel:
-        return
-    lines = [f"• {o['company']} : {o['title']}" for o in sel[:10]] + ([f"… et {len(sel)-10} autres"] if len(sel) > 10 else [])
-    req = urllib.request.Request(f"https://ntfy.sh/{topic}", data="\n".join(lines).encode(), method="POST",
-                                 headers={"Title": f"{len(sel)} nouvelle(s) offre(s) de stage", "Tags": "briefcase"})
     try:
-        urllib.request.urlopen(req, timeout=20)
-    except Exception as e:
-        print(f"ntfy : {e}")
+        al = json.loads((OFFERS_FILE.parent / "alerts.json").read_text(encoding="utf-8"))
+    except Exception:
+        al = {}
+    sel = []
+    for o in new:
+        if o.get("baseline"):
+            continue
+        why = None
+        if o["company"] in al.get("companies", []):
+            why = o["company"]
+        else:
+            why = next((f.get("name", "alerte") for f in al.get("filters", []) if alert_match(o, f.get("s", {}))), None)
+        if not why and al.get("all_fo") and o.get("front_office"):
+            why = "front office"
+        if why:
+            sel.append((o, why))
+    for o, why in sel[:8]:
+        pub = o.get("published")
+        when = "publiée le " + datetime.fromisoformat(pub).strftime("%d/%m") if pub else "date de publication inconnue"
+        body = f"{o['company']} · {o.get('city') or ''}\n{when} · repérée à {NOW.astimezone(ZoneInfo('Europe/Paris')).strftime('%H:%M')}\nAlerte : {why}"
+        req = urllib.request.Request(f"https://ntfy.sh/{topic}", data=body.encode(), method="POST",
+                                     headers={"Title": o["title"][:120].encode("latin-1", "ignore").decode("latin-1") or "Nouvelle offre",
+                                              "Click": o["url"], "Tags": "briefcase"})
+        try:
+            urllib.request.urlopen(req, timeout=20)
+        except Exception as e:
+            print(f"ntfy : {e}")
+    if len(sel) > 8:
+        req = urllib.request.Request(f"https://ntfy.sh/{topic}", data=f"… et {len(sel) - 8} autres offres sur le site".encode(),
+                                     method="POST", headers={"Title": "Autres nouvelles offres", "Click": "https://stage-radar.pages.dev"})
+        try:
+            urllib.request.urlopen(req, timeout=20)
+        except Exception as e:
+            print(f"ntfy : {e}")
+    print(f"Notifications envoyées : {min(len(sel), 8)}")
 
 
 if __name__ == "__main__":
