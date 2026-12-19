@@ -117,6 +117,9 @@ label.f{display:flex;flex-direction:column;gap:7px;font-size:13.5px;color:#c9ced
 .box h2{font-size:22px;margin-bottom:6px}
 .box p.sub{color:var(--muted);margin-bottom:16px;font-size:14px}
 .box .x{float:right}
+.set h3{font-size:15px;margin:20px 0 8px}.set p{color:var(--muted);font-size:13.5px;margin:6px 0}.set ol{color:var(--muted);font-size:13.5px;padding-left:18px;margin:6px 0}
+.set input[type=password],.set input[type=text]{width:100%;background:#000;border:1px solid var(--line2);border-radius:10px;color:inherit;padding:10px 12px;font:inherit}
+.set .rowb{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-top:8px}.ok{color:#34d399}.ko{color:#f87171}
 .li{display:flex;justify-content:space-between;align-items:center;gap:12px;border:1px solid var(--line);border-radius:14px;padding:12px 14px;margin-bottom:8px}
 .li b{font-weight:700}
 .li small{color:var(--muted)}
@@ -155,6 +158,7 @@ code{background:var(--card2);border:1px solid var(--line2);border-radius:6px;pad
     <button class="btn" id="bCos"><svg class="ico"><use href="#i-grid"/></svg><span>Sociétés</span></button>
     <button class="btn" id="bApps"><svg class="ico"><use href="#i-doc"/></svg><span>Candidatures</span></button>
     <button class="btn" id="bAlerts"><svg class="ico"><use href="#i-bell"/></svg><span>Alertes</span> <b class="badge" id="alertBadge" hidden></b></button>
+    <button class="btn" id="bSettings" title="Réglages">⚙<span>Réglages</span></button>
   </nav>
 </header>
 
@@ -203,7 +207,21 @@ code{background:var(--card2);border:1px solid var(--line2);border-radius:6px;pad
 
 <div class="modal" id="mApps"><div class="box"><button class="btn icon x" data-close>✕</button><h2>Candidatures</h2><p class="sub">Suis l'avancement de tes candidatures. Le statut se change depuis le détail d'une offre.</p><div id="appsList"></div></div></div>
 <div class="modal" id="mAlerts"><div class="box"><button class="btn icon x" data-close>✕</button><h2>Alertes</h2><p class="sub">Les sociétés et les filtres que tu suis. Le chiffre indique les offres parues depuis ta dernière visite.</p><div id="alertsList"></div>
-  <p class="sub" style="margin-top:18px">Pour recevoir les alertes sur ton téléphone : installe l'appli gratuite <b>ntfy</b>, abonne-toi à ton topic, puis ajoute le secret <code>NTFY_TOPIC</code> dans GitHub (voir le README).</p></div></div>
+  <p class="sub" style="margin-top:18px">Notifications sur le téléphone : voir <b>Réglages</b>. <span id="syncInfo"></span></p></div></div>
+<div class="modal" id="mSettings"><div class="box set"><button class="btn icon x" data-close>✕</button><h2>Réglages</h2>
+  <p id="robotInfo"></p>
+  <h3>Notifications sur ton téléphone</h3>
+  <p>Dès que le robot repère une nouvelle offre qui correspond à une de tes alertes (société suivie ou « Suivre ces filtres »), tu reçois une notification ; un appui ouvre l'offre.</p>
+  <ol><li>Installe l'appli gratuite <b>ntfy</b> (App Store / Play Store).</li><li>Dans ntfy : <b>+</b> → abonne-toi au code que Claude t'a donné.</li><li>Ajoute ta clé GitHub ci-dessous pour que tes alertes soient envoyées au robot.</li></ol>
+  <label class="rowb"><input type="checkbox" id="sAllFO"> Me notifier aussi de <b>toutes</b> les nouvelles offres front office</label>
+  <h3>Clé GitHub (pour envoyer tes alertes au robot)</h3>
+  <p>Gardée uniquement dans ce navigateur. Clé « fine-grained », dépôt sync-utils, permission Contents : Read and write.</p>
+  <input type="password" id="sToken" placeholder="github_pat_…" autocomplete="off">
+  <div class="rowb"><button class="btn" id="sSave">Enregistrer et synchroniser</button><span id="sStatus"></span></div>
+  <h3>Données de ce navigateur</h3>
+  <p>Favoris, candidatures et alertes sont gardés sur cet appareil.</p>
+  <div class="rowb"><button class="btn" id="sExport">Exporter</button><button class="btn" id="sImport">Importer</button><button class="btn" id="sReset">Tout effacer</button></div>
+</div></div>
 <div class="modal" id="mCos"><div class="box" style="width:min(980px,100%)"><button class="btn icon x" data-close>✕</button><h2 id="cosTitle">Sociétés suivies</h2><p class="sub" id="cosSub"></p>
   <table><thead><tr><th>Société</th><th>Offres</th><th>Principales divisions</th><th>Source</th></tr></thead><tbody id="cosBody"></tbody></table></div></div>
 
@@ -309,7 +327,7 @@ function followedCounts(){
   const f=follows.filters.map((x,i)=>({label:x.name,type:'f',i,n:D.offers.filter(o=>match(o,x.s)&&new Date(o.first_seen)>since).length}));
   return c.concat(f);
 }
-function renderAlerts(){
+function renderAlerts(){if(typeof renderSync==='function')renderSync();
   const items=followedCounts(), total=items.reduce((a,b)=>a+b.n,0);
   $('alertBadge').hidden=!total;$('alertBadge').textContent=total;
   $('alertsList').innerHTML=items.length?items.map(x=>`<div class="li"><div><b>${esc(x.label)}</b><br><small>${x.type==='co'?'Société':'Filtres'} · ${x.n} nouvelle(s)</small></div>
@@ -332,11 +350,11 @@ function renderCos(){
 document.addEventListener('click',e=>{
   const t=e.target.closest('[data-fav],[data-follow],[data-page],[data-id],[data-onlyco],[data-applyf],[data-unfollow],[data-close],[data-closedetail]');if(!t)return;
   if(t.dataset.fav){e.stopPropagation();favs.has(t.dataset.fav)?favs.delete(t.dataset.fav):favs.add(t.dataset.fav);store.set('favs',[...favs]);render();if(selected)showDetail(selected,false);return}
-  if(t.dataset.follow){const n=t.dataset.follow,i=follows.companies.indexOf(n);i<0?follows.companies.push(n):follows.companies.splice(i,1);store.set('follows',follows);showDetail(selected,false);renderAlerts();return}
+  if(t.dataset.follow){const n=t.dataset.follow,i=follows.companies.indexOf(n);i<0?follows.companies.push(n):follows.companies.splice(i,1);store.set('follows',follows);syncAlerts();showDetail(selected,false);renderAlerts();return}
   if(t.dataset.page){page=+t.dataset.page;render();scrollTo({top:0,behavior:'smooth'});return}
   if(t.dataset.onlyco){setState({fCo:t.dataset.onlyco,tFO:true});closeModals();return}
   if(t.dataset.applyf){setState(follows.filters[+t.dataset.applyf].s);closeModals();return}
-  if(t.dataset.unfollow){const[ty,k]=t.dataset.unfollow.split(/:(.*)/);if(ty==='co')follows.companies=follows.companies.filter(x=>x!==k);else follows.filters.splice(+k,1);store.set('follows',follows);renderAlerts();return}
+  if(t.dataset.unfollow){const[ty,k]=t.dataset.unfollow.split(/:(.*)/);if(ty==='co')follows.companies=follows.companies.filter(x=>x!==k);else follows.filters.splice(+k,1);store.set('follows',follows);syncAlerts();renderAlerts();return}
   if(t.dataset.closedetail!==undefined){$('detail').classList.remove('open');return}
   if(t.dataset.id){showDetail(t.dataset.id);if(t.dataset.close!==undefined)closeModals();return}
   if(t.dataset.close!==undefined)closeModals();
@@ -346,11 +364,36 @@ function closeModals(){document.querySelectorAll('.modal').forEach(m=>m.classLis
 document.querySelectorAll('.modal').forEach(m=>m.addEventListener('click',e=>{if(e.target===m)closeModals()}));
 $('bApps').onclick=()=>{renderApps();$('mApps').classList.add('open')};
 $('bAlerts').onclick=()=>{renderAlerts();$('mAlerts').classList.add('open')};
+const REPO='zyzzlesalesdelem/sync-utils';
+let settings=store.get('settings',{allFO:false});
+function setStatus(t,ok){$('sStatus').innerHTML=t?`<span class="${ok?'ok':'ko'}">${esc(t)}</span>`:''}
+async function syncAlerts(){
+  const tok=store.get('ghtoken','');if(!tok)return false;
+  const H={Authorization:'Bearer '+tok,Accept:'application/vnd.github+json'};
+  const body={companies:follows.companies,filters:follows.filters.map(f=>({name:f.name,s:f.s})),all_fo:!!settings.allFO,updated:new Date().toISOString()};
+  try{
+    const url=`https://api.github.com/repos/${REPO}/contents/site/alerts.json`;
+    let sha;const g=await fetch(url+'?ref=main',{headers:H,cache:'no-store'});if(g.ok)sha=(await g.json()).sha;else if(g.status!==404)throw new Error('clé refusée ('+g.status+')');
+    const txt=JSON.stringify(body,null,1);const b64=btoa(unescape(encodeURIComponent(txt)));
+    const r=await fetch(url,{method:'PUT',headers:H,body:JSON.stringify({message:'Alertes',content:b64,sha,branch:'main'})});
+    if(!r.ok)throw new Error('envoi refusé ('+r.status+')');
+    store.set('lastSync',Date.now());setStatus('Alertes envoyées au robot ✓',true);renderSync();return true;
+  }catch(e){setStatus('Échec : '+e.message,false);return false}
+}
+function renderSync(){const t=store.get('lastSync',0),tok=store.get('ghtoken','');$('syncInfo').textContent=tok?(t?'Alertes synchronisées '+ago(new Date(t).toISOString())+'.':'Pas encore synchronisées.'):'Ajoute ta clé GitHub dans Réglages pour activer les notifications.'}
+$('bSettings').onclick=()=>{$('sToken').value=store.get('ghtoken','');$('sAllFO').checked=!!settings.allFO;setStatus('');
+  $('robotInfo').textContent='Le robot passe toutes les 15 min de 7h à 23h (sites lourds toutes les 2 h). Dernière mise à jour : '+(D.updated?ago(D.updated):'—')+'.';$('mSettings').classList.add('open')};
+$('sSave').onclick=async()=>{store.set('ghtoken',$('sToken').value.trim());setStatus('Envoi…',true);await syncAlerts()};
+$('sAllFO').onchange=()=>{settings.allFO=$('sAllFO').checked;store.set('settings',settings);syncAlerts()};
+$('sExport').onclick=()=>{const d={favs:[...favs],apps,follows,views,settings};const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([JSON.stringify(d)],{type:'application/json'}));a.download='stage-radar-sauvegarde.json';a.click()};
+$('sImport').onclick=()=>{const i=document.createElement('input');i.type='file';i.accept='.json';i.onchange=async()=>{try{const d=JSON.parse(await i.files[0].text());favs=new Set(d.favs||[]);apps=d.apps||{};follows=d.follows||{companies:[],filters:[]};views=d.views||[];settings=d.settings||settings;
+  store.set('favs',[...favs]);store.set('apps',apps);store.set('follows',follows);syncAlerts();store.set('views',views);store.set('settings',settings);renderViews();renderAlerts();render();syncAlerts();setStatus('Importé ✓',true)}catch(e){setStatus('Fichier invalide',false)}};i.click()};
+$('sReset').onclick=()=>{if(confirm('Effacer favoris, candidatures, alertes et vues de cet appareil ?')){['favs','apps','follows','views','settings','lastVisit','lastSync'].forEach(k=>localStorage.removeItem('sr_'+k));location.reload()}};
 $('bCos').onclick=()=>{renderCos();$('mCos').classList.add('open')};
 FIELDS.concat(TOGS).forEach(f=>$(f).addEventListener('input',()=>{page=1;render()}));
 $('views').onchange=e=>{if(e.target.value!=='')setState(views[+e.target.value].s);e.target.value=''};
 $('saveView').onclick=()=>{const n=prompt('Nom de la vue :','Ma vue');if(n){views.push({name:n,s:state()});store.set('views',views);renderViews()}};
-$('followFilters').onclick=()=>{const n=prompt('Nom de cette alerte :','Mes filtres');if(n){follows.filters.push({name:n,s:state()});store.set('follows',follows);renderAlerts();alert('Filtres suivis. Les nouvelles offres apparaîtront dans « Alertes ».')}};
+$('followFilters').onclick=()=>{const n=prompt('Nom de cette alerte :','Mes filtres');if(n){follows.filters.push({name:n,s:state()});store.set('follows',follows);syncAlerts();renderAlerts();alert('Filtres suivis. Les nouvelles offres apparaîtront dans « Alertes ».')}};
 
 function renderCoList(){
   const q=$('fCo').value.trim().toLowerCase(), n={};
