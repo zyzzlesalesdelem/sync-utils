@@ -744,9 +744,9 @@ async def run() -> int:
         async with async_playwright() as p:
             if LOCAL:  # sur le Mac : une vraie fenêtre Chrome, comme une visite normale
                 try:
-                    browser = await p.chromium.launch(channel="chrome", headless=False)
+                    browser = await p.chromium.launch(channel="chrome", headless=False, args=["--window-position=-3000,-3000"])
                 except Exception:
-                    browser = await p.chromium.launch(headless=False)
+                    browser = await p.chromium.launch(headless=False, args=["--window-position=-3000,-3000"])
             else:
                 browser = await p.chromium.launch()
             ctx = await browser.new_context(locale="fr-FR", viewport={"width": 1366, "height": 900})
