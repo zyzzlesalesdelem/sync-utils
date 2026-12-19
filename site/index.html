@@ -375,7 +375,7 @@ async function syncAlerts(){
     const url=`https://api.github.com/repos/${REPO}/contents/site/alerts.json`;
     let sha;const g=await fetch(url+'?ref=main',{headers:H,cache:'no-store'});if(g.ok)sha=(await g.json()).sha;else if(g.status!==404)throw new Error('clé refusée ('+g.status+')');
     const txt=JSON.stringify(body,null,1);const b64=btoa(unescape(encodeURIComponent(txt)));
-    const r=await fetch(url,{method:'PUT',headers:H,body:JSON.stringify({message:'Alertes',content:b64,sha,branch:'main'})});
+    const r=await fetch(url,{method:'PUT',headers:H,body:JSON.stringify({message:'Alertes [CF-Pages-Skip]',content:b64,sha,branch:'main'})});
     if(!r.ok)throw new Error('envoi refusé ('+r.status+')');
     store.set('lastSync',Date.now());setStatus('Alertes envoyées au robot ✓',true);renderSync();return true;
   }catch(e){setStatus('Échec : '+e.message,false);return false}
@@ -410,7 +410,7 @@ document.addEventListener('mousedown',e=>{const it=e.target.closest('[data-pickc
   if(!e.target.closest('.copick'))$('coList').hidden=true});
 
 (async()=>{
-  try{D=await(await fetch('offers.json?'+Date.now())).json()}catch(e){$('list').innerHTML='<div class="empty">Pas encore de données : lance le robot une première fois dans GitHub (onglet Actions).</div>';$('maj').textContent='Pas de données';return}
+  try{D=await(await fetch('https://raw.githubusercontent.com/zyzzlesalesdelem/sync-utils/main/site/offers.json?'+Math.floor(Date.now()/60000)).catch(()=>fetch('offers.json?'+Date.now()))).json()}catch(e){try{D=await(await fetch('offers.json?'+Date.now())).json()}catch(e2){$('list').innerHTML='<div class="empty">Pas encore de données : lance le robot une première fois dans GitHub (onglet Actions).</div>';$('maj').textContent='Pas de données';return}}
   D.status.forEach(s=>META[s.company]=s);
   $('maj').textContent=D.updated?'Maj '+ago(D.updated):'—';$('maj').title=D.updated?new Date(D.updated).toLocaleString('fr-FR'):'';
   $('sAll').textContent=D.offers.length.toLocaleString('fr-FR');
