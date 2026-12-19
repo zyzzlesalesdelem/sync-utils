@@ -21,7 +21,7 @@ sources:
 - {name: Natixis, structure: Banque, region: France & Europe, domain: natixis.com, careers: "https://recrutement.natixis.com/en/our-job-offers", type: intercept, verified: true, urls: ["https://recrutement.natixis.com/en/our-job-offers?tax_brands=natixis-cib&external=true"], response_pattern: "/wp-json/bpce/v1/search/jobs", items_path: data.items, title_field: title, link_field: link.url, link_base: "https://recrutement.natixis.com", location_field: localisation}
 - {name: Oddo BHF, structure: Banque, region: France & Europe, domain: oddo-bhf.com, careers: "https://www.oddo-bhf.com/fr/decouvrez-nos-offres-demplois/", type: links, verified: true, link_pattern: "/oddo/fr/offres/", urls: ["https://recrutement.altays-progiciels.com/oddo/"]}
 - {name: Crédit Agricole CIB, structure: Banque, region: France & Europe, domain: ca-cib.com, careers: "https://jobs.ca-cib.com", type: links, verified: false, link_pattern: "/(nos-offres|offre)/[^?]+", urls: ["https://groupecreditagricole.jobs/fr/nos-offres/?entities=ca-cib&contract=stage"]}
-- {name: Deutsche Bank, structure: Banque, region: France & Europe, domain: db.com, careers: "https://careers.db.com", type: workday, verified: false, url: "https://db.wd3.myworkdayjobs.com/DBWebsite"}
+- {name: Deutsche Bank, structure: Banque, region: France & Europe, domain: db.com, careers: "https://careers.db.com", type: workday, verified: false, url: "https://db.wd3.myworkdayjobs.com/DBWebsite", local: true}
 - {name: ING, structure: Banque, region: France & Europe, domain: ing.com, careers: "https://www.ing.jobs", type: workday, verified: false, url: "https://ing.wd3.myworkdayjobs.com/ICSGBLCOR", local: true}
 
 # ============ Banques — US / UK / Asie ============
