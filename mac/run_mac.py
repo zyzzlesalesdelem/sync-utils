@@ -1,5 +1,5 @@
 """Lancé automatiquement sur le Mac (au démarrage puis toutes les heures).
-Récupère les offres des sites qui bloquent les serveurs (BNP, Rothschild…), au plus une fois toutes les 6 h,
+Récupère les offres des sites qui bloquent les serveurs (BNP, Rothschild…), au plus une fois par heure,
 puis envoie le résultat sur GitHub (site/offers_local.json)."""
 import base64, json, os, subprocess, sys, time, urllib.request
 from pathlib import Path
@@ -18,7 +18,7 @@ HOME = Path.home() / ".sync-utils"
 WORK = HOME / "work"
 TOKEN = (HOME / "token").read_text().strip()
 STATE = HOME / "last_ok"
-EVERY_H = 6
+EVERY_H = 0.75
 
 
 def gh(path, data=None, method=None):
@@ -37,7 +37,7 @@ def raw(path):
 
 def main():
     if STATE.exists() and time.time() - STATE.stat().st_mtime < EVERY_H * 3600 and "--force" not in sys.argv:
-        print("Déjà fait il y a moins de 6 h.")
+        print("Déjà fait il y a moins d'une heure.")
         return
     (WORK / "scraper").mkdir(parents=True, exist_ok=True)
     (WORK / "site").mkdir(parents=True, exist_ok=True)
