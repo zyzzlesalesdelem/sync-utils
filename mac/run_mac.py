@@ -44,6 +44,15 @@ def main():
     for f in ("scraper/scrape.py", "scraper/sources.yaml", "site/offers.json"):
         (WORK / f).write_bytes(raw(f))
     env = {**os.environ, "LOCAL": "1", "FULL": "1"}
+    # Fenêtre visible (nécessaire pour BNP & co) seulement si le Mac est inutilisé depuis 15 min ; sinon invisible.
+    try:
+        out = subprocess.run(["ioreg", "-c", "IOHIDSystem"], capture_output=True, text=True).stdout
+        idle = int(out.split('"HIDIdleTime" = ')[1].split()[0]) / 1e9
+    except Exception:
+        idle = 0
+    if idle >= 900:
+        env["MAC_HEADED"] = "1"
+    print(f"Inactif depuis {int(idle)} s -> {'fenêtre' if idle >= 900 else 'invisible'}")
     subprocess.run([sys.executable, "-u", str(WORK / "scraper/scrape.py")], cwd=WORK, env=env, check=True, timeout=1800)
     content = (WORK / "site/offers_local.json").read_bytes()
     path = "site/offers_local.json"
