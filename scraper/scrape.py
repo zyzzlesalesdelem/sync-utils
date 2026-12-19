@@ -1,4 +1,4 @@
-"""Stage Radar - récupère les offres de stage sur les sites carrières et met à jour site/offers.json.
+"""Récupère les offres de stage sur les sites carrières et met à jour site/offers.json.
 
 Lancement :  python scraper/scrape.py                # toutes les sociétés
              python scraper/scrape.py "Jane Street"  # une seule (pour tester)
