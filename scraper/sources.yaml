@@ -57,7 +57,6 @@ sources:
 - {name: Capza, structure: Fonds, region: France & Europe, domain: capza.co, careers: "https://www.capza.co/careers/", type: smartrecruiters, board: capza, verified: true}
 
 # ============ Brokers / marchés ============
-- {name: Kepler Cheuvreux, structure: Broker, region: France & Europe, domain: keplercheuvreux.com, careers: "https://keplercheuvreux.teamtailor.com/jobs", type: links, verified: true, link_pattern: "/jobs/[0-9]+", urls: ["https://keplercheuvreux.teamtailor.com/jobs"]}
 - {name: TP ICAP, structure: Broker, region: France & Europe, domain: tpicap.com, careers: "https://www.tpicap.com/tpicap/careers", type: smartrecruiters, board: tpicap, verified: true}
 - {name: Tradition, structure: Broker, region: France & Europe, domain: tradition.com, careers: "https://www.tradition.com/careers", type: smartrecruiters, board: tradition, verified: true}
 - {name: Clear Street, structure: Broker, region: Américaine, domain: clearstreet.io, careers: "https://clearstreet.io/careers", type: greenhouse, board: clearstreet, verified: true}
@@ -112,3 +111,8 @@ sources:
 - {name: Eclipse Trading, structure: Trading, region: Internationale, domain: eclipsetrading.com, careers: "https://eclipsetrading.com/careers", type: greenhouse, board: eclipsetrading, verified: true}
 - {name: Mako Trading, structure: Trading, region: France & Europe, domain: mako.com, careers: "https://www.mako.com/careers", type: greenhouse, board: mako, verified: true}
 - {name: FalconX, structure: Autre, region: Américaine, domain: falconx.io, careers: "https://www.falconx.io/careers", type: greenhouse, board: falconx, verified: true}
+- {name: Hudson River Trading, structure: Trading, region: Américaine, domain: hudsonrivertrading.com, careers: "https://www.hudsonrivertrading.com/careers/", type: greenhouse, board: wehrtyou, verified: true}
+- {name: Optiver, structure: Trading, region: Internationale, domain: optiver.com, careers: "https://optiver.com/working-at-optiver/career-opportunities/", type: greenhouse, board: optiverus, verified: true}
+- {name: Winton, structure: Hedge fund, region: France & Europe, domain: winton.com, careers: "https://www.winton.com/careers", type: greenhouse, board: winton, verified: true}
+- {name: PDT Partners, structure: Hedge fund, region: Américaine, domain: pdtpartners.com, careers: "https://www.pdtpartners.com/careers", type: greenhouse, board: pdtpartners, verified: true}
+- {name: Kepler Cheuvreux, structure: Broker, region: France & Europe, domain: keplercheuvreux.com, careers: "https://keplercheuvreux.teamtailor.com/jobs", type: rss, verified: true, urls: ["https://keplercheuvreux.teamtailor.com/jobs.rss"]}
