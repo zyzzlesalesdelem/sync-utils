@@ -28,6 +28,10 @@ MISSING_RUNS_BEFORE_REMOVAL = 3
 NOW = datetime.now(timezone.utc)
 # passage complet (sites ouverts dans un navigateur) seulement 3 fois par jour, sinon passage rapide (API)
 FULL = os.environ.get("FULL", "1") == "1"
+# LOCAL=1 : lancé depuis le Mac de Mathis pour les sites qui bloquent les serveurs (marqués local: true)
+LOCAL = os.environ.get("LOCAL") == "1"
+LOCAL_FILE_NAME = "offers_local.json"
+LOCAL_MAX_AGE_H = 36
 DATE_CHECKS_PER_RUN = 80
 
 # ============================================================ classification
@@ -244,7 +248,7 @@ async def enrich_dates(offers):
         if o.get("date_tries") and o.get("published") and not o.get("date_src") and o.get("baseline"):
             o["published"], o["date_tries"] = None, 0
     todo = [o for o in offers if not o.get("published") and o.get("date_tries", 0) < 2 and not o.get("missing")]
-    todo.sort(key=lambda o: (o.get("baseline", False), o.get("date_tries", 0), o["first_seen"]), reverse=False)
+    todo.sort(key=lambda o: (o.get("baseline", False), o.get("date_tries", 0), o.get("first_seen", "")), reverse=False)
     todo = sorted(todo, key=lambda o: (o.get("date_tries", 0), o.get("baseline", False)))[:DATE_CHECKS_PER_RUN]
     sem = asyncio.Semaphore(8)
     found = 0
@@ -649,10 +653,29 @@ async def run() -> int:
     if only:
         sources = [s for s in sources if s["name"] in only]
 
+    local_file = OFFERS_FILE.parent / LOCAL_FILE_NAME
+    local_names = {s["name"] for s in sources if s.get("local")}
+    if LOCAL:
+        sources = [s for s in sources if s.get("local")]
+    else:
+        # offres récupérées par le Mac (si elles ont moins de 36 h) : on ne retente pas ces sites depuis GitHub
+        try:
+            loc = json.loads(local_file.read_text(encoding="utf-8"))
+            fresh = NOW - datetime.fromisoformat(loc["updated"]) < timedelta(hours=LOCAL_MAX_AGE_H)
+        except Exception:
+            loc, fresh = {}, False
+        local_ok = {st["company"] for st in loc.get("status", []) if st.get("ok")} if fresh else set()
+        sources = [s for s in sources if s["name"] not in local_ok]
+
     prev = json.loads(OFFERS_FILE.read_text(encoding="utf-8")) if OFFERS_FILE.exists() else {}
     old = {o["id"]: o for o in prev.get("offers", [])}
     now = iso(NOW)
     results, status = {}, []
+    if not LOCAL:
+        for name in local_ok & local_names:
+            results[name] = loc["results"].get(name, [])
+            st = next(st for st in loc["status"] if st["company"] == name)
+            status.append({**st, "via": "mac", "checked": loc["updated"]})
 
     t0 = time.monotonic()
     DEADLINE = 13 * 60  # au-delà, on saute les sociétés restantes pour toujours enregistrer le résultat
@@ -699,7 +722,13 @@ async def run() -> int:
             return
         from playwright.async_api import async_playwright
         async with async_playwright() as p:
-            browser = await p.chromium.launch()
+            if LOCAL:  # sur le Mac : une vraie fenêtre Chrome, comme une visite normale
+                try:
+                    browser = await p.chromium.launch(channel="chrome", headless=False)
+                except Exception:
+                    browser = await p.chromium.launch(headless=False)
+            else:
+                browser = await p.chromium.launch()
             ctx = await browser.new_context(locale="fr-FR", viewport={"width": 1366, "height": 900})
 
             async def chain(items):
@@ -712,6 +741,13 @@ async def run() -> int:
 
     await browser_chain()
     print(f"Durée totale : {time.monotonic()-t0:.0f}s")
+
+    if LOCAL:
+        await enrich_dates([o for v in results.values() for o in v])
+        out = {"updated": iso(NOW), "results": results, "status": status}
+        local_file.write_text(json.dumps(out, ensure_ascii=False), encoding="utf-8")
+        print(f"{sum(len(v) for v in results.values())} stages enregistrés dans {local_file.name}")
+        return 0
 
     # 3) fusion avec l'historique
     offers, seen, new = [], set(), []
