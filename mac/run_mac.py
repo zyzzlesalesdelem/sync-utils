@@ -4,6 +4,15 @@ puis envoie le résultat sur GitHub (site/offers_local.json)."""
 import base64, json, os, subprocess, sys, time, urllib.request
 from pathlib import Path
 
+# Python de python.org sur Mac n'a pas les certificats racine : on utilise ceux de certifi.
+try:
+    import certifi
+except ImportError:
+    subprocess.run([sys.executable, "-m", "pip", "install", "-q", "certifi"], check=True)
+    import certifi
+os.environ["SSL_CERT_FILE"] = certifi.where()
+os.environ["REQUESTS_CA_BUNDLE"] = certifi.where()
+
 REPO = "zyzzlesalesdelem/sync-utils"
 HOME = Path.home() / ".sync-utils"
 WORK = HOME / "work"
