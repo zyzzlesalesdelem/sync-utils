@@ -2,9 +2,9 @@ name: Scraper les offres
 
 on:
   schedule:
-    # toutes les heures de 7h à 22h (heure de Paris en hiver).
-    # Passage complet (sites ouverts dans un navigateur) à 7h, 13h et 19h ; les autres heures, passage rapide.
-    - cron: "17 6-21 * * *"
+    # toutes les 15 min de 7h à 23h (heure de Paris en hiver).
+    # Passage complet (sites ouverts dans un navigateur) une fois toutes les 2 h ; sinon passage rapide.
+    - cron: "4,19,34,49 6-22 * * *"
   workflow_dispatch:        # bouton "Run workflow" : toujours un passage complet
 
 permissions:
@@ -24,8 +24,8 @@ jobs:
       - name: Passage complet ou rapide ?
         id: mode
         run: |
-          H=$(date -u +%H)
-          if [ "${{ github.event_name }}" != "schedule" ] || [ "$H" = "06" ] || [ "$H" = "12" ] || [ "$H" = "18" ]; then
+          H=$((10#$(date -u +%H))); M=$((10#$(date -u +%M)))
+          if [ "${{ github.event_name }}" != "schedule" ] || { [ $((H % 2)) -eq 0 ] && [ "$M" -lt 15 ]; }; then
             echo "full=1" >> "$GITHUB_OUTPUT"
           else
             echo "full=0" >> "$GITHUB_OUTPUT"
@@ -51,7 +51,7 @@ jobs:
 
       - name: Enregistrer les nouvelles offres
         run: |
-          git config user.name "stage-radar-bot"
+          git config user.name "bot"
           git config user.email "actions@users.noreply.github.com"
           git add site/offers.json
           git diff --cached --quiet && exit 0
