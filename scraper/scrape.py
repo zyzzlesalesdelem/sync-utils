@@ -331,6 +331,26 @@ def fetch_atom(src, cfg):
     return out
 
 
+def fetch_rss(src, cfg):
+    """Flux RSS public d'une page carrière (ex. Teamtailor : https://<société>.teamtailor.com/jobs.rss)."""
+    import xml.etree.ElementTree as ET
+    from email.utils import parsedate_to_datetime
+    out = []
+    for url in src["urls"]:
+        req = urllib.request.Request(url, headers={"User-Agent": UA})
+        root = ET.fromstring(urllib.request.urlopen(req, timeout=40).read())
+        for it in root.iter("item"):
+            pub = None
+            try:
+                pub = iso(parsedate_to_datetime(it.findtext("pubDate", "")))
+            except Exception:
+                pass
+            out.append({"title": it.findtext("title", ""), "url": (it.findtext("link", "") or "").strip(),
+                        "location": "", "extra": re.sub(r"<[^>]+>", " ", it.findtext("description", ""))[:600],
+                        "published": pub})
+    return out
+
+
 def fetch_html(src, cfg):
     """Pages HTML classiques (sans JavaScript) : on lit les liens directement."""
     pattern = re.compile(src["link_pattern"], re.I)
@@ -589,7 +609,7 @@ def fetch_json_get(src, cfg):
     return list(out.values())
 
 
-API = {"json_get": fetch_json_get, "eightfold": fetch_eightfold, "greenhouse": fetch_greenhouse, "lever": fetch_lever, "workday": fetch_workday, "oracle_hcm": fetch_oracle_hcm,
+API = {"rss": fetch_rss, "json_get": fetch_json_get, "eightfold": fetch_eightfold, "greenhouse": fetch_greenhouse, "lever": fetch_lever, "workday": fetch_workday, "oracle_hcm": fetch_oracle_hcm,
        "smartrecruiters": fetch_smartrecruiters, "ashby": fetch_ashby, "atom": fetch_atom, "html": fetch_html}
 async def fetch_workday_browser(ctx, src, cfg):
     """Workday refuse les appels directs depuis GitHub (erreur 429) : on ouvre la page carrière comme
