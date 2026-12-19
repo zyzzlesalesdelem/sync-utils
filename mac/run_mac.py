@@ -1,0 +1,55 @@
+"""Lancé automatiquement sur le Mac (au démarrage puis toutes les heures).
+Récupère les offres des sites qui bloquent les serveurs (BNP, Rothschild…), au plus une fois toutes les 6 h,
+puis envoie le résultat sur GitHub (site/offers_local.json)."""
+import base64, json, os, subprocess, sys, time, urllib.request
+from pathlib import Path
+
+REPO = "zyzzlesalesdelem/sync-utils"
+HOME = Path.home() / ".sync-utils"
+WORK = HOME / "work"
+TOKEN = (HOME / "token").read_text().strip()
+STATE = HOME / "last_ok"
+EVERY_H = 6
+
+
+def gh(path, data=None, method=None):
+    req = urllib.request.Request(f"https://api.github.com/repos/{REPO}/{path}", method=method,
+                                 data=json.dumps(data).encode() if data else None,
+                                 headers={"Authorization": f"Bearer {TOKEN}", "Accept": "application/vnd.github+json",
+                                          "User-Agent": "sync-utils-mac"})
+    with urllib.request.urlopen(req, timeout=60) as r:
+        return json.loads(r.read() or b"{}")
+
+
+def raw(path):
+    with urllib.request.urlopen(f"https://raw.githubusercontent.com/{REPO}/main/{path}?t={int(time.time())}", timeout=60) as r:
+        return r.read()
+
+
+def main():
+    if STATE.exists() and time.time() - STATE.stat().st_mtime < EVERY_H * 3600 and "--force" not in sys.argv:
+        print("Déjà fait il y a moins de 6 h.")
+        return
+    (WORK / "scraper").mkdir(parents=True, exist_ok=True)
+    (WORK / "site").mkdir(parents=True, exist_ok=True)
+    for f in ("scraper/scrape.py", "scraper/sources.yaml", "site/offers.json"):
+        (WORK / f).write_bytes(raw(f))
+    env = {**os.environ, "LOCAL": "1", "FULL": "1"}
+    subprocess.run([sys.executable, "-u", str(WORK / "scraper/scrape.py")], cwd=WORK, env=env, check=True, timeout=1800)
+    content = (WORK / "site/offers_local.json").read_bytes()
+    path = "site/offers_local.json"
+    try:
+        sha = gh(f"contents/{path}").get("sha")
+    except urllib.error.HTTPError:
+        sha = None
+    body = {"message": "Offres (Mac)", "content": base64.b64encode(content).decode(), "branch": "main"}
+    if sha:
+        body["sha"] = sha
+    gh(f"contents/{path}", body, method="PUT")
+    STATE.write_text(time.strftime("%Y-%m-%d %H:%M"))
+    print("Envoyé sur GitHub.")
+
+
+if __name__ == "__main__":
+    import urllib.error
+    main()
