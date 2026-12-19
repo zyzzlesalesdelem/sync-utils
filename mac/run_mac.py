@@ -42,7 +42,7 @@ def main():
         sha = gh(f"contents/{path}").get("sha")
     except urllib.error.HTTPError:
         sha = None
-    body = {"message": "Offres (Mac)", "content": base64.b64encode(content).decode(), "branch": "main"}
+    body = {"message": "Offres (Mac) [CF-Pages-Skip]", "content": base64.b64encode(content).decode(), "branch": "main"}
     if sha:
         body["sha"] = sha
     gh(f"contents/{path}", body, method="PUT")
