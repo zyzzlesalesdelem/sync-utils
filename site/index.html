@@ -401,7 +401,7 @@ function renderApps(){
     <td>${a.applied?new Date(a.applied).toLocaleDateString('fr-FR',{day:'numeric',month:'short',year:'numeric'}):'<small>—</small>'}</td>
     <td class="${isDue(a)?'due':''}">${esc(a.next||'')}${a.next_d?' · '+new Date(a.next_d).toLocaleDateString('fr-FR',{day:'numeric',month:'short'}):''}${!a.next&&isDue(a)?'Relancer':''}${!a.next&&!isDue(a)?'<small>—</small>':''}</td>
     <td><small>${esc((a.notes||'').slice(0,90))}</small></td>
-    <td>${live?`<button class="btn" data-id="${id}" data-close>Ouvrir</button>`:(o.url?`<a class="btn" href="${esc(o.url)}" target="_blank" rel="noopener">Lien</a>`:'')}</td></tr>`).join('')}</tbody></table>`:'<p class="sub">Rien ici. Choisis un statut dans le détail d’une offre (« Ma candidature ») pour la suivre.</p>';
+    <td style="white-space:nowrap">${live?`<button class="btn" data-id="${id}" data-close>Ouvrir</button>`:(o.url?`<a class="btn" href="${esc(o.url)}" target="_blank" rel="noopener">Lien</a>`:'')} <button class="btn icon" data-delapp="${id}" title="Supprimer du suivi" style="color:var(--red)">🗑</button></td></tr>`).join('')}</tbody></table>`:'<p class="sub">Rien ici. Choisis un statut dans le détail d’une offre (« Ma candidature ») pour la suivre.</p>';
 }
 function updAppBadge(){const n=Object.values(apps).filter(isDue).length;$('appBadge').hidden=!n;$('appBadge').textContent=n}
 function exportApps(){const q=v=>'"'+String(v??'').replace(/"/g,'""')+'"';
@@ -432,7 +432,8 @@ document.addEventListener('click',e=>{
 });
 document.addEventListener('change',e=>{const id=e.target.dataset.appid,f=e.target.dataset.appf;if(!id||!f)return;
   setApp(id,{[f]:e.target.value});render();if(selected===id)showDetail(id,false);if($('mApps').classList.contains('open'))renderApps()});
-document.addEventListener('click',e=>{const c=e.target.closest('[data-appfilter]');if(c){appFilter=c.dataset.appfilter;renderApps()}});
+document.addEventListener('click',e=>{const c=e.target.closest('[data-appfilter]');if(c){appFilter=c.dataset.appfilter;renderApps()}
+  const d=e.target.closest('[data-delapp]');if(d&&confirm('Supprimer cette candidature de ton suivi (statut, dates et notes) ?')){delete apps[d.dataset.delapp];store.set('apps',apps);updAppBadge();renderApps();render();if(selected)showDetail(selected,false)}});
 function closeModals(){document.querySelectorAll('.modal').forEach(m=>m.classList.remove('open'))}
 document.querySelectorAll('.modal').forEach(m=>m.addEventListener('click',e=>{if(e.target===m)closeModals()}));
 $('bApps').onclick=()=>{renderApps();$('mApps').classList.add('open')};
