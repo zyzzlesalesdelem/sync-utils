@@ -108,6 +108,13 @@ label.f{display:flex;flex-direction:column;gap:7px;font-size:13.5px;color:#c9ced
 .empty{color:var(--muted);text-align:center;padding:50px 0}
 #manual{margin:0 0 14px;border:1px dashed var(--line2);border-radius:12px;padding:10px 14px;font-size:13.5px;color:var(--muted)}
 #manual:empty{display:none}
+.alertbar{margin:0 0 14px;border-radius:12px;padding:11px 14px;font-size:13.5px;line-height:1.5}
+.alertbar:empty{display:none}
+.alertbar.bug{background:rgba(255,107,107,.1);border:1px solid rgba(255,107,107,.45);color:#ffc9c9}
+.alertbar.gone{background:rgba(255,207,92,.08);border:1px solid rgba(255,207,92,.4);color:#ffe7a8}
+.alertbar b{color:#fff}.alertbar a{color:#fff;font-weight:700;text-decoration:none;margin-right:10px}.alertbar a:hover{text-decoration:underline}
+.alertbar .x{float:right;background:none;border:1px solid currentColor;color:inherit;border-radius:8px;padding:2px 9px;cursor:pointer;font-size:12.5px;margin-left:10px}
+.tag.gone{color:var(--red);border-color:rgba(255,107,107,.5)}
 #manual a{color:#d8dce4;font-weight:700;text-decoration:none;margin-right:12px;white-space:nowrap}
 #manual a:hover{text-decoration:underline}
 
@@ -220,6 +227,8 @@ code{background:var(--card2);border:1px solid var(--line2);border-radius:6px;pad
     </section>
 
     <div class="count" id="count"></div>
+    <div id="health" class="alertbar bug"></div>
+    <div id="goneBar" class="alertbar gone"></div>
     <div id="manual"></div>
     <div id="list"></div>
     <div class="pager" id="pager"></div>
@@ -255,7 +264,7 @@ const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&
 const store={get(k,d){try{return JSON.parse(localStorage.getItem('sr_'+k))??d}catch(e){return d}},set(k,v){try{localStorage.setItem('sr_'+k,JSON.stringify(v))}catch(e){}}};
 const PER_PAGE=25, DAY=864e5;
 let D={offers:[],status:[]}, META={}, page=1, selected=null;
-let favs=new Set(store.get('favs',[])), apps=store.get('apps',{}), follows=store.get('follows',{companies:[],filters:[]}), views=store.get('views',[]);
+let favSnap=store.get('favSnap',{}), goneSeen=new Set(store.get('goneSeen',[])), favs=new Set(store.get('favs',[])), apps=store.get('apps',{}), follows=store.get('follows',{companies:[],filters:[]}), views=store.get('views',[]);
 const lastVisit=store.get('lastVisit',0);
 const STATUSES=['À postuler','Postulé','Tests en ligne','Entretien','Offre reçue','Refusé'];
 const FIELDS=['q','fCo','fMetier','fStruct','fRole','fStart','fCity','fDiv','fProg','fYear','fSort'];
@@ -324,7 +333,7 @@ function render(){
       ${logo(o.company)}
       <div><div class="co">${esc(o.company)}</div><div class="ti">${esc(o.title)}</div>
         ${o.city?`<div class="loc"><svg class="ico" style="width:16px;height:16px"><use href="#i-pin"/></svg>${esc(o.city)}</div>`:''}
-        <div class="tags">${isNew(o)?'<span class="tag new">Nouveau</span>':''}${tags(o)}${apps[o.id]&&apps[o.id].st?`<span class="tag">📌 ${esc(apps[o.id].st)}</span>`:''}</div></div>
+        <div class="tags">${o.missing?'<span class="tag gone" title="Absente du site de la société au dernier passage du robot">Plus en ligne</span>':''}${isNew(o)?'<span class="tag new">Nouveau</span>':''}${tags(o)}${apps[o.id]&&apps[o.id].st?`<span class="tag">📌 ${esc(apps[o.id].st)}</span>`:''}</div></div>
       <div class="right">${star(favs.has(o.id),o.id)}<div class="dates"><span class="pubd ${pubClass(o)}" title="${o.published?'Date de publication par la société : '+esc(fdt(o.published)):'La société n’indique pas la date de publication'}">${pubText(o)}</span><span class="seen" title="Vue pour la première fois par le robot : ${esc(fdt(o.first_seen))}">${seenText(o)}</span></div></div>
     </article>`).join(''):'<div class="empty">Aucune offre avec ces filtres.</div>';
   const pg=[];if(pages>1){if(page>1)pg.push(`<button class="btn" data-page="${page-1}">← Précédent</button>`);if(page<pages)pg.push(`<button class="btn" data-page="${page+1}">Suivant →</button>`)}
@@ -340,6 +349,7 @@ function showDetail(id,open=true){
     <button class="btn close-d" data-closedetail>← Retour</button>
     <div class="d-head">${logo(o.company)}<div><div class="co">${esc(o.company)}</div><div class="d-title">${esc(o.title)}</div></div></div>
     <div class="d-tags">${o.city?`<span class="tag">${esc(o.city)}</span>`:''}${o.role&&o.role!=='Autre'?`<span class="tag g">${esc(o.role)}</span>`:''}${o.division?`<span class="tag">${esc(o.division)}</span>`:''}<span class="tag g">${esc(o.programme)}</span>${o.year?`<span class="tag">${esc(o.year)}</span>`:''}</div>
+    ${o.missing?`<div class="alertbar gone">Cette offre n’apparaît plus sur le site de ${esc(o.company)} depuis ${esc(ago(o.gone_since))} : les candidatures sont sans doute closes.</div>`:''}
     <dl class="dl">
       <dt>Publiée</dt><dd>${o.published?`<span class="pubd ${pubClass(o)}">${pubText(o)}</span> le ${esc(fdt(o.published))}`:'<span class="pubd unk">Date inconnue</span> la société ne l’indique pas'}</dd>
       <dt>Repérée</dt><dd>${esc(fdt(o.first_seen))}${o.baseline?' (déjà en ligne au premier passage du robot)':''}</dd>
@@ -379,7 +389,7 @@ function isDue(a){if(!a||['Refusé','Offre reçue'].includes(a.st))return false;
 function setApp(id,patch){if(patch.st===''){delete apps[id];store.set('apps',apps);updAppBadge();return}const o=D.offers.find(x=>x.id===id);const a=apps[id]||{st:'',hist:[]};
   if(patch.st!==undefined&&patch.st!==a.st){a.hist=(a.hist||[]).concat({st:patch.st||'Retirée',d:today()});if(patch.st==='Postulé'&&!a.applied)a.applied=today()}
   Object.assign(a,patch);if(o)a.snap={title:o.title,company:o.company,city:o.city,url:o.url};
-  if(!a.st&&!a.notes&&!a.next&&!a.applied)delete apps[id];else apps[id]=a;store.set('apps',apps);updAppBadge()}
+  if(!a.st&&!a.notes&&!a.next&&!a.applied)delete apps[id];else apps[id]=a;store.set('apps',apps);updAppBadge();syncTracked()}
 function appBox(id){const a=apps[id]||{};
   return`<div class="appbox"><h4>Ma candidature</h4><div class="appgrid">
     <label class="f">Statut<div class="sel"><select data-appid="${id}" data-appf="st"><option value="">Pas suivie</option>${STATUSES.map(st=>`<option ${a.st===st?'selected':''}>${st}</option>`).join('')}</select></div></label>
@@ -390,13 +400,13 @@ function appBox(id){const a=apps[id]||{};
     ${isDue(a)?'<p class="due" style="margin-top:8px">⏰ À relancer / étape à faire</p>':''}
     ${(a.hist||[]).length?`<p style="color:var(--muted);font-size:12.5px;margin-top:8px">Historique : ${a.hist.map(h=>`${esc(h.st)} (${new Date(h.d).toLocaleDateString('fr-FR',{day:'numeric',month:'short'})})`).join(' → ')}</p>`:''}</div>`}
 let appFilter='';
-function appRows(){return Object.entries(apps).map(([id,a])=>{const o=D.offers.find(x=>x.id===id);return{id,a,o:o||a.snap||{title:'(offre retirée)',company:''},live:!!o}})}
+function appRows(){return Object.entries(apps).map(([id,a])=>{const o=D.offers.find(x=>x.id===id);return{id,a,o:o||a.snap||{title:'(offre retirée)',company:''},live:!!o,gone:!o||!!o.missing}})}
 function renderApps(){
   const rows=appRows(),c={};rows.forEach(r=>c[r.a.st||'—']=(c[r.a.st||'—']||0)+1);const due=rows.filter(r=>isDue(r.a)).length;
   $('appChips').innerHTML=`<span class="chip ${appFilter===''?'on':''}" data-appfilter="">Toutes<b>${rows.length}</b></span><span class="chip ${appFilter==='due'?'on':''}" data-appfilter="due">⏰ À relancer<b>${due}</b></span>`+STATUSES.map(st=>`<span class="chip ${appFilter===st?'on':''}" data-appfilter="${st}">${st}<b>${c[st]||0}</b></span>`).join('');
   const l=rows.filter(r=>appFilter===''||(appFilter==='due'?isDue(r.a):r.a.st===appFilter)).sort((x,y)=>(isDue(y.a)-isDue(x.a))||STATUSES.indexOf(x.a.st)-STATUSES.indexOf(y.a.st)||String(y.a.applied||'').localeCompare(String(x.a.applied||'')));
-  $('appsList').innerHTML=l.length?`<table class="apptbl"><thead><tr><th>Offre</th><th>Statut</th><th>Envoyée le</th><th>Prochaine étape</th><th>Notes</th><th></th></tr></thead><tbody>${l.map(({id,a,o,live})=>`<tr>
-    <td><b>${esc(o.title)}</b><br><small>${esc(o.company)}${o.city?' · '+esc(o.city):''}${live?'':' · plus en ligne'}</small></td>
+  $('appsList').innerHTML=l.length?`<table class="apptbl"><thead><tr><th>Offre</th><th>Statut</th><th>Envoyée le</th><th>Prochaine étape</th><th>Notes</th><th></th></tr></thead><tbody>${l.map(({id,a,o,live,gone})=>`<tr>
+    <td><b>${esc(o.title)}</b><br><small>${esc(o.company)}${o.city?' · '+esc(o.city):''}${gone?' · <span style="color:var(--red);font-weight:700">plus en ligne</span>':''}</small></td>
     <td><select data-appid="${id}" data-appf="st"><option value="">Pas suivie</option>${STATUSES.map(st=>`<option ${a.st===st?'selected':''}>${st}</option>`).join('')}</select></td>
     <td>${a.applied?new Date(a.applied).toLocaleDateString('fr-FR',{day:'numeric',month:'short',year:'numeric'}):'<small>—</small>'}</td>
     <td class="${isDue(a)?'due':''}">${esc(a.next||'')}${a.next_d?' · '+new Date(a.next_d).toLocaleDateString('fr-FR',{day:'numeric',month:'short'}):''}${!a.next&&isDue(a)?'Relancer':''}${!a.next&&!isDue(a)?'<small>—</small>':''}</td>
@@ -426,7 +436,7 @@ function renderCos(){
 
 document.addEventListener('click',e=>{
   const t=e.target.closest('[data-fav],[data-follow],[data-page],[data-id],[data-onlyco],[data-applyf],[data-unfollow],[data-close],[data-closedetail]');if(!t)return;
-  if(t.dataset.fav){e.stopPropagation();favs.has(t.dataset.fav)?favs.delete(t.dataset.fav):favs.add(t.dataset.fav);store.set('favs',[...favs]);render();if(selected)showDetail(selected,false);return}
+  if(t.dataset.fav){e.stopPropagation();favs.has(t.dataset.fav)?favs.delete(t.dataset.fav):favs.add(t.dataset.fav);store.set('favs',[...favs]);snapFavs();syncTracked();render();if(selected)showDetail(selected,false);return}
   if(t.dataset.follow){const n=t.dataset.follow,i=follows.companies.indexOf(n);i<0?follows.companies.push(n):follows.companies.splice(i,1);store.set('follows',follows);syncAlerts();showDetail(selected,false);renderAlerts();return}
   if(t.dataset.page){page=+t.dataset.page;render();scrollTo({top:0,behavior:'smooth'});return}
   if(t.dataset.onlyco){setState({fCo:t.dataset.onlyco,tFO:true});closeModals();return}
@@ -448,10 +458,27 @@ $('bAlerts').onclick=()=>{renderAlerts();$('mAlerts').classList.add('open')};
 const REPO='zyzzlesalesdelem/sync-utils';
 let settings=store.get('settings',{allFO:false});
 function setStatus(t,ok){$('sStatus').innerHTML=t?`<span class="${ok?'ok':'ko'}">${esc(t)}</span>`:''}
+function trackedIds(){return[...new Set([...favs,...Object.keys(apps).filter(k=>apps[k].st!=='Refusé')])]}
+let syncT;function syncTracked(){clearTimeout(syncT);syncT=setTimeout(()=>{if(store.get('ghtoken',''))syncAlerts()},4000)}
+function snapFavs(){const by={};D.offers.forEach(o=>by[o.id]=o);for(const id of favs){const o=by[id];if(o)favSnap[id]={title:o.title,company:o.company,city:o.city,url:o.url}}for(const id in favSnap)if(!favs.has(id))delete favSnap[id];store.set('favSnap',favSnap)}
+function renderHealth(){
+  const h=[],now=Date.now();
+  const br=D.status.filter(s=>s.broken);
+  if(br.length)h.push(`<b>⚠ Problème :</b> plus aucune offre récupérée depuis plus de 2 jours chez ${br.map(s=>`<a href="${esc(s.careers||'#')}" target="_blank" rel="noopener" title="${esc(s.error||'0 offre trouvée')}">${esc(s.company)} ↗</a>`).join('')}— le site a sans doute changé, dis-le à Claude pour qu’il le répare.`);
+  if(D.mac_updated&&(now-new Date(D.mac_updated))/36e5>36)h.push(`<b>⚠ Robot du Mac :</b> il n’a rien envoyé depuis ${esc(ago(D.mac_updated))} (BNP, Rothschild, Morgan Stanley… ne sont plus à jour). Vérifie que ton Mac est allumé et pas en veille.`);
+  if(D.updated&&(now-new Date(D.updated))/36e5>3&&new Date().getHours()>=8&&new Date().getHours()<23)h.push(`<b>⚠ Robot GitHub :</b> pas de mise à jour depuis ${esc(ago(D.updated))}.`);
+  $('health').innerHTML=h.join('<br>');
+}
+function renderGone(){
+  const by={};D.offers.forEach(o=>by[o.id]=o);
+  const rows=trackedIds().filter(id=>!goneSeen.has(id)).map(id=>{const o=by[id];if(o&&!o.missing)return null;const sn=o||(apps[id]&&apps[id].snap)||favSnap[id];return sn?{id,o:sn,since:o&&o.gone_since}:null}).filter(Boolean);
+  $('goneBar').innerHTML=rows.length?`<button class="x" id="goneOk">OK, vu</button><b>📭 ${rows.length} offre${rows.length>1?'s':''} que tu suis ${rows.length>1?'ne sont':'n’est'} plus en ligne</b> (candidatures sans doute closes) : `+rows.map(r=>`<a href="${esc(r.o.url||'#')}" target="_blank" rel="noopener">${esc(r.o.company)} — ${esc(r.o.title)}</a>`).join(''):'';
+  const b=$('goneOk');if(b)b.onclick=()=>{rows.forEach(r=>goneSeen.add(r.id));store.set('goneSeen',[...goneSeen]);renderGone()};
+}
 async function syncAlerts(){
   const tok=store.get('ghtoken','');if(!tok)return false;
   const H={Authorization:'Bearer '+tok,Accept:'application/vnd.github+json'};
-  const body={companies:follows.companies,filters:follows.filters.map(f=>({name:f.name,s:f.s})),all_fo:!!settings.allFO,updated:new Date().toISOString()};
+  const body={companies:follows.companies,filters:follows.filters.map(f=>({name:f.name,s:f.s})),all_fo:!!settings.allFO,tracked:trackedIds(),updated:new Date().toISOString()};
   try{
     const url=`https://api.github.com/repos/${REPO}/contents/site/alerts.json`;
     let sha;const g=await fetch(url+'?ref=main',{headers:H,cache:'no-store'});if(g.ok)sha=(await g.json()).sha;else if(g.status!==404)throw new Error('clé refusée ('+g.status+')');
@@ -504,7 +531,8 @@ document.addEventListener('mousedown',e=>{const it=e.target.closest('[data-pickc
   fill('fDiv',D.offers.map(o=>o.division));fill('fProg',D.offers.map(o=>o.programme));fill('fYear',D.offers.map(o=>o.year),(a,b)=>a.replace(/\D/g,'').localeCompare(b.replace(/\D/g,'')));
   const blocked=D.status.filter(s=>/protégé|ferm/i.test(s.error||'')&&s.careers);
   if(blocked.length)$('manual').innerHTML='<b>À consulter directement</b> (ces sites bloquent les robots) : '+blocked.map(s=>`<a href="${esc(s.careers)}" target="_blank" rel="noopener">${esc(s.company)} ↗</a>`).join(' ');
-  normApps();store.set('apps',apps);updAppBadge();
+  normApps();store.set('apps',apps);updAppBadge();snapFavs();renderHealth();renderGone();
+  if(store.get('ghtoken','')&&JSON.stringify(trackedIds().sort())!==JSON.stringify((store.get('lastTracked',[])).sort())){store.set('lastTracked',trackedIds());syncAlerts()}
   renderViews();renderAlerts();render();
   store.set('lastVisit',Date.now());
 })();
