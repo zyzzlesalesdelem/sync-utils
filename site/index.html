@@ -45,7 +45,7 @@ aside{border-left:1px solid var(--line);padding:24px;position:sticky;top:64px;he
 .search{display:flex;align-items:center;gap:12px;border:1px solid var(--line2);background:var(--card2);border-radius:14px;padding:13px 16px}
 .search input{flex:1;background:none;border:none;outline:none;font-size:16px}
 .grid{display:grid;grid-template-columns:2fr 1fr 1fr;gap:14px 16px;margin-top:18px}
-.grid2{display:grid;grid-template-columns:repeat(4,1fr);gap:14px 16px;margin-top:14px}
+.grid2{display:grid;grid-template-columns:repeat(3,1fr);gap:14px 16px;margin-top:14px}
 label.f{display:flex;flex-direction:column;gap:7px;font-size:13.5px;color:#c9ced8;font-weight:500}
 .sel{position:relative}
 .sel select,.sel input{width:100%;appearance:none;background:var(--card2);border:1px solid var(--line2);border-radius:12px;padding:11px 36px 11px 14px;outline:none;font-size:14.5px}
@@ -84,6 +84,25 @@ label.f{display:flex;flex-direction:column;gap:7px;font-size:13.5px;color:#c9ced
 .star.on{color:var(--warn)}
 .star.on .ico{fill:var(--warn)}
 .ago{color:var(--muted);font-size:13.5px}
+.dates{display:flex;flex-direction:column;align-items:flex-end;gap:3px;text-align:right}
+.pubd{font-size:13.5px;font-weight:700;border-radius:8px;padding:3px 9px;white-space:nowrap}
+.pubd.fresh{background:var(--accent);color:#06140d}.pubd.week{background:var(--accent-d);color:var(--accent)}.pubd.old{background:rgba(255,207,92,.12);color:var(--warn)}.pubd.unk{background:var(--card2);color:var(--muted);font-weight:500}
+.seen{font-size:12px;color:var(--muted);white-space:nowrap}
+.tag.st{color:#9fc3ff;border-color:rgba(159,195,255,.35)}
+.dl{display:grid;grid-template-columns:auto 1fr;gap:6px 14px;font-size:14px;margin:4px 0 16px}.dl dt{color:var(--muted)}.dl dd{color:#d8dce4}
+.appbox{border:1px solid var(--line);border-radius:16px;padding:14px;margin-top:18px;background:rgba(21,25,34,.6)}
+.appbox h4{font-size:14px;letter-spacing:.06em;text-transform:uppercase;color:#c9ced8;margin-bottom:10px}
+.appgrid{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.appbox input[type=date],.appbox input[type=text],.appbox textarea,.apptbl select{width:100%;background:var(--card2);border:1px solid var(--line2);border-radius:10px;padding:9px 10px;color:inherit;font:inherit;font-size:14px;color-scheme:dark}
+.appbox textarea{min-height:70px;resize:vertical;margin-top:10px}
+.chips{display:flex;flex-wrap:wrap;gap:8px;margin:6px 0 14px}
+.chip{border:1px solid var(--line2);background:var(--card2);border-radius:999px;padding:6px 12px;font-size:13.5px;cursor:pointer}
+.chip.on{border-color:var(--accent);color:var(--accent)}
+.chip b{margin-left:4px}
+.apptbl td{vertical-align:top;font-size:14px}.apptbl small{color:var(--muted)}
+.due{color:var(--warn);font-weight:700}
+.box.wide{width:min(1100px,100%)}
+@media (max-width:760px){.apptbl thead{display:none}.apptbl tr{display:block;border-bottom:1px solid var(--line);padding:8px 0}.apptbl td{display:block;border:none;padding:4px 0}.appgrid{grid-template-columns:1fr}}
 .pager{display:flex;gap:8px;justify-content:center;margin-top:18px}
 .empty{color:var(--muted);text-align:center;padding:50px 0}
 #manual{margin:0 0 14px;border:1px dashed var(--line2);border-radius:12px;padding:10px 14px;font-size:13.5px;color:var(--muted)}
@@ -156,7 +175,7 @@ code{background:var(--card2);border:1px solid var(--line2);border-radius:6px;pad
   </div>
   <nav>
     <button class="btn" id="bCos"><svg class="ico"><use href="#i-grid"/></svg><span>Sociétés</span></button>
-    <button class="btn" id="bApps"><svg class="ico"><use href="#i-doc"/></svg><span>Candidatures</span></button>
+    <button class="btn" id="bApps"><svg class="ico"><use href="#i-doc"/></svg><span>Candidatures</span> <b class="badge" id="appBadge" hidden></b></button>
     <button class="btn" id="bAlerts"><svg class="ico"><use href="#i-bell"/></svg><span>Alertes</span> <b class="badge" id="alertBadge" hidden></b></button>
     <button class="btn" id="bSettings" title="Réglages">⚙<span>Réglages</span></button>
   </nav>
@@ -166,13 +185,15 @@ code{background:var(--card2);border:1px solid var(--line2);border-radius:6px;pad
   <div class="main">
     <section class="filters">
       <div class="search"><svg class="ico" style="color:var(--muted)"><use href="#i-search"/></svg>
-        <input id="q" placeholder="Titre, société, ville, division, programme, année…"></div>
+        <input id="q" placeholder="Titre, société, poste, ville, division, programme, année…"></div>
       <div class="grid">
         <label class="f">Quelle société ?<div class="sel copick"><input id="fCo" autocomplete="off" placeholder="Goldman, BNP, Jane Street, Kepler…"><div class="colist" id="coList" hidden></div></div></label>
         <label class="f">Métier<div class="sel"><select id="fMetier"><option value="">Tous</option></select></div></label>
         <label class="f">Structure<div class="sel"><select id="fStruct"><option value="">Toutes</option></select></div></label>
       </div>
       <div class="grid2">
+        <label class="f">Poste<div class="sel"><select id="fRole"><option value="">Tous</option></select></div></label>
+        <label class="f">Début du stage<div class="sel"><select id="fStart"><option value="">Peu importe</option></select></div></label>
         <label class="f">Ville<div class="sel"><select id="fCity"><option value="">Toutes</option></select></div></label>
         <label class="f">Division<div class="sel"><select id="fDiv"><option value="">Toutes</option></select></div></label>
         <label class="f">Programme<div class="sel"><select id="fProg"><option value="">Tous</option></select></div></label>
@@ -181,7 +202,7 @@ code{background:var(--card2);border:1px solid var(--line2);border-radius:6px;pad
       <div class="row3">
         <label class="f">Publication<div class="sel"><select id="fSort">
           <option value="recent">Plus récentes</option><option value="old">Plus anciennes</option>
-          <option value="24h">Publiées depuis 24 h</option><option value="7d">Publiées depuis 7 jours</option><option value="30d">Publiées depuis 30 jours</option><option value="az">Société A → Z</option></select></div></label>
+          <option value="24h">Publiées depuis 24 h</option><option value="7d">Publiées depuis 7 jours</option><option value="30d">Publiées depuis 30 jours</option><option value="seen24">Repérées depuis 24 h</option><option value="az">Société A → Z</option></select></div></label>
         <label class="tog"><input type="checkbox" id="tFO" checked><span></span>Front office</label>
         <label class="tog"><input type="checkbox" id="tFav"><span></span>Favoris</label>
         <label class="tog"><input type="checkbox" id="tNew"><span></span>Nouvelles</label>
@@ -205,7 +226,9 @@ code{background:var(--card2);border:1px solid var(--line2);border-radius:6px;pad
   <aside id="detail"><div class="empty">Sélectionne une offre pour voir le détail.</div></aside>
 </div>
 
-<div class="modal" id="mApps"><div class="box"><button class="btn icon x" data-close>✕</button><h2>Candidatures</h2><p class="sub">Suis l'avancement de tes candidatures. Le statut se change depuis le détail d'une offre.</p><div id="appsList"></div></div></div>
+<div class="modal" id="mApps"><div class="box wide"><button class="btn icon x" data-close>✕</button><h2>Candidatures</h2><p class="sub">Ton suivi : statut, date d'envoi, prochaine étape et notes. Tout se modifie ici ou depuis le détail d'une offre. « À relancer » = candidature envoyée il y a 14 jours ou plus sans prochaine étape, ou étape dont la date est arrivée.</p>
+  <div class="chips" id="appChips"></div><div id="appsList"></div>
+  <div class="rowb" style="margin-top:14px;display:flex;gap:8px;flex-wrap:wrap"><button class="btn" id="appExport">Exporter pour Excel (.csv)</button></div></div></div>
 <div class="modal" id="mAlerts"><div class="box"><button class="btn icon x" data-close>✕</button><h2>Alertes</h2><p class="sub">Les sociétés et les filtres que tu suis. Le chiffre indique les offres parues depuis ta dernière visite.</p><div id="alertsList"></div>
   <p class="sub" style="margin-top:18px">Notifications sur le téléphone : voir <b>Réglages</b>. <span id="syncInfo"></span></p></div></div>
 <div class="modal" id="mSettings"><div class="box set"><button class="btn icon x" data-close>✕</button><h2>Réglages</h2>
@@ -233,8 +256,8 @@ const PER_PAGE=25, DAY=864e5;
 let D={offers:[],status:[]}, META={}, page=1, selected=null;
 let favs=new Set(store.get('favs',[])), apps=store.get('apps',{}), follows=store.get('follows',{companies:[],filters:[]}), views=store.get('views',[]);
 const lastVisit=store.get('lastVisit',0);
-const STATUSES=['À postuler','Postulé','Entretien','Refusé','Offre reçue'];
-const FIELDS=['q','fCo','fMetier','fStruct','fCity','fDiv','fProg','fYear','fSort'];
+const STATUSES=['À postuler','Postulé','Tests en ligne','Entretien','Offre reçue','Refusé'];
+const FIELDS=['q','fCo','fMetier','fStruct','fRole','fStart','fCity','fDiv','fProg','fYear','fSort'];
 const TOGS=['tFO','tFav','tNew'];
 
 function ago(iso){if(!iso)return'';const m=(Date.now()-new Date(iso))/6e4;if(m<60)return`il y a ${Math.max(1,Math.round(m))} min`;const h=m/60;if(h<24)return`il y a ${Math.round(h)} h`;const d=h/24;if(d<30)return`il y a ${Math.round(d)} j`;return`il y a ${Math.round(d/30)} mois`}
@@ -243,20 +266,29 @@ function fdate(iso){return iso?new Date(iso).toLocaleDateString('fr-FR',{day:'nu
 function pub(o){return o.published||(o.baseline?null:o.first_seen)}
 function age(o){const p=pub(o);return p?Date.now()-new Date(p):Infinity}
 function isNew(o){return age(o)<2*DAY}
-function when(o){if(o.published)return 'publiée '+ago(o.published);const f=new Date(o.first_seen).toLocaleDateString('fr-FR',{day:'numeric',month:'short'});return o.baseline?'date non publiée · vue le '+f:'repérée '+ago(o.first_seen)}
+function when(o){return o.published?pubText(o):'date de publication inconnue'}
+// Publication (date donnée par la banque) et repérage (passage du robot) : deux informations distinctes.
+function pubText(o){if(!o.published)return 'Publication : date inconnue';const m=(Date.now()-new Date(o.published))/6e4,d=Math.floor(m/1440);
+  if(m<60)return`Publiée il y a ${Math.max(1,Math.round(m))} min`;if(m<1440)return`Publiée il y a ${Math.round(m/60)} h`;if(d===1)return'Publiée hier';if(d<45)return`Publiée il y a ${d} j`;return`Publiée il y a ${Math.round(d/30)} mois`}
+function pubClass(o){if(!o.published)return'unk';const d=(Date.now()-new Date(o.published))/DAY;return d<2?'fresh':d<=14?'week':'old'}
+function seenText(o){const f=new Date(o.first_seen);return o.baseline?`Repérée le ${f.toLocaleDateString('fr-FR',{day:'numeric',month:'short'})} (déjà en ligne)`:'Repérée '+ago(o.first_seen)}
+function fdt(iso){return iso?new Date(iso).toLocaleString('fr-FR',{day:'numeric',month:'long',year:'numeric',hour:'2-digit',minute:'2-digit'}):''}
+function startLabel(v){if(!v)return'';const[y,m]=v.split('-');const t=new Date(+y,+m-1,1).toLocaleDateString('fr-FR',{month:'long',year:'numeric'});return t[0].toUpperCase()+t.slice(1)}
 function logo(name){const m=META[name]||{};const l=esc(name[0]||'?');return m.domain?`<div class="logo"><img loading="lazy" src="https://www.google.com/s2/favicons?domain=${esc(m.domain)}&sz=128" alt="" onerror="this.parentNode.textContent='${l}'"></div>`:`<div class="logo">${l}</div>`}
 function abbr(n){const w=n.replace(/[^\w\s&.]/g,'').split(/\s+/).filter(Boolean);return w.length>1?w.map(x=>x[0]).join('').toUpperCase().slice(0,3):n.slice(0,10)}
 function star(on,id){return`<button class="star ${on?'on':''}" data-fav="${id}" title="Favori"><svg class="ico" style="width:22px;height:22px"><use href="#i-star"/></svg></button>`}
-function tags(o){return[o.division&&`<span class="tag">${esc(o.division)}</span>`,`<span class="tag g">${esc(o.programme)}</span>`,o.year&&`<span class="tag">${esc(o.year)}</span>`].filter(Boolean).join('')}
+function tags(o){const r=o.role&&o.role!=='Autre'?o.role:'';return[r?`<span class="tag g">${esc(r)}</span>`:(o.division&&`<span class="tag">${esc(o.division)}</span>`),`<span class="tag">${esc(o.programme)}</span>`,o.start?`<span class="tag st">Début ${esc(startLabel(o.start).toLowerCase())}</span>`:(o.year&&`<span class="tag">${esc(o.year)}</span>`)].filter(Boolean).join('')}
 
 function state(){const s={};FIELDS.forEach(f=>s[f]=$(f).value);TOGS.forEach(t=>s[t]=$(t).checked);return s}
 function setState(s){FIELDS.forEach(f=>$(f).value=s[f]??($(f).tagName==='SELECT'?$(f).options[0].value:''));TOGS.forEach(t=>$(t).checked=!!s[t]);page=1;render()}
 function match(o,s){
   const q=(s.q||'').toLowerCase().trim();
-  if(q&&!q.split(/\s+/).every(w=>[o.title,o.company,o.city,o.division,o.programme,o.year,o.structure].join(' ').toLowerCase().includes(w)))return false;
+  if(q&&!q.split(/\s+/).every(w=>[o.title,o.company,o.city,o.division,o.programme,o.year,o.structure,o.role].join(' ').toLowerCase().includes(w)))return false;
   if(s.fCo&&o.company!==s.fCo&&!o.company.toLowerCase().includes(s.fCo.toLowerCase()))return false;
   if(s.fMetier&&o.metier!==s.fMetier)return false;
   if(s.fStruct&&o.structure!==s.fStruct)return false;
+  if(s.fRole&&o.role!==s.fRole)return false;
+  if(s.fStart&&o.start!==s.fStart)return false;
   if(s.fCity&&o.city!==s.fCity)return false;
   if(s.fDiv&&o.division!==s.fDiv)return false;
   if(s.fProg&&o.programme!==s.fProg)return false;
@@ -267,12 +299,14 @@ function match(o,s){
   if(s.fSort==='24h'&&age(o)>DAY)return false;
   if(s.fSort==='7d'&&age(o)>7*DAY)return false;
   if(s.fSort==='30d'&&age(o)>30*DAY)return false;
+  if(s.fSort==='seen24'&&(o.baseline||Date.now()-new Date(o.first_seen)>DAY))return false;
   return true;
 }
 function filtered(s=state()){
   const r=D.offers.filter(o=>match(o,s));
   const t=o=>{const p=pub(o);return p?new Date(p).getTime():0};
   if(s.fSort==='old')r.sort((a,b)=>(t(a)||9e15)-(t(b)||9e15));
+  else if(s.fSort==='seen24')r.sort((a,b)=>new Date(b.first_seen)-new Date(a.first_seen));
   else if(s.fSort==='az')r.sort((a,b)=>a.company.localeCompare(b.company,'fr')||t(b)-t(a));
   else r.sort((a,b)=>t(b)-t(a));
   return r;
@@ -289,8 +323,8 @@ function render(){
       ${logo(o.company)}
       <div><div class="co">${esc(o.company)}</div><div class="ti">${esc(o.title)}</div>
         ${o.city?`<div class="loc"><svg class="ico" style="width:16px;height:16px"><use href="#i-pin"/></svg>${esc(o.city)}</div>`:''}
-        <div class="tags">${isNew(o)?'<span class="tag new">Nouveau</span>':''}${tags(o)}${apps[o.id]?`<span class="tag">${esc(apps[o.id])}</span>`:''}</div></div>
-      <div class="right">${star(favs.has(o.id),o.id)}<span class="ago">${when(o)}</span></div>
+        <div class="tags">${isNew(o)?'<span class="tag new">Nouveau</span>':''}${tags(o)}${apps[o.id]?`<span class="tag">📌 ${esc(apps[o.id].st||'Suivie')}</span>`:''}</div></div>
+      <div class="right">${star(favs.has(o.id),o.id)}<div class="dates"><span class="pubd ${pubClass(o)}" title="${o.published?'Date de publication par la société : '+esc(fdt(o.published)):'La société n’indique pas la date de publication'}">${pubText(o)}</span><span class="seen" title="Vue pour la première fois par le robot : ${esc(fdt(o.first_seen))}">${seenText(o)}</span></div></div>
     </article>`).join(''):'<div class="empty">Aucune offre avec ces filtres.</div>';
   const pg=[];if(pages>1){if(page>1)pg.push(`<button class="btn" data-page="${page-1}">← Précédent</button>`);if(page<pages)pg.push(`<button class="btn" data-page="${page+1}">Suivant →</button>`)}
   $('pager').innerHTML=pg.join('');
@@ -304,14 +338,19 @@ function showDetail(id,open=true){
   $('detail').innerHTML=`
     <button class="btn close-d" data-closedetail>← Retour</button>
     <div class="d-head">${logo(o.company)}<div><div class="co">${esc(o.company)}</div><div class="d-title">${esc(o.title)}</div></div></div>
-    <div class="d-tags">${o.city?`<span class="tag">${esc(o.city)}</span>`:''}${o.division?`<span class="tag g">${esc(o.division)}</span>`:''}<span class="tag g">${esc(o.programme)}</span>${o.year?`<span class="tag">${esc(o.year)}</span>`:''}</div>
-    <div class="d-meta">Repérée le ${fdate(o.first_seen)} • ${when(o)} • ${esc(o.structure)}</div>
+    <div class="d-tags">${o.city?`<span class="tag">${esc(o.city)}</span>`:''}${o.role&&o.role!=='Autre'?`<span class="tag g">${esc(o.role)}</span>`:''}${o.division?`<span class="tag">${esc(o.division)}</span>`:''}<span class="tag g">${esc(o.programme)}</span>${o.year?`<span class="tag">${esc(o.year)}</span>`:''}</div>
+    <dl class="dl">
+      <dt>Publiée</dt><dd>${o.published?`<span class="pubd ${pubClass(o)}">${pubText(o)}</span> le ${esc(fdt(o.published))}`:'<span class="pubd unk">Date inconnue</span> la société ne l’indique pas'}</dd>
+      <dt>Repérée</dt><dd>${esc(fdt(o.first_seen))}${o.baseline?' (déjà en ligne au premier passage du robot)':''}</dd>
+      <dt>Début du stage</dt><dd>${o.start?esc(startLabel(o.start)):'non précisé'}</dd>
+      <dt>Structure</dt><dd>${esc(o.structure)}</dd>
+    </dl>
     <div class="d-actions">
       <button class="btn" data-fav="${o.id}"><svg class="ico" ${favs.has(o.id)?'style="fill:var(--warn);color:var(--warn)"':''}><use href="#i-star"/></svg>Favori</button>
       <a class="btn primary" href="${esc(o.url)}" target="_blank" rel="noopener"><svg class="ico"><use href="#i-ext"/></svg>Voir l'offre</a>
       <button class="btn" data-follow="${esc(o.company)}"><svg class="ico"><use href="#i-bell"/></svg>${followed?'Suivi':'Suivre'} ${esc(abbr(o.company))}</button>
     </div>
-    <div class="status"><label class="f">Ma candidature<div class="sel"><select data-app="${o.id}"><option value="">Pas encore</option>${STATUSES.map(st=>`<option ${apps[o.id]===st?'selected':''}>${st}</option>`).join('')}</select></div></label></div>
+    ${appBox(o.id)}
     ${m.careers?`<a class="d-link" href="${esc(m.careers)}" target="_blank" rel="noopener">Site carrière</a>`:''}
     ${others.length?`<div class="d-sec">Autres offres ${esc(abbr(o.company))} <a data-onlyco="${esc(o.company)}">Tout voir</a></div>
       <div class="others">${others.map(x=>`<a data-id="${x.id}">${esc(x.title)} <span>• ${esc(x.city||'')}</span></a>`).join('')}</div>`:''}`;
@@ -333,10 +372,41 @@ function renderAlerts(){if(typeof renderSync==='function')renderSync();
   $('alertsList').innerHTML=items.length?items.map(x=>`<div class="li"><div><b>${esc(x.label)}</b><br><small>${x.type==='co'?'Société':'Filtres'} · ${x.n} nouvelle(s)</small></div>
     <div style="display:flex;gap:8px"><button class="btn" ${x.type==='co'?`data-onlyco="${esc(x.label)}"`:`data-applyf="${x.i}"`}>Voir</button><button class="btn" data-unfollow="${x.type}:${x.type==='co'?esc(x.label):x.i}">Retirer</button></div></div>`).join(''):'<p class="sub">Rien pour l’instant. Clique sur « Suivre » dans une offre ou sur « Suivre ces filtres ».</p>';
 }
+const today=()=>new Date().toISOString().slice(0,10);
+function normApps(){for(const k in apps){if(typeof apps[k]==='string')apps[k]={st:apps[k],hist:[]}}}
+function isDue(a){if(!a||['Refusé','Offre reçue'].includes(a.st))return false;if(a.next_d)return a.next_d<=today();return a.st==='Postulé'&&a.applied&&(Date.now()-new Date(a.applied))/DAY>=14}
+function setApp(id,patch){const o=D.offers.find(x=>x.id===id);const a=apps[id]||{st:'',hist:[]};
+  if(patch.st!==undefined&&patch.st!==a.st){a.hist=(a.hist||[]).concat({st:patch.st||'Retirée',d:today()});if(patch.st==='Postulé'&&!a.applied)a.applied=today()}
+  Object.assign(a,patch);if(o)a.snap={title:o.title,company:o.company,city:o.city,url:o.url};
+  if(!a.st&&!a.notes&&!a.next&&!a.applied)delete apps[id];else apps[id]=a;store.set('apps',apps);updAppBadge()}
+function appBox(id){const a=apps[id]||{};
+  return`<div class="appbox"><h4>Ma candidature</h4><div class="appgrid">
+    <label class="f">Statut<div class="sel"><select data-appid="${id}" data-appf="st"><option value="">Pas suivie</option>${STATUSES.map(st=>`<option ${a.st===st?'selected':''}>${st}</option>`).join('')}</select></div></label>
+    <label class="f">Envoyée le<input type="date" data-appid="${id}" data-appf="applied" value="${esc(a.applied||'')}"></label>
+    <label class="f">Prochaine étape<input type="text" data-appid="${id}" data-appf="next" placeholder="Relance, test, entretien RH…" value="${esc(a.next||'')}"></label>
+    <label class="f">Date de l'étape<input type="date" data-appid="${id}" data-appf="next_d" value="${esc(a.next_d||'')}"></label></div>
+    <textarea data-appid="${id}" data-appf="notes" placeholder="Notes : contact, questions posées, ressenti…">${esc(a.notes||'')}</textarea>
+    ${isDue(a)?'<p class="due" style="margin-top:8px">⏰ À relancer / étape à faire</p>':''}
+    ${(a.hist||[]).length?`<p style="color:var(--muted);font-size:12.5px;margin-top:8px">Historique : ${a.hist.map(h=>`${esc(h.st)} (${new Date(h.d).toLocaleDateString('fr-FR',{day:'numeric',month:'short'})})`).join(' → ')}</p>`:''}</div>`}
+let appFilter='';
+function appRows(){return Object.entries(apps).map(([id,a])=>{const o=D.offers.find(x=>x.id===id);return{id,a,o:o||a.snap||{title:'(offre retirée)',company:''},live:!!o}})}
 function renderApps(){
-  const list=Object.entries(apps).map(([id,st])=>({o:D.offers.find(x=>x.id===id),st})).filter(x=>x.o);
-  $('appsList').innerHTML=list.length?STATUSES.map(st=>{const l=list.filter(x=>x.st===st);return l.length?`<div class="d-sec">${st} · ${l.length}</div>`+l.map(x=>`<div class="li"><div><b>${esc(x.o.title)}</b><br><small>${esc(x.o.company)} · ${esc(x.o.city||'')}</small></div><button class="btn" data-id="${x.o.id}" data-close>Ouvrir</button></div>`).join(''):''}).join(''):'<p class="sub">Aucune candidature suivie pour l’instant.</p>';
+  const rows=appRows(),c={};rows.forEach(r=>c[r.a.st||'—']=(c[r.a.st||'—']||0)+1);const due=rows.filter(r=>isDue(r.a)).length;
+  $('appChips').innerHTML=`<span class="chip ${appFilter===''?'on':''}" data-appfilter="">Toutes<b>${rows.length}</b></span><span class="chip ${appFilter==='due'?'on':''}" data-appfilter="due">⏰ À relancer<b>${due}</b></span>`+STATUSES.map(st=>`<span class="chip ${appFilter===st?'on':''}" data-appfilter="${st}">${st}<b>${c[st]||0}</b></span>`).join('');
+  const l=rows.filter(r=>appFilter===''||(appFilter==='due'?isDue(r.a):r.a.st===appFilter)).sort((x,y)=>(isDue(y.a)-isDue(x.a))||STATUSES.indexOf(x.a.st)-STATUSES.indexOf(y.a.st)||String(y.a.applied||'').localeCompare(String(x.a.applied||'')));
+  $('appsList').innerHTML=l.length?`<table class="apptbl"><thead><tr><th>Offre</th><th>Statut</th><th>Envoyée le</th><th>Prochaine étape</th><th>Notes</th><th></th></tr></thead><tbody>${l.map(({id,a,o,live})=>`<tr>
+    <td><b>${esc(o.title)}</b><br><small>${esc(o.company)}${o.city?' · '+esc(o.city):''}${live?'':' · plus en ligne'}</small></td>
+    <td><select data-appid="${id}" data-appf="st"><option value="">Pas suivie</option>${STATUSES.map(st=>`<option ${a.st===st?'selected':''}>${st}</option>`).join('')}</select></td>
+    <td>${a.applied?new Date(a.applied).toLocaleDateString('fr-FR',{day:'numeric',month:'short',year:'numeric'}):'<small>—</small>'}</td>
+    <td class="${isDue(a)?'due':''}">${esc(a.next||'')}${a.next_d?' · '+new Date(a.next_d).toLocaleDateString('fr-FR',{day:'numeric',month:'short'}):''}${!a.next&&isDue(a)?'Relancer':''}${!a.next&&!isDue(a)?'<small>—</small>':''}</td>
+    <td><small>${esc((a.notes||'').slice(0,90))}</small></td>
+    <td>${live?`<button class="btn" data-id="${id}" data-close>Ouvrir</button>`:(o.url?`<a class="btn" href="${esc(o.url)}" target="_blank" rel="noopener">Lien</a>`:'')}</td></tr>`).join('')}</tbody></table>`:'<p class="sub">Rien ici. Choisis un statut dans le détail d’une offre (« Ma candidature ») pour la suivre.</p>';
 }
+function updAppBadge(){const n=Object.values(apps).filter(isDue).length;$('appBadge').hidden=!n;$('appBadge').textContent=n}
+function exportApps(){const q=v=>'"'+String(v??'').replace(/"/g,'""')+'"';
+  const lines=[['Société','Offre','Ville','Statut','Envoyée le','Prochaine étape','Date étape','À relancer','Notes','Lien','Historique'].map(q).join(';')];
+  appRows().forEach(({a,o})=>lines.push([o.company,o.title,o.city,a.st,a.applied,a.next,a.next_d,isDue(a)?'oui':'',a.notes,o.url,(a.hist||[]).map(h=>h.st+' '+h.d).join(' > ')].map(q).join(';')));
+  const b=new Blob(['\ufeff'+lines.join('\r\n')],{type:'text/csv;charset=utf-8'});const el=document.createElement('a');el.href=URL.createObjectURL(b);el.download='candidatures-stage-radar.csv';el.click()}
 function renderCos(){
   const by={};D.offers.filter(o=>o.front_office).forEach(o=>{(by[o.company]=by[o.company]||[]).push(o)});
   const rows=D.status.map(s=>({s,l:by[s.company]||[]})).sort((a,b)=>b.l.length-a.l.length);
@@ -359,10 +429,13 @@ document.addEventListener('click',e=>{
   if(t.dataset.id){showDetail(t.dataset.id);if(t.dataset.close!==undefined)closeModals();return}
   if(t.dataset.close!==undefined)closeModals();
 });
-document.addEventListener('change',e=>{const a=e.target.dataset.app;if(a!==undefined){e.target.value?apps[a]=e.target.value:delete apps[a];store.set('apps',apps);render()}});
+document.addEventListener('change',e=>{const id=e.target.dataset.appid,f=e.target.dataset.appf;if(!id||!f)return;
+  setApp(id,{[f]:e.target.value});render();if(selected===id)showDetail(id,false);if($('mApps').classList.contains('open'))renderApps()});
+document.addEventListener('click',e=>{const c=e.target.closest('[data-appfilter]');if(c){appFilter=c.dataset.appfilter;renderApps()}});
 function closeModals(){document.querySelectorAll('.modal').forEach(m=>m.classList.remove('open'))}
 document.querySelectorAll('.modal').forEach(m=>m.addEventListener('click',e=>{if(e.target===m)closeModals()}));
 $('bApps').onclick=()=>{renderApps();$('mApps').classList.add('open')};
+$('appExport').onclick=exportApps;
 $('bAlerts').onclick=()=>{renderAlerts();$('mAlerts').classList.add('open')};
 const REPO='zyzzlesalesdelem/sync-utils';
 let settings=store.get('settings',{allFO:false});
@@ -418,9 +491,12 @@ document.addEventListener('mousedown',e=>{const it=e.target.closest('[data-pickc
   $('sFO').textContent=D.offers.filter(o=>o.front_office).length.toLocaleString('fr-FR');
   const cos=[...new Set(D.offers.map(o=>o.company))].sort((a,b)=>a.localeCompare(b,'fr'));
   fill('fMetier',D.offers.map(o=>o.metier));fill('fStruct',D.offers.map(o=>o.structure));fill('fCity',D.offers.map(o=>o.city));
+  fill('fRole',D.offers.map(o=>o.role!=='Autre'?o.role:''));
+  fill('fStart',D.offers.map(o=>o.start),(a,b)=>a.localeCompare(b));[...$('fStart').options].forEach(op=>{if(op.value)op.text=op.text.replace(op.value,startLabel(op.value))});
   fill('fDiv',D.offers.map(o=>o.division));fill('fProg',D.offers.map(o=>o.programme));fill('fYear',D.offers.map(o=>o.year),(a,b)=>a.replace(/\D/g,'').localeCompare(b.replace(/\D/g,'')));
   const blocked=D.status.filter(s=>/protégé|ferm/i.test(s.error||'')&&s.careers);
-  if(blocked.length)$('manual').innerHTML='<b>À consulter directement</b> (ces sites bloquent les robots) : '+blocked.map(s=>`<a href="${esc(s.careers)}" target="_blank" rel="noopener">${esc(s.company)} ↗</a>`).join('');
+  if(blocked.length)$('manual').innerHTML='<b>À consulter directement</b> (ces sites bloquent les robots) : '+blocked.map(s=>`<a href="${esc(s.careers)}" target="_blank" rel="noopener">${esc(s.company)} ↗</a>`).join(' ');
+  normApps();store.set('apps',apps);updAppBadge();
   renderViews();renderAlerts();render();
   store.set('lastVisit',Date.now());
 })();
