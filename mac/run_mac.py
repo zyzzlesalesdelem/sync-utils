@@ -44,15 +44,22 @@ def main():
     for f in ("scraper/scrape.py", "scraper/sources.yaml", "site/offers.json"):
         (WORK / f).write_bytes(raw(f))
     env = {**os.environ, "LOCAL": "1", "FULL": "1"}
-    # Fenêtre visible (nécessaire pour BNP & co) seulement si le Mac est inutilisé depuis 15 min ; sinon invisible.
+    # Fenêtre (nécessaire pour BNP & co), placée hors écran, seulement si le Mac est inutilisé depuis 20 min ; sinon invisible.
     try:
         out = subprocess.run(["ioreg", "-c", "IOHIDSystem"], capture_output=True, text=True).stdout
         idle = int(out.split('"HIDIdleTime" = ')[1].split()[0]) / 1e9
     except Exception:
         idle = 0
-    if idle >= 900:
+    # Une vidéo/un film en cours (l'écran est empêché de se mettre en veille) = tu es devant : on reste invisible.
+    try:
+        asr = subprocess.run(["pmset", "-g", "assertions"], capture_output=True, text=True, timeout=5).stdout
+        watching = any(l.split()[:2] == ["PreventUserIdleDisplaySleep", "1"] for l in asr.splitlines())
+    except Exception:
+        watching = False
+    headed = idle >= 1200 and not watching
+    if headed:
         env["MAC_HEADED"] = "1"
-    print(f"Inactif depuis {int(idle)} s -> {'fenêtre' if idle >= 900 else 'invisible'}")
+    print(f"Inactif depuis {int(idle)} s, vidéo : {watching} -> {'fenêtre hors écran' if headed else 'invisible'}")
     subprocess.run([sys.executable, "-u", str(WORK / "scraper/scrape.py")], cwd=WORK, env=env, check=True, timeout=1800)
     content = (WORK / "site/offers_local.json").read_bytes()
     path = "site/offers_local.json"
