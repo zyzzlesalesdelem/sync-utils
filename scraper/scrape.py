@@ -38,7 +38,7 @@ PAGE_INFO_PER_RUN = 120
 # ============================================================ classification
 
 INTERN_RE = re.compile(
-    r"\b(intern|interns|internship|internships|stage|stagiaire|trainee|summer analyst|summer associate|"
+    r"\b(intern|interns|internship|internships|stages?|stagiaires?|trainee|summer analyst|summer associate|"
     r"summer|off[- ]?cycle|praktikum|praktikant|c[ée]sure|gap year|placement|working student|werkstudent|"
     r"alternance|alternant|apprenti|apprentice|v\.?i\.?e\.?|insight|spring week|fin d.[ée]tudes)\b", re.I)
 NOT_INTERN_RE = re.compile(r"\b(senior|vice president|\bvp\b|director|managing director|head of|lead|principal)\b", re.I)
@@ -207,7 +207,7 @@ def is_internship(title: str, extra: str, all_internships: bool) -> bool:
     return all_internships or bool(INTERN_RE.search(title) or EXTRA_INTERN_RE.search(extra))
 
 
-EXTRA_INTERN_RE = re.compile(r"\b(intern|interns|internship|internships|stage|stagiaire|trainee|alternance|v\.?i\.?e\.?)\b", re.I)
+EXTRA_INTERN_RE = re.compile(r"\b(intern|interns|internship|internships|stages?|stagiaires?|trainee|alternance|v\.?i\.?e\.?)\b", re.I)
 
 
 MONTHS = {"jan": 1, "janv": 1, "feb": 2, "fev": 2, "févr": 2, "mar": 3, "mars": 3, "apr": 4, "avr": 4, "may": 5, "mai": 5,
@@ -678,7 +678,8 @@ async def fetch_links(ctx, src, cfg):
             })""")
             for a in anchors:
                 href = a["href"].split("#")[0]
-                if not pattern.search(urllib.parse.urlparse(href).path):
+                pu = urllib.parse.urlparse(href)
+                if not pattern.search(pu.path + ("?" + pu.query if src.get("match_query") else "")):
                     continue
                 title = clean(a["heading"]) or clean((a["text"] or "").split("\n")[0])
                 if GENERIC_LINK.match(title or ""):
@@ -690,7 +691,7 @@ async def fetch_links(ctx, src, cfg):
                 prev = found.get(href)
                 if prev is None or len(title) < len(prev["title"]):
                     found[href] = {"title": title[:180], "url": href, "location": around, "extra": around, "published": None}
-            matched = any(pattern.search(urllib.parse.urlparse(a["href"]).path) for a in anchors)
+            matched = any(pattern.search(urllib.parse.urlparse(a["href"]).path + ("?" + urllib.parse.urlparse(a["href"]).query if src.get("match_query") else "")) for a in anchors)
             if not matched:
                 body = clean(await page.inner_text("body"))[:160]
                 print(f"    [diag] {src['name']}: 0 lien d'offre sur {url[:80]} | titre={await page.title()!r} | {len(anchors)} liens | {body!r}")
@@ -1093,6 +1094,7 @@ async def run() -> int:
             if not p and not o["baseline"]:
                 new.append(o)
             offers.append(o)
+    gone = []
     for oid, o in old.items():
         if oid in seen or (only and o["company"] not in only):
             if oid not in seen:
@@ -1100,6 +1102,9 @@ async def run() -> int:
             continue
         if o["company"] in ok_companies:
             o["missing"] = o.get("missing", 0) + 1
+            o.setdefault("gone_since", now)
+            if o["missing"] == 2:  # absente deux passages de suite : on considère qu'elle a été retirée
+                gone.append(o)
             if o["missing"] >= MISSING_RUNS_BEFORE_REMOVAL:
                 continue
         offers.append(o)
@@ -1114,13 +1119,88 @@ async def run() -> int:
     for s in status:
         s.update(meta.get(s["company"], {}))
     status.sort(key=lambda s: s["company"])
+    newly_broken = track_health(status, prev.get("status", []), now)
+    try:
+        mac_updated = json.loads(local_file.read_text(encoding="utf-8")).get("updated")
+    except Exception:
+        mac_updated = None
     OFFERS_FILE.parent.mkdir(parents=True, exist_ok=True)
-    OFFERS_FILE.write_text(json.dumps({"updated": now, "status": status, "offers": offers},
+    OFFERS_FILE.write_text(json.dumps({"updated": now, "mac_updated": mac_updated, "status": status, "offers": offers},
                                       ensure_ascii=False, separators=(",", ":")), encoding="utf-8")
     print(f"\n{len(offers)} offres, dont {sum(bool(o.get('front_office')) for o in offers)} front office, {len(new)} nouvelles.")
     if old:
         notify(new)
+        notify_gone(gone)
+        notify_broken(newly_broken)
     return 0
+
+
+BROKEN_AFTER_H = 48
+
+
+def track_health(status, prev_status, now):
+    """Pour chaque société : dernière fois qu'elle a remonté des offres (last_ok) et depuis quand elle n'en remonte
+    plus (ko_since). Au-delà de 48 h sans rien, la société est « en panne » (bandeau sur le site + une notification).
+    Les sites fermés temporairement (maintenance, campagne close) ne comptent pas."""
+    before = {p["company"]: p for p in prev_status}
+    newly = []
+    for s in status:
+        p = before.get(s["company"], {})
+        for k in ("last_ok", "ko_since", "broken_notified"):
+            if p.get(k) and not s.get(k):
+                s[k] = p[k]
+        if s.get("carried"):
+            continue
+        if s.get("ok") and s.get("found", 0) > 0:
+            s["last_ok"] = s.get("checked") or now
+            s.pop("ko_since", None)
+            s.pop("broken_notified", None)
+        else:
+            s.setdefault("ko_since", now)
+        ref = s.get("ko_since")
+        down_h = (NOW - datetime.fromisoformat(ref)).total_seconds() / 3600 if ref else 0
+        s["broken"] = bool(ref) and down_h >= BROKEN_AFTER_H and not re.search(r"fermé temporairement", s.get("error") or "")
+        if s["broken"] and not s.get("broken_notified"):
+            s["broken_notified"] = now
+            newly.append(s)
+    return newly
+
+
+def ntfy(title, body, click="https://stage-radar.pages.dev", tags="warning"):
+    topic = os.environ.get("NTFY_TOPIC")
+    if not topic:
+        return
+    req = urllib.request.Request(f"https://ntfy.sh/{topic}", data=body.encode(), method="POST",
+                                 headers={"Title": title[:120].encode("latin-1", "ignore").decode("latin-1") or "Stage Radar",
+                                          "Click": click, "Tags": tags})
+    try:
+        urllib.request.urlopen(req, timeout=20)
+    except Exception as e:
+        print(f"ntfy : {e}")
+
+
+def tracked_ids():
+    try:
+        return set(json.loads((OFFERS_FILE.parent / "alerts.json").read_text(encoding="utf-8")).get("tracked", []))
+    except Exception:
+        return set()
+
+
+def notify_gone(gone):
+    """Une offre que tu suis (favori ou candidature) n'est plus en ligne : les candidatures sont sans doute closes."""
+    ids = tracked_ids()
+    for o in [o for o in gone if o["id"] in ids][:8]:
+        ntfy(f"Offre retirée : {o['title']}", f"{o['company']} · {o.get('city') or ''}\nCette offre que tu suis n'est plus en ligne : "
+             "les candidatures sont sans doute closes.", click=o["url"], tags="no_entry")
+    print(f"Offres suivies retirées : {sum(o['id'] in ids for o in gone)}")
+
+
+def notify_broken(broken):
+    if broken:
+        names = ", ".join(s["company"] for s in broken)
+        ntfy("Stage Radar : site en panne", f"Plus aucune offre récupérée depuis 2 jours chez : {names}. "
+             "Le site a sans doute changé ; détails dans le bandeau rouge du tracker.")
+    print(f"Sites en panne (nouveaux) : {len(broken)}")
 
 
 def alert_match(o, f):
