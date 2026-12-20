@@ -229,7 +229,7 @@ code{background:var(--card2);border:1px solid var(--line2);border-radius:6px;pad
 
 <div class="modal" id="mApps"><div class="box wide"><button class="btn icon x" data-close>✕</button><h2>Candidatures</h2><p class="sub">Ton suivi : statut, date d'envoi, prochaine étape et notes. Tout se modifie ici ou depuis le détail d'une offre. « À relancer » = candidature envoyée il y a 14 jours ou plus sans prochaine étape, ou étape dont la date est arrivée.</p>
   <div class="chips" id="appChips"></div><div id="appsList"></div>
-  <div class="rowb" style="margin-top:14px;display:flex;gap:8px;flex-wrap:wrap"><button class="btn" id="appExport">Exporter pour Excel (.csv)</button></div></div></div>
+  <div class="rowb" style="margin-top:14px;display:flex;gap:8px;flex-wrap:wrap"><button class="btn" id="appExport">Exporter en Excel (.xlsx)</button></div></div></div>
 <div class="modal" id="mAlerts"><div class="box"><button class="btn icon x" data-close>✕</button><h2>Alertes</h2><p class="sub">Les sociétés et les filtres que tu suis. Le chiffre indique les offres parues depuis ta dernière visite.</p><div id="alertsList"></div>
   <p class="sub" style="margin-top:18px">Notifications sur le téléphone : voir <b>Réglages</b>. <span id="syncInfo"></span></p></div></div>
 <div class="modal" id="mSettings"><div class="box set"><button class="btn icon x" data-close>✕</button><h2>Réglages</h2>
@@ -404,10 +404,16 @@ function renderApps(){
     <td style="white-space:nowrap">${live?`<button class="btn" data-id="${id}" data-close>Ouvrir</button>`:(o.url?`<a class="btn" href="${esc(o.url)}" target="_blank" rel="noopener">Lien</a>`:'')} <button class="btn icon" data-delapp="${id}" title="Supprimer du suivi" style="color:var(--red)">🗑</button></td></tr>`).join('')}</tbody></table>`:'<p class="sub">Rien ici. Choisis un statut dans le détail d’une offre (« Ma candidature ») pour la suivre.</p>';
 }
 function updAppBadge(){const n=Object.values(apps).filter(isDue).length;$('appBadge').hidden=!n;$('appBadge').textContent=n}
-function exportApps(){const q=v=>'"'+String(v??'').replace(/"/g,'""')+'"';
-  const lines=[['Société','Offre','Ville','Statut','Envoyée le','Prochaine étape','Date étape','À relancer','Notes','Lien','Historique'].map(q).join(';')];
-  appRows().forEach(({a,o})=>lines.push([o.company,o.title,o.city,a.st,a.applied,a.next,a.next_d,isDue(a)?'oui':'',a.notes,o.url,(a.hist||[]).map(h=>h.st+' '+h.d).join(' > ')].map(q).join(';')));
-  const b=new Blob(['\ufeff'+lines.join('\r\n')],{type:'text/csv;charset=utf-8'});const el=document.createElement('a');el.href=URL.createObjectURL(b);el.download='candidatures-stage-radar.csv';el.click()}
+async function exportApps(){
+  if(!window.XLSX){await new Promise((ok,ko)=>{const sc=document.createElement('script');sc.src='https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js';sc.onload=ok;sc.onerror=ko;document.head.appendChild(sc)}).catch(()=>{})}
+  if(!window.XLSX){alert('Export impossible : vérifie ta connexion.');return}
+  const d=v=>v?new Date(v):'';
+  const rows=appRows().map(({a,o})=>({'Société':o.company||'','Offre':o.title||'','Ville':o.city||'','Statut':a.st||'','Envoyée le':d(a.applied),'Prochaine étape':a.next||'','Date étape':d(a.next_d),'À relancer':isDue(a)?'Oui':'','Notes':a.notes||'','Lien':o.url||'','Historique':(a.hist||[]).map(h=>h.st+' ('+h.d+')').join(' → ')}));
+  const ws=XLSX.utils.json_to_sheet(rows,{cellDates:true,dateNF:'dd/mm/yyyy'});
+  ws['!cols']=[18,50,14,14,12,24,12,10,40,40,40].map(w=>({wch:w}));
+  ws['!autofilter']={ref:ws['!ref']||'A1:K1'};
+  const wb=XLSX.utils.book_new();XLSX.utils.book_append_sheet(wb,ws,'Candidatures');
+  XLSX.writeFile(wb,'Candidatures Stage Radar.xlsx')}
 function renderCos(){
   const by={};D.offers.filter(o=>o.front_office).forEach(o=>{(by[o.company]=by[o.company]||[]).push(o)});
   const rows=D.status.map(s=>({s,l:by[s.company]||[]})).sort((a,b)=>b.l.length-a.l.length);
