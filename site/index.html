@@ -92,7 +92,8 @@ label.f{display:flex;flex-direction:column;gap:7px;font-size:13.5px;color:#c9ced
 .dl{display:grid;grid-template-columns:auto 1fr;gap:6px 14px;font-size:14px;margin:4px 0 16px}.dl dt{color:var(--muted)}.dl dd{color:#d8dce4}
 .appbox{border:1px solid var(--line);border-radius:16px;padding:14px;margin-top:18px;background:rgba(21,25,34,.6)}
 .appbox h4{font-size:14px;letter-spacing:.06em;text-transform:uppercase;color:#c9ced8;margin-bottom:10px}
-.appgrid{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.appgrid{display:grid;grid-template-columns:1fr 1fr;gap:10px;align-items:end}
+.appbox .sel select,.appbox input[type=date],.appbox input[type=text]{height:44px;padding:0 12px;font-size:14px;border-radius:10px;line-height:44px}.appbox .sel select{padding-right:34px}
 .appbox input[type=date],.appbox input[type=text],.appbox textarea,.apptbl select{width:100%;background:var(--card2);border:1px solid var(--line2);border-radius:10px;padding:9px 10px;color:inherit;font:inherit;font-size:14px;color-scheme:dark}
 .appbox textarea{min-height:70px;resize:vertical;margin-top:10px}
 .chips{display:flex;flex-wrap:wrap;gap:8px;margin:6px 0 14px}
@@ -323,7 +324,7 @@ function render(){
       ${logo(o.company)}
       <div><div class="co">${esc(o.company)}</div><div class="ti">${esc(o.title)}</div>
         ${o.city?`<div class="loc"><svg class="ico" style="width:16px;height:16px"><use href="#i-pin"/></svg>${esc(o.city)}</div>`:''}
-        <div class="tags">${isNew(o)?'<span class="tag new">Nouveau</span>':''}${tags(o)}${apps[o.id]?`<span class="tag">📌 ${esc(apps[o.id].st||'Suivie')}</span>`:''}</div></div>
+        <div class="tags">${isNew(o)?'<span class="tag new">Nouveau</span>':''}${tags(o)}${apps[o.id]&&apps[o.id].st?`<span class="tag">📌 ${esc(apps[o.id].st)}</span>`:''}</div></div>
       <div class="right">${star(favs.has(o.id),o.id)}<div class="dates"><span class="pubd ${pubClass(o)}" title="${o.published?'Date de publication par la société : '+esc(fdt(o.published)):'La société n’indique pas la date de publication'}">${pubText(o)}</span><span class="seen" title="Vue pour la première fois par le robot : ${esc(fdt(o.first_seen))}">${seenText(o)}</span></div></div>
     </article>`).join(''):'<div class="empty">Aucune offre avec ces filtres.</div>';
   const pg=[];if(pages>1){if(page>1)pg.push(`<button class="btn" data-page="${page-1}">← Précédent</button>`);if(page<pages)pg.push(`<button class="btn" data-page="${page+1}">Suivant →</button>`)}
@@ -375,7 +376,7 @@ function renderAlerts(){if(typeof renderSync==='function')renderSync();
 const today=()=>new Date().toISOString().slice(0,10);
 function normApps(){for(const k in apps){if(typeof apps[k]==='string')apps[k]={st:apps[k],hist:[]}}}
 function isDue(a){if(!a||['Refusé','Offre reçue'].includes(a.st))return false;if(a.next_d)return a.next_d<=today();return a.st==='Postulé'&&a.applied&&(Date.now()-new Date(a.applied))/DAY>=14}
-function setApp(id,patch){const o=D.offers.find(x=>x.id===id);const a=apps[id]||{st:'',hist:[]};
+function setApp(id,patch){if(patch.st===''){delete apps[id];store.set('apps',apps);updAppBadge();return}const o=D.offers.find(x=>x.id===id);const a=apps[id]||{st:'',hist:[]};
   if(patch.st!==undefined&&patch.st!==a.st){a.hist=(a.hist||[]).concat({st:patch.st||'Retirée',d:today()});if(patch.st==='Postulé'&&!a.applied)a.applied=today()}
   Object.assign(a,patch);if(o)a.snap={title:o.title,company:o.company,city:o.city,url:o.url};
   if(!a.st&&!a.notes&&!a.next&&!a.applied)delete apps[id];else apps[id]=a;store.set('apps',apps);updAppBadge()}
