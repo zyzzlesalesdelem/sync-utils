@@ -116,3 +116,11 @@ sources:
 - {name: Winton, structure: Hedge fund, region: France & Europe, domain: winton.com, careers: "https://www.winton.com/careers", type: greenhouse, board: winton, verified: true}
 - {name: PDT Partners, structure: Hedge fund, region: Américaine, domain: pdtpartners.com, careers: "https://www.pdtpartners.com/careers", type: greenhouse, board: pdtpartners, verified: true}
 - {name: Kepler Cheuvreux, structure: Broker, region: France & Europe, domain: keplercheuvreux.com, careers: "https://keplercheuvreux.teamtailor.com/jobs", type: rss, verified: true, urls: ["https://keplercheuvreux.teamtailor.com/jobs.rss"]}
+
+# ============ Ajouts 20/12 ============
+- {name: Trafigura, structure: Commodities, region: Internationale, domain: trafigura.com, careers: "https://www.trafigura.com/careers/", type: workday, verified: true, url: "https://trafigura.wd3.myworkdayjobs.com/TrafiguraCareerSite", local: true}
+- {name: Gunvor, structure: Commodities, region: Internationale, domain: gunvorgroup.com, careers: "https://centalion.com/careers/internships/", type: workday, verified: true, url: "https://gunvor.wd3.myworkdayjobs.com/Gunvor_Careers", local: true}
+- {name: EDF Trading, structure: Commodities, region: France & Europe, domain: edftrading.com, careers: "https://www.edftrading.com/careers/job-opportunities", type: workday, verified: true, url: "https://edftrading.wd1.myworkdayjobs.com/EDFTrading", local: true}
+- {name: Millennium, structure: Hedge fund, region: Américaine, domain: mlp.com, careers: "https://campusjobs.mlp.com/careers", type: eightfold, verified: true, host: "https://campusjobs.mlp.com", domain_param: mlp.com}
+- {name: Citadel, structure: Hedge fund, region: Américaine, domain: citadel.com, careers: "https://www.citadel.com/careers/open-opportunities/students/", type: links, verified: true, link_pattern: "/careers/details/", urls: ["https://www.citadel.com/careers/open-opportunities/students/"]}
+- {name: Standard Chartered, structure: Banque, region: Internationale, domain: sc.com, careers: "https://jobs.standardchartered.com/", type: links, verified: false, link_pattern: "/job/", urls: ["https://jobs.standardchartered.com/search/?q=intern", "https://jobs.standardchartered.com/search/?q=internship&startrow=25"], local: true}
