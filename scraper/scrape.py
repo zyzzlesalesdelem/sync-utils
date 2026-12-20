@@ -403,11 +403,15 @@ def iso(dt) -> str:
 
 # ============================================================ connecteurs API (sans navigateur)
 
+GENERIC_LINK = re.compile(r"^(learn more|read more|en savoir plus|voir l.offre|view( job| details| more)?|show more|voir plus|apply( now)?|postuler|details|d.tails|more|plus)$", re.I)
+
 
 def fetch_greenhouse(src, cfg):
-    data = http_json(f"https://boards-api.greenhouse.io/v1/boards/{src['board']}/jobs?content=true")
     out = []
-    for j in data.get("jobs", []):
+    jobs = []
+    for board in src.get("boards", [src.get("board")]):
+        jobs += http_json(f"https://boards-api.greenhouse.io/v1/boards/{board}/jobs?content=true").get("jobs", [])
+    for j in jobs:
         depts = " ".join(d.get("name", "") for d in j.get("departments", []))
         out.append({"title": j["title"], "url": j["absolute_url"], "location": (j.get("location") or {}).get("name", ""),
                     "extra": depts, "published": j.get("first_published") or j.get("updated_at")})
@@ -425,18 +429,21 @@ def fetch_lever(src, cfg):
 
 
 def fetch_smartrecruiters(src, cfg):
-    out, offset = [], 0
-    while offset < 1000:
-        d = http_json(f"https://api.smartrecruiters.com/v1/companies/{src['board']}/postings?limit=100&offset={offset}")
-        for j in d.get("content", []):
-            loc = j.get("location") or {}
-            out.append({"title": j["name"], "url": f"https://jobs.smartrecruiters.com/{src['board']}/{j['id']}",
-                        "location": f"{loc.get('city','')}, {loc.get('country','')}",
-                        "extra": (j.get("typeOfEmployment") or {}).get("label", ""), "published": j.get("releasedDate")})
-        offset += 100
-        if offset >= d.get("totalFound", 0):
-            break
-    return out
+    out = {}
+    for kw in src.get("keywords", [""]):
+        offset = 0
+        q = f"&q={urllib.parse.quote(kw)}" if kw else ""
+        while offset < 1000:
+            d = http_json(f"https://api.smartrecruiters.com/v1/companies/{src['board']}/postings?limit=100&offset={offset}{q}")
+            for j in d.get("content", []):
+                loc = j.get("location") or {}
+                url = f"https://jobs.smartrecruiters.com/{src['board']}/{j['id']}"
+                out[url] = {"title": j["name"], "url": url, "location": f"{loc.get('city','')}, {loc.get('country','')}",
+                            "extra": (j.get("typeOfEmployment") or {}).get("label", ""), "published": j.get("releasedDate")}
+            offset += 100
+            if offset >= d.get("totalFound", 0):
+                break
+    return list(out.values())
 
 
 def fetch_ashby(src, cfg):
@@ -481,24 +488,55 @@ def fetch_rss(src, cfg):
     return out
 
 
+def html_urls(src):
+    """Adresses à lire : urls, plus pages suivantes si offset_param (ex. jobOffset=0, 9, 18…) ou page_param (p=2, 3…)."""
+    for url in src["urls"]:
+        yield url
+        sep = "&" if "?" in url else "?"
+        if src.get("offset_param"):
+            for n in range(1, src.get("max_pages", 10)):
+                yield f"{url}{sep}{src['offset_param']}={n * src['offset_step']}"
+        elif src.get("page_param"):
+            for n in range(2, src.get("max_pages", 10) + 1):
+                yield f"{url}{sep}{src['page_param']}={n}"
+
+
 def fetch_html(src, cfg):
     """Pages HTML classiques (sans JavaScript) : on lit les liens directement."""
     pattern = re.compile(src["link_pattern"], re.I)
     found = {}
-    for url in src["urls"]:
+    stop_base = None
+    for url in html_urls(src):
+        param = src.get("offset_param") or src.get("page_param")
+        base = re.sub(rf"[?&]{param}=\d+$", "", url) if param else url
+        if base == stop_base:
+            continue
         req = urllib.request.Request(url, headers={"User-Agent": UA, "Accept-Language": "fr-FR,fr;q=0.9,en;q=0.8",
                                                    "Accept": "text/html,application/xhtml+xml"})
-        html = urllib.request.urlopen(req, timeout=40).read().decode("utf-8", "ignore")
+        try:
+            html = urllib.request.urlopen(req, timeout=40).read().decode("utf-8", "ignore")
+        except Exception:
+            if url in src["urls"] and not found:
+                raise
+            stop_base = base
+            continue
+        before = len(found)
         for m in re.finditer(r'<a\b[^>]*href="([^"]+)"[^>]*>(.*?)</a>', html, re.S | re.I):
-            href = urllib.parse.urljoin(url, m.group(1)).split("#")[0]
-            if not pattern.search(urllib.parse.urlparse(href).path):
+            href = urllib.parse.urljoin(url, m.group(1).replace("&amp;", "&")).split("#")[0]
+            pu = urllib.parse.urlparse(href)
+            if not pattern.search(pu.path + ("?" + pu.query if src.get("match_query") else "")):
                 continue
             inner = m.group(2)
             h = re.search(r"<h[1-6][^>]*>(.*?)</h[1-6]>", inner, re.S | re.I)
             text = clean(inner)
             title = clean(h.group(1)) if h else text
-            if len(title) >= 4 and (href not in found or len(title) < len(found[href]["title"])):
+            if len(title) < 4 or GENERIC_LINK.match(title):
+                continue
+            prev = found.get(href)
+            if prev is None or len(title) < len(prev["title"]):
                 found[href] = {"title": title[:180], "url": href, "location": text, "extra": text, "published": None}
+        if len(found) == before:  # page sans nouvelle offre : fin de la liste
+            stop_base = base
     return list(found.values())
 
 
@@ -513,6 +551,11 @@ def workday_posted(text):
 
 
 def fetch_workday(src, cfg):
+    if src.get("urls"):  # plusieurs sites Workday pour une même société (ex. Mizuho Amériques + Europe/Asie)
+        out = []
+        for url in src["urls"]:
+            out += fetch_workday({**src, "urls": None, "url": url}, cfg)
+        return out
     u = urllib.parse.urlparse(src["url"])
     tenant = u.netloc.split(".")[0]
     site = [p for p in u.path.split("/") if p and not re.match(r"^[a-z]{2}-[A-Z]{2}$", p)][0]
@@ -551,7 +594,7 @@ def fetch_oracle_hcm(src, cfg):
 # ============================================================ connecteurs navigateur (Playwright)
 
 LOAD_MORE = re.compile(r"(load|show|see|view) more|voir plus|afficher plus|plus d.offres|more (jobs|results)", re.I)
-COOKIE = re.compile(r"^(accept|accepter|tout accepter|accept all|j.accepte|i agree|refuser|reject all|continuer sans accepter|ok)$", re.I)
+COOKIE = re.compile(r"^(accept|accepter|tout accepter|accept all|j.accepte|i agree|refuser|reject all|decline all|tout refuser|continuer sans accepter|ok)$", re.I)
 
 
 async def prepare_page(page):
@@ -604,7 +647,6 @@ async def settle(page, name):
         raise Blocked(f"site protégé contre les robots ({title.strip()[:40]}) : à consulter directement")
 
 
-GENERIC_LINK = re.compile(r"^(learn more|read more|en savoir plus|voir l.offre|view( job| details)?|apply( now)?|postuler|details|d.tails|more|plus)$", re.I)
 
 
 async def fetch_links(ctx, src, cfg):
@@ -721,9 +763,11 @@ def fetch_eightfold(src, cfg):
 
 def fetch_json_get(src, cfg):
     """Liste d'offres publiée en JSON par le site lui-même (ex. Bank of America campus)."""
-    data = http_json(src["api"])
     out = {}
-    for j in get_path(data, src["items_path"]) or []:
+    items = []
+    for api in (src["api"] if isinstance(src["api"], list) else [src["api"]]):
+        items += get_path(http_json(api), src["items_path"]) or []
+    for j in items:
         title, link = clean(str(get_path(j, src["title_field"]) or "")), get_path(j, src["link_field"])
         if not (title and link):
             continue
@@ -739,13 +783,96 @@ def fetch_json_get(src, cfg):
     return list(out.values())
 
 
-API = {"rss": fetch_rss, "json_get": fetch_json_get, "eightfold": fetch_eightfold, "greenhouse": fetch_greenhouse, "lever": fetch_lever, "workday": fetch_workday, "oracle_hcm": fetch_oracle_hcm,
+def fetch_json_post(src, cfg):
+    """Liste d'offres renvoyée par l'API de recherche du site (requête POST), ex. Commerzbank, BPCE."""
+    data = http_json(src["api"], src["body"])
+    ex_field, ex_rx = src.get("exclude_field"), re.compile(src["exclude_pattern"]) if src.get("exclude_pattern") else None
+    out = {}
+    for j in get_path(data, src["items_path"]) or []:
+        title, link = clean(str(get_path(j, src["title_field"]) or "")), get_path(j, src["link_field"])
+        if not (title and link):
+            continue
+        if ex_rx and ex_rx.search(str(get_path(j, ex_field) or "")):
+            continue
+        link = urllib.parse.urljoin(src.get("link_base", ""), str(link))
+        raw = get_path(j, src.get("date_field"))
+        loc = " ".join(str(get_path(j, f) or "") for f in src.get("location_fields", []))
+        extra = " ".join(str(get_path(j, f) or "") for f in src.get("extra_fields", []))
+        out[link] = {"title": title, "url": link, "location": loc, "extra": extra, "published": parse_any_date(str(raw)) if raw else None}
+    return list(out.values())
+
+
+def fetch_phenom(src, cfg):
+    """Sites carrières Phenom (ex. Franklin Templeton) : la page de résultats contient les offres en JSON (phApp.ddo)."""
+    out = {}
+    for kw in src.get("keywords", ["intern", "internship", "stage"]):
+        for start in range(0, 200, 10):
+            html = fetch_page(f"{src['base']}/search-results?keywords={urllib.parse.quote(kw)}&from={start}&s=1", timeout=40)
+            i = html.find("phApp.ddo = ")
+            if i < 0:
+                raise RuntimeError("page Phenom sans données (phApp.ddo)")
+            ddo, _ = json.JSONDecoder().raw_decode(html[i + len("phApp.ddo = "):])
+            res = ddo.get("eagerLoadRefineSearch") or {}
+            jobs = (res.get("data") or {}).get("jobs") or []
+            for j in jobs:
+                slug = re.sub(r"[^A-Za-z0-9]+", "-", j.get("title", "")).strip("-")
+                url = f"{src['base']}/job/{j.get('jobId') or j.get('reqId')}/{slug}"
+                out[url] = {"title": j.get("title", ""), "url": url, "location": j.get("location") or j.get("cityStateCountry", ""),
+                            "extra": " ".join(j.get("multi_category") or []) + " " + (j.get("type") or ""),
+                            "published": parse_any_date(j.get("postedDate") or "")}
+            if len(jobs) < 10 or start + 10 >= (res.get("totalHits") or 0):
+                break
+    return list(out.values())
+
+
+def fetch_successfactors(src, cfg):
+    """Sites SAP SuccessFactors récents (ex. ENGIE) : jeton lu sur la page de recherche, puis API de recherche."""
+    import http.cookiejar
+    jar = http.cookiejar.CookieJar()
+    opener = urllib.request.build_opener(urllib.request.HTTPCookieProcessor(jar))
+    host, locale = src["host"].rstrip("/"), src.get("locale", "fr_FR")
+    html = opener.open(urllib.request.Request(f"{host}/search/?q=&locale={locale}", headers={"User-Agent": UA}), timeout=40).read().decode("utf-8", "ignore")
+    m = re.search(r'var CSRFToken\s*=\s*"([^"]+)"', html)
+    if not m:
+        raise RuntimeError("jeton SuccessFactors introuvable")
+    out = {}
+    for kw in src.get("keywords", ["stage", "intern"]):
+        for page in range(src.get("max_pages", 8)):
+            body = {"locale": locale, "pageNumber": page, "sortBy": "date", "keywords": kw, "location": "", "facetFilters": {},
+                    "brand": "", "skills": [], "categoryId": 0, "alertId": "", "rcmCandidateId": ""}
+            req = urllib.request.Request(f"{host}/services/recruiting/v1/jobs", data=json.dumps(body).encode(), method="POST",
+                                         headers={"User-Agent": UA, "Content-Type": "application/json", "Accept": "application/json",
+                                                  "X-CSRF-Token": m.group(1)})
+            d = json.load(opener.open(req, timeout=40))
+            res = d.get("jobSearchResult") or []
+            for r in res:
+                j = r.get("response") or {}
+                url = f"{host}/job/{j.get('urlTitle')}/{j.get('id')}-{locale}"
+                pub = None
+                try:
+                    pub = iso(datetime.strptime(j.get("unifiedStandardStart", ""), "%d/%m/%Y").replace(hour=12, tzinfo=timezone.utc))
+                except ValueError:
+                    pass
+                out[url] = {"title": clean(j.get("unifiedStandardTitle", "")), "url": url,
+                            "location": " ".join(j.get("jobLocationShort") or []),
+                            "extra": " ".join((j.get("filter8") or []) + (j.get("cust_job_Family") or [])), "published": pub}
+            if len(res) < 10 or (page + 1) * 10 >= (d.get("totalJobs") or 0):
+                break
+    return list(out.values())
+
+
+API = {"rss": fetch_rss, "json_post": fetch_json_post, "phenom": fetch_phenom, "successfactors": fetch_successfactors, "json_get": fetch_json_get, "eightfold": fetch_eightfold, "greenhouse": fetch_greenhouse, "lever": fetch_lever, "workday": fetch_workday, "oracle_hcm": fetch_oracle_hcm,
        "smartrecruiters": fetch_smartrecruiters, "ashby": fetch_ashby, "atom": fetch_atom, "html": fetch_html}
 async def fetch_workday_browser(ctx, src, cfg):
     """Workday refuse les appels directs depuis GitHub (erreur 429) : on ouvre la page carrière comme
     un visiteur, avec une recherche, et on lit les offres que la page charge elle-même."""
+    if src.get("urls"):
+        out = []
+        for url in src["urls"]:
+            out += await fetch_workday_browser(ctx, {**src, "urls": None, "url": url}, cfg)
+        return out
     try:  # d'abord l'API directe (rapide) ; si Workday la refuse, on passe par la page
-        res = await asyncio.to_thread(fetch_workday, {**src, "_retries": 0, "keywords": ["intern", "stage"]}, cfg)
+        res = await asyncio.to_thread(fetch_workday, {**src, "_retries": 0, "keywords": src.get("keywords", ["intern", "stage"])}, cfg)
         if res:
             return res
     except Exception:
@@ -791,7 +918,49 @@ async def fetch_workday_browser(ctx, src, cfg):
     return list(out.values())
 
 
-BROWSER = {"links": fetch_links, "intercept": fetch_intercept, "workday": fetch_workday_browser}
+async def fetch_brassring(ctx, src, cfg):
+    """Sites Kenexa BrassRing (ex. UBS) : on ouvre le tableau d'offres, on lance la recherche vide (= toutes les
+    offres du tableau), puis on lit les liens d'offres page après page."""
+    found = {}
+    for url in src["urls"]:
+        page = await ctx.new_page()
+        try:
+            await page.goto(url, wait_until="domcontentloaded", timeout=45000)
+            await page.wait_for_timeout(4000)
+            await settle(page, src["name"])
+            for label in ("Decline all", "Tout refuser", "Reject all"):
+                b = page.get_by_role("button", name=label)
+                if await b.count():
+                    await b.first.click(timeout=2000)
+                    break
+            await page.locator("#clearResumeJobsBtn").first.click(timeout=5000)
+            await page.wait_for_timeout(4000)
+            for _ in range(src.get("max_pages", 8)):
+                cards = await page.eval_on_selector_all('a[href*="JobDetails"]', """els => els.map(a => {
+                    const li = a.closest('li') || a.parentElement;
+                    return {href: a.href, title: a.innerText, card: li ? li.innerText : ''};
+                })""")
+                for c in cards:
+                    title = clean(c["title"])
+                    if len(title) >= 4:
+                        lines = [clean(x) for x in (c["card"] or "").split("\n") if clean(x)]
+                        found[c["href"]] = {"title": title[:180], "url": c["href"], "location": " ".join(lines[1:3]),
+                                            "extra": " ".join(lines[1:5])[:400], "published": None}
+                nxt = page.locator("#showMoreJobs")
+                if await nxt.count() == 0 or not await nxt.first.is_visible():
+                    break
+                await nxt.first.click(timeout=3000)
+                await page.wait_for_timeout(3000)
+        except Blocked:
+            raise
+        except Exception as e:
+            print(f"    [diag] {src['name']}: {str(e)[:120]}")
+        finally:
+            await page.close()
+    return list(found.values())
+
+
+BROWSER = {"brassring": fetch_brassring, "links": fetch_links, "intercept": fetch_intercept, "workday": fetch_workday_browser}
 
 # ============================================================ main
 
