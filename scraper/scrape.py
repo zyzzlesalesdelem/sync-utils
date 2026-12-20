@@ -10,6 +10,7 @@ import hashlib
 import json
 import os
 import re
+import subprocess
 import sys
 import urllib.parse
 import urllib.error
@@ -1000,9 +1001,15 @@ async def run() -> int:
     t0 = time.monotonic()
     DEADLINE = 13 * 60  # au-delà, on saute les sociétés restantes pour toujours enregistrer le résultat
 
+    user_back = []
+
     async def handle(src, coro, limit=240):
         name = src["name"]
         t1 = time.monotonic()
+        if user_back:
+            coro.close()
+            status.append({"company": name, "ok": False, "found": 0, "kept": 0, "error": "reporté : Mac utilisé, réessai au prochain passage"})
+            return
         if t1 - t0 > DEADLINE:
             coro.close()
             status.append({"company": name, "ok": False, "found": 0, "kept": 0, "error": "temps dépassé, réessai au prochain passage"})
@@ -1024,6 +1031,8 @@ async def run() -> int:
             print(f"[OK]     {name:28} {len(raw):4} offres, {len(kept):3} stages  ({time.monotonic()-t1:.0f}s)")
         except Exception as e:
             err = "trop long" if isinstance(e, asyncio.TimeoutError) else str(e)[:200]
+            if user_back:
+                err = "reporté : Mac utilisé, réessai au prochain passage"
             status.append({"company": name, "ok": False, "found": 0, "kept": 0, "error": err})
             print(f"[ERREUR] {name:28} {err}  ({time.monotonic()-t1:.0f}s)")
 
@@ -1042,14 +1051,31 @@ async def run() -> int:
             return
         from playwright.async_api import async_playwright
         async with async_playwright() as p:
+            headed = LOCAL and os.environ.get("MAC_HEADED") == "1"
+            # fenêtre placée hors de l'écran : rien de visible même quand elle est ouverte
+            args = ["--window-size=420,320", "--window-position=-3000,-3000", "--disable-features=CalculateNativeWinOcclusion"]
             if LOCAL:  # sur le Mac : une vraie fenêtre Chrome, comme une visite normale
                 try:
-                    browser = await p.chromium.launch(channel="chrome", headless=os.environ.get("MAC_HEADED") != "1", args=["--window-size=420,320", "--window-position=30,520"])
+                    browser = await p.chromium.launch(channel="chrome", headless=not headed, args=args)
                 except Exception:
-                    browser = await p.chromium.launch(headless=os.environ.get("MAC_HEADED") != "1", args=["--window-size=420,320", "--window-position=30,520"])
+                    browser = await p.chromium.launch(headless=not headed, args=args)
             else:
                 browser = await p.chromium.launch()
             ctx = await browser.new_context(locale="fr-FR", viewport={"width": 1366, "height": 900})
+
+            async def guard():
+                """Dès que tu touches la souris ou le clavier, on ferme la fenêtre et on arrête : le reste attendra."""
+                while True:
+                    await asyncio.sleep(1.5)
+                    if mac_idle() < 20:
+                        user_back.append(1)
+                        print("Mac utilisé : fenêtre fermée, la suite au prochain passage.")
+                        try:
+                            await browser.close()
+                        except Exception:
+                            pass
+                        return
+            guard_task = asyncio.create_task(guard()) if headed else None
 
             async def chain(items):
                 for s in items:
@@ -1057,7 +1083,12 @@ async def run() -> int:
             # deux files en parallèle : les sites Workday d'un côté, les autres de l'autre
             await asyncio.gather(chain([s for s in br_src if s["type"] == "workday"]),
                                  chain([s for s in br_src if s["type"] != "workday"]))
-            await browser.close()
+            if guard_task:
+                guard_task.cancel()
+            try:
+                await browser.close()
+            except Exception:
+                pass
 
     await browser_chain()
     print(f"Durée totale : {time.monotonic()-t0:.0f}s")
@@ -1133,6 +1164,15 @@ async def run() -> int:
         notify_gone(gone)
         notify_broken(newly_broken)
     return 0
+
+
+def mac_idle():
+    """Secondes depuis la dernière action souris/clavier sur le Mac (très grand nombre si inconnu)."""
+    try:
+        out = subprocess.run(["ioreg", "-c", "IOHIDSystem"], capture_output=True, text=True, timeout=5).stdout
+        return int(out.split('"HIDIdleTime" = ')[1].split()[0]) / 1e9
+    except Exception:
+        return 1e9
 
 
 BROKEN_AFTER_H = 48
