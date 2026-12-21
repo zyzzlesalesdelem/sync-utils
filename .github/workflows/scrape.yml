@@ -21,6 +21,8 @@ jobs:
     timeout-minutes: 20
     steps:
       - uses: actions/checkout@v4
+        with:
+          ref: main   # toujours la dernière version (un passage mis en file d'attente ne repart pas d'une version périmée)
 
       - name: Passage complet ou rapide ?
         id: mode
@@ -54,6 +56,7 @@ jobs:
       - name: Lancer le scraper
         env:
           NTFY_TOPIC: ${{ secrets.NTFY_TOPIC }}
+          SITE_URL: ${{ secrets.SITE_URL }}
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           FULL: ${{ steps.mode.outputs.full }}
         run: python -u scraper/scrape.py
@@ -66,5 +69,12 @@ jobs:
           [ -f site/letters.json ] && git add site/letters.json
           git diff --cached --quiet && exit 0
           git commit -m "Offres mises à jour [CF-Pages-Skip]"
-          for i in 1 2 3 4; do git pull --rebase --autostash && git push && exit 0; sleep 20; done
+          for i in 1 2 3 4; do
+            if git pull --rebase --autostash; then git push && exit 0
+            else
+              # un autre passage a enregistré entre-temps : on garde sa version, le prochain passage reprendra
+              git rebase --abort || true; git reset --hard origin/main; echo "Conflit : version la plus récente conservée"; exit 0
+            fi
+            sleep 20
+          done
           exit 1
