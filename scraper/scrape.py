@@ -105,18 +105,28 @@ START_MONTHS = {"jan": 1, "janv": 1, "january": 1, "janvier": 1, "feb": 2, "fev"
           "mar": 3, "march": 3, "mars": 3, "apr": 4, "avr": 4, "april": 4, "avril": 4, "may": 5, "mai": 5,
           "jun": 6, "june": 6, "juin": 6, "jul": 7, "july": 7, "juil": 7, "juillet": 7, "aug": 8, "august": 8, "août": 8, "aout": 8,
           "sep": 9, "sept": 9, "september": 9, "septembre": 9, "oct": 10, "october": 10, "octobre": 10,
-          "nov": 11, "november": 11, "novembre": 11, "dec": 12, "déc": 12, "december": 12, "décembre": 12, "decembre": 12}
+          "nov": 11, "november": 11, "novembre": 11, "dec": 12, "déc": 12, "december": 12, "décembre": 12, "decembre": 12,
+          "januar": 1, "jänner": 1, "februar": 2, "märz": 3, "maerz": 3, "juni": 6, "juli": 7, "oktober": 10, "dezember": 12,
+          "gennaio": 1, "febbraio": 2, "marzo": 3, "aprile": 4, "maggio": 5, "giugno": 6, "luglio": 7, "agosto": 8, "settembre": 9,
+          "ottobre": 10, "dicembre": 12, "enero": 1, "febrero": 2, "abril": 4, "mayo": 5, "junio": 6, "julio": 7,
+          "septiembre": 9, "octubre": 10, "noviembre": 11, "diciembre": 12}
 _MON = "|".join(sorted(START_MONTHS, key=len, reverse=True))
-START_CTX_RE = re.compile(r"(?:start(?:ing)?(?: date)?|date de d[ée]but|d[ée]but(?: du stage| de stage)?|d[ée]marrage|à partir d[eu]|a partir d[eu]|"
-                          r"from|commen[cç]ant|beginning|begins?|prise de poste|disponibilit[ée])[^.\n<]{0,35}?\b(" + _MON + r")\.?\s*(?:20)?(2[5-9])\b", re.I)
-START_NUM_RE = re.compile(r"(?:start(?:ing)?(?: date)?|date de d[ée]but|d[ée]but|à partir du|a partir du)[^.\n<]{0,20}?\b(?:\d{1,2}[/.-])?(0?[1-9]|1[0-2])[/.-](20(?:2[5-9]))\b", re.I)
+_CTX = (r"(?:start(?:ing|s)?(?: date)?|date de d[ée]but|d[ée]but(?: du stage| de stage)?|d[ée]marrage|[àa] partir d[eu]|dès|"
+        r"from|commen[cç]ant|commencing|beginning|begins?|prise de poste|disponibilit[ée]|joining|anticipated start|"
+        r"\bab\b|beginn|eintritt(?:sdatum)?|starttermin|startdatum|ersten arbeitstages|einstieg|"
+        r"inizio|a partire da|fecha de inicio|incorporaci[óo]n|a partir de)")
+START_CTX_RE = re.compile(_CTX + r"[^.\n<]{0,35}?\b(" + _MON + r")\.?(?:\s*[-–/àa]\s*(?:" + _MON + r")\.?)?\s*(?:20)?(2[5-9])\b", re.I)
+START_NUM_RE = re.compile(_CTX + r"[^.\n<]{0,20}?\b(?:\d{1,2}[/.-])?(0?[1-9]|1[0-2])[/.-](20(?:2[5-9]))\b", re.I)
+START_NOYEAR_RE = re.compile(r"(?:start(?:ing)? (?:date|in|on|from)|date de d[ée]but|d[ée]but (?:du |de )?stage|[àa] partir d[eu]|dès (?:le mois d[e'] ?)?|"
+                             r"stage (?:de \d+ mois )?(?:en|d[èe]s|à partir de)|\bab\b|beginn(?: im| ab)?|starting)\s*:?\s*(?:le |du |début |early |mid[- ]|fin |end of )?(" + _MON + r")\b(?!\.?\s*(?:20)?\d)", re.I)
+ASAP_RE = re.compile(r"(?:start|d[ée]but|d[ée]marrage|beginn|disponib)[^.\n<]{0,30}?(as soon as possible|asap|d[èe]s que possible|imm[ée]diat|immediately|ab sofort|au plus t[ôo]t)", re.I)
 MONTH_YEAR_RE = re.compile(r"\b(" + _MON + r")\.?\s+(20(?:2[5-9]))\b", re.I)
 SEASON_RE = re.compile(r"\b(summer|été|ete|spring|printemps|fall|autumn|automne|winter|hiver)\s*(?:de\s*)?(?:20)?(2[5-9])\b|\b20(2[5-9])\s*(summer|spring|fall|autumn|winter)\b", re.I)
 SEASON_MONTH = {"summer": 6, "été": 6, "ete": 6, "spring": 3, "printemps": 3, "fall": 9, "autumn": 9, "automne": 9, "winter": 1, "hiver": 1}
 
 
-def find_start(text: str, title_only=False) -> str:
-    """Mois de début du stage (AAAA-MM) si l'offre l'indique."""
+def find_start(text: str, title_only=False, ref=None) -> str:
+    """Mois de début du stage (AAAA-MM) si l'offre l'indique ; « asap » si elle dit dès que possible."""
     if not text:
         return ""
     if not title_only:
@@ -126,6 +136,14 @@ def find_start(text: str, title_only=False) -> str:
         m = START_NUM_RE.search(text)
         if m:
             return f"{m.group(2)}-{int(m.group(1)):02d}"
+        if ref:  # « à partir de janvier » sans année : le prochain janvier après la date de repérage
+            m = START_NOYEAR_RE.search(text)
+            if m:
+                mon = START_MONTHS[m.group(1).lower().rstrip(".")]
+                y = ref.year + (1 if mon < ref.month - 1 else 0)
+                return f"{y}-{mon:02d}"
+            if ASAP_RE.search(text):
+                return "asap"
     else:
         m = MONTH_YEAR_RE.search(text)
         if m:
@@ -311,10 +329,104 @@ def date_from_html(html: str):
     return None
 
 
-def fetch_page(url, timeout=15):
-    req = urllib.request.Request(url, headers={"User-Agent": UA, "Accept": "text/html,application/xhtml+xml"})
+_PAGE_CACHE = {}
+
+
+def fetch_page(url, timeout=15, accept="text/html,application/xhtml+xml"):
+    if url in _PAGE_CACHE:
+        return _PAGE_CACHE[url]
+    req = urllib.request.Request(url, headers={"User-Agent": UA, "Accept": accept})
     with urllib.request.urlopen(req, timeout=timeout) as r:
-        return r.read(1_500_000).decode("utf-8", "ignore")
+        out = r.read(3_000_000).decode("utf-8", "ignore")
+    _PAGE_CACHE[url] = out
+    return out
+
+
+def detail_text(o):
+    """(texte de l'annonce, texte complet de la page) — passe par l'API du site quand la page est vide sans JavaScript
+    (Workday, Eightfold, sites WordPress BPCE / Natixis)."""
+    url = o["url"]
+    u = urllib.parse.urlparse(url)
+    if "myworkdayjobs.com" in u.netloc:
+        parts = [x for x in u.path.split("/") if x]
+        if parts and re.fullmatch(r"[a-z]{2}-[A-Z]{2}", parts[0]):
+            parts = parts[1:]
+        tenant = u.netloc.split(".")[0]
+        api = f"https://{u.netloc}/wday/cxs/{tenant}/{parts[0]}/" + "/".join(parts[1:])
+        j = json.loads(fetch_page(api, accept="application/json")).get("jobPostingInfo", {})
+        t = clean(j.get("jobDescription", ""))
+        return t, t
+    m = re.search(r"/careers/job/(\d+)", u.path)
+    if m and "careers" in u.netloc and not u.netloc.endswith("workday.com"):
+        dom = ".".join(u.netloc.split(".")[-2:])
+        j = json.loads(fetch_page(f"https://{u.netloc}/api/apply/v2/jobs/{m.group(1)}?domain={dom}", accept="application/json"))
+        t = clean(j.get("job_description", ""))
+        return t, t
+    if u.netloc in ("recrutement.bpce.fr", "recrutement.natixis.com"):
+        slug = [x for x in u.path.split("/") if x][-1]
+        ids = json.loads(fetch_page(f"https://{u.netloc}/wp-json/wp/v2/job?slug={slug}&_fields=id", accept="application/json"))
+        if ids:
+            j = json.loads(fetch_page(f"https://{u.netloc}/wp-json/bpce/v1/posts/?_uid=job-{ids[0]['id']}", accept="application/json"))
+            c = j.get("content", {})
+            t = clean(json.dumps(c.get("main", c), ensure_ascii=False).replace("\\n", " "))
+            return t[:20000], t[:20000]
+    html = fetch_page(url)
+    body = re.sub(r"(?is)<(script|style|nav|header|footer|noscript)[^>]*>.*?</\1>", " ", html)
+    return page_text(html, o.get("title", "")), clean(body)[:30000]
+
+
+def start_from_detail(o, desc, full):
+    ref = None
+    try:
+        ref = datetime.fromisoformat(o.get("first_seen") or o.get("published") or iso(NOW))
+    except Exception:
+        ref = NOW
+    st = find_start(desc, ref=ref)
+    if not st or st == "asap":
+        st2 = find_start(full, ref=ref)
+        if st2 and st2 != "asap":
+            st = st2
+        st = st or st2
+    if not st:  # dernier recours : « Summer 2027 » écrit dans l'annonce elle-même
+        m = SEASON_RE.search(desc or "")
+        if m:
+            st = f"20{m.group(2) or m.group(3)}-{SEASON_MONTH[(m.group(1) or m.group(4)).lower()]:02d}"
+    return st
+
+
+START_CHECKS_PER_RUN = 300
+START_VERSION = 2
+
+
+async def refine_starts(offers):
+    """Relit l'annonce (via l'API du site si besoin) des offres sans date de début, pour l'afficher sur les cartes."""
+    todo = [o for o in offers if not o.get("start") and not o.get("missing") and o.get("start_v", 0) < START_VERSION
+            and o.get("start_fail", 0) < 3]
+    todo.sort(key=lambda o: (not o.get("front_office"), o.get("first_seen", "")), reverse=False)
+    todo = todo[:START_CHECKS_PER_RUN]
+    sem = asyncio.Semaphore(8)
+    found = 0
+
+    async def one(o):
+        nonlocal found
+        async with sem:
+            try:
+                desc, full = await asyncio.wait_for(asyncio.to_thread(detail_text, o), 25)
+            except Exception:
+                o["start_fail"] = o.get("start_fail", 0) + 1
+                return
+            o["start_v"] = START_VERSION
+            st = start_from_detail(o, desc, full) if (desc or full) else ""
+            if st:
+                o["start"], o["start_src"], o["page_start"] = st, "page", st
+                found += 1
+            if desc and not o.get("sales_checked") and not is_true_sales(o.get("title", "")) \
+                    and SALES_CANDIDATE_TITLE.search(o.get("title", "")) and not SALES_EXCLUDE_TITLE.search(o.get("title", "")):
+                o["sales_checked"] = 1
+                if sales_from_text(desc):
+                    o["sales_page"] = True
+    await asyncio.gather(*(one(o) for o in todo))
+    print(f"Dates de début recherchées : {len(todo)} — trouvées : {found}")
 
 
 PAGE_DESC_RE = re.compile(r'"description"\s*:\s*"((?:[^"\\]|\\.){80,})"')
@@ -1094,7 +1206,15 @@ async def run() -> int:
     print(f"Durée totale : {time.monotonic()-t0:.0f}s")
 
     if LOCAL:
+        for o in (o for v in results.values() for o in v):  # ce qu'on sait déjà de l'offre (date de début, sales…)
+            p = old.get(o["id"]) or {}
+            for k in ("date_tries", "date_src", "page_checked", "page_role", "page_start", "sales_checked", "sales_page",
+                      "start_v", "start_src", "start_fail", "sales_fail"):
+                if p.get(k) and not o.get(k):
+                    o[k] = p[k]
         await enrich_dates([o for v in results.values() for o in v])
+        await check_sales([o for v in results.values() for o in v])
+        await refine_starts([o for v in results.values() for o in v])
         out = {"updated": iso(NOW), "results": results, "status": status}
         local_file.write_text(json.dumps(out, ensure_ascii=False), encoding="utf-8")
         print(f"{sum(len(v) for v in results.values())} stages enregistrés dans {local_file.name}")
@@ -1116,7 +1236,7 @@ async def run() -> int:
             o["first_seen"] = p["first_seen"] if p else now
             o["published"] = o["published"] or (p or {}).get("published")
             if p:
-                for k in ("date_tries", "date_src", "page_checked", "page_role", "page_start"):
+                for k in ("date_tries", "date_src", "page_checked", "page_role", "page_start", "sales_checked", "sales_page", "start_v", "start_src", "start_fail", "sales_fail"):
                     if p.get(k):
                         o[k] = p[k]
             # offre déjà en ligne au tout premier passage sur cette société : on ne connaît pas sa vraie date
@@ -1140,6 +1260,8 @@ async def run() -> int:
                 continue
         offers.append(o)
     await enrich_dates(offers)
+    await check_sales(offers, first=new)
+    await refine_starts(offers)
     offers.sort(key=lambda o: o.get("published") or "", reverse=True)
 
     if only:
@@ -1212,7 +1334,7 @@ def ntfy(title, body, click="https://stage-radar.pages.dev", tags="warning"):
         return
     req = urllib.request.Request(f"https://ntfy.sh/{topic}", data=body.encode(), method="POST",
                                  headers={"Title": title[:120].encode("latin-1", "ignore").decode("latin-1") or "Stage Radar",
-                                          "Click": click, "Tags": tags})
+                                          "Click": click, "Tags": tags, **quiet_headers()})
     try:
         urllib.request.urlopen(req, timeout=20)
     except Exception as e:
@@ -1271,6 +1393,86 @@ def is_true_sales(title):
     return bool(SALES_TITLE_RE.search(title or "")) and not NOT_SALES_RE.search(title or "")
 
 
+# --- postes de sales repérés dans le texte de l'offre (quand l'intitulé ne dit pas « sales »)
+SALES_STRONG = re.compile(
+    r"\bsales[- ](desk|team|teams|people|coverage|assistant|trader|trading desk)s?\b|\b(assist|support|help)(s|ing)? (the |our )?(\w+ )?sales\b|"
+    r"\bwork(ing)? (closely )?(with|alongside) (the |our )?(\w+ )?sales\b|\bjoin(ing)? (the |our )?(\w+ )?sales\b|"
+    r"[ée]quipes? (de |des )?(sales|vente|vendeurs)\b|\bdesk (de |des )?(sales|vente)\b|\bvendeurs?\b|\b(assister|accompagner|aider|appuyer|soutenir) (les |l'[ée]quipe )?(\w+ )?(sales|vendeurs)\b|"
+    r"\bclient coverage\b|\bcouverture (des |de la )?client|\bsales\b.{0,40}\b(institutional|corporate|hedge funds?|asset managers?)\b", re.I)
+SALES_WEAK = re.compile(
+    r"\binstitutional (clients|investors)\b|\bclients? institutionnels?\b|\binvestisseurs institutionnels\b|\btrade ideas\b|"
+    r"\bmarket (commentar|updates?|colou?r)|\bcommentaires? de march[ée]|\bid[ée]es? (de trading|d'investissement)|\bpitch(es|ing)?\b|"
+    r"\bclient (relationships?|requests?|enquiries|inquiries|meetings?)\b|\brelations? clients?\b|\bdemandes? (des )?clients?\b|\bdistribution\b|\bcross[- ]sell", re.I)
+NOT_SALES_DESC = re.compile(
+    r"\b(assist|support)(s|ing)? (the |our )?traders?\b|\bstructur(er|ers|eur|eurs|ing team)\b|\bquantitative (analyst|research|developer|model)|"
+    r"\bpricing (models?|librar)|\bstrats?\b|\bc\+\+|\bmiddle[- ]office|\bback[- ]office|\bmergers\b|\bM&A\b|\bKYC\b|\baudit\b", re.I)
+SALES_CANDIDATE_TITLE = re.compile(
+    r"market|march[ée]s|fixed income|equit|\bFX\b|forex|\bcommodit|\brates?\b|credit|deriv|d[ée]riv|global (banking|markets)|"
+    r"\bS&T\b|cib\b|client|distribution|coverage|financial products|produits|brokerage|broking|courtage|\bbroker|front[- ]office|investment bank", re.I)
+SALES_EXCLUDE_TITLE = re.compile(
+    r"structur|quant|\btrader\b|\bstrats?\b|develop|engineer|ing[ée]nieur|research|recherche|\brisk|risque|complian|conformit|"
+    r"operations|op[ée]rations|middle|back[- ]office|\bm&a\b|audit|\bit\b|data|technolog|cyber|legal|juridique|\bhr\b|rh\b|marketing|communication|"
+    r"investment banking|banque d.affaires|advisory|private equity|conseill|particulier|client[eè]le|banque priv|private bank|wealth|"
+    r"real estate|immobilier|business management|\bcoo\b|\bdcm\b|\becm\b|leveraged|engagement|intelligence|\bpm\b|"
+    r"debt capital|equity capital|corporate finance|\bkyc\b|lifecycle|implementation|exp[ée]rience client|support|networking|\btrading\b|breakfast", re.I)
+
+
+def sales_from_text(txt):
+    """Vrai si le texte de l'offre décrit clairement un poste de sales."""
+    strong = len(SALES_STRONG.findall(txt or ""))
+    weak = len(SALES_WEAK.findall(txt or ""))
+    neg = len(NOT_SALES_DESC.findall(txt or ""))
+    return strong >= 1 and strong + weak >= 2 and neg <= strong // 2
+
+
+def is_sales_offer(o):
+    return is_true_sales(o.get("title", "")) or bool(o.get("sales_page"))
+
+
+SALES_CHECKS_PER_RUN = 150
+
+
+async def check_sales(offers, first=()):
+    """Ouvre la page des offres « marchés » dont l'intitulé ne dit pas sales, pour repérer les vrais postes de sales
+    écrits autrement (ex. « Global Markets – Fixed Income Intern » avec « assister l'équipe sales » dans le texte)."""
+    first = {id(o) for o in first}
+    todo = [o for o in offers if not o.get("sales_checked") and not o.get("missing") and o.get("sales_fail", 0) < 3 and not is_true_sales(o.get("title", ""))
+            and SALES_CANDIDATE_TITLE.search(o.get("title", "")) and not SALES_EXCLUDE_TITLE.search(o.get("title", ""))]
+    todo.sort(key=lambda o: (id(o) not in first, not o.get("front_office"), o.get("first_seen", "")))
+    todo = todo[:SALES_CHECKS_PER_RUN]
+    sem = asyncio.Semaphore(8)
+    hits = 0
+
+    async def one(o):
+        nonlocal hits
+        async with sem:
+            try:
+                desc, _ = await asyncio.wait_for(asyncio.to_thread(detail_text, o), 25)
+            except Exception:
+                o["sales_fail"] = o.get("sales_fail", 0) + 1
+                return
+            o["sales_checked"] = 1
+            if desc and sales_from_text(desc):
+                o["sales_page"], hits = True, hits + 1
+    await asyncio.gather(*(one(o) for o in todo))
+    print(f"Pages lues pour repérer les postes de sales : {len(todo)} — sales trouvés : {hits}")
+
+
+QUIET_START, QUIET_END = 23, 7  # pas de notification la nuit : elles arrivent à 7 h
+
+
+def quiet_headers():
+    """En-tête ntfy « At » qui retarde la livraison à 7 h (heure de Paris) si on est entre 23 h et 7 h."""
+    from zoneinfo import ZoneInfo
+    paris = NOW.astimezone(ZoneInfo("Europe/Paris"))
+    if QUIET_END <= paris.hour < QUIET_START:
+        return {}
+    wake = paris.replace(hour=QUIET_END, minute=0, second=0, microsecond=0)
+    if paris.hour >= QUIET_START:
+        wake += timedelta(days=1)
+    return {"At": str(int(wake.timestamp()))}
+
+
 def notify(new):
     from zoneinfo import ZoneInfo
     """Notification téléphone (appli gratuite ntfy) pour chaque nouvelle offre qui correspond à une alerte du site.
@@ -1289,6 +1491,8 @@ def notify(new):
         if al.get("sales_only", True):  # réglage par défaut : uniquement les vrais postes de sales
             if is_true_sales(o["title"]):
                 sel.append((o, "poste de sales"))
+            elif o.get("sales_page"):
+                sel.append((o, "sales (lu dans le texte de l'offre)"))
             continue
         why = None
         if o["company"] in al.get("companies", []):
@@ -1299,25 +1503,26 @@ def notify(new):
             why = "front office"
         if why:
             sel.append((o, why))
-    for o, why in sel[:8]:
+    cap = 25 if al.get("sales_only", True) else 8
+    for o, why in sel[:cap]:
         pub = o.get("published")
         when = "publiée le " + datetime.fromisoformat(pub).strftime("%d/%m") if pub else "date de publication inconnue"
         body = f"{o['company']} · {o.get('city') or ''}\n{when} · repérée à {NOW.astimezone(ZoneInfo('Europe/Paris')).strftime('%H:%M')}\nAlerte : {why}"
         req = urllib.request.Request(f"https://ntfy.sh/{topic}", data=body.encode(), method="POST",
                                      headers={"Title": o["title"][:120].encode("latin-1", "ignore").decode("latin-1") or "Nouvelle offre",
-                                              "Click": o["url"], "Tags": "briefcase"})
+                                              "Click": o["url"], "Tags": "briefcase", **quiet_headers()})
         try:
             urllib.request.urlopen(req, timeout=20)
         except Exception as e:
             print(f"ntfy : {e}")
-    if len(sel) > 8:
-        req = urllib.request.Request(f"https://ntfy.sh/{topic}", data=f"… et {len(sel) - 8} autres offres sur le site".encode(),
-                                     method="POST", headers={"Title": "Autres nouvelles offres", "Click": "https://stage-radar.pages.dev"})
+    if len(sel) > cap:
+        req = urllib.request.Request(f"https://ntfy.sh/{topic}", data=f"… et {len(sel) - cap} autres offres sur le site".encode(),
+                                     method="POST", headers={"Title": "Autres nouvelles offres", "Click": "https://stage-radar.pages.dev", **quiet_headers()})
         try:
             urllib.request.urlopen(req, timeout=20)
         except Exception as e:
             print(f"ntfy : {e}")
-    print(f"Notifications envoyées : {min(len(sel), 8)}")
+    print(f"Notifications envoyées : {min(len(sel), cap)}" + (" (livrées à 7 h)" if quiet_headers() else ""))
 
 
 if __name__ == "__main__":
