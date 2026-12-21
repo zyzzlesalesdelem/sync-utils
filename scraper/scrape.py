@@ -1552,12 +1552,14 @@ def ai_call(messages, max_tokens=2500):
     body = json.dumps({"model": AI_MODEL, "messages": messages, "temperature": 0.1, "max_tokens": max_tokens,
                        "response_format": {"type": "json_object"}}).encode()
     hdr = {"Authorization": f"Bearer {tok}", "Content-Type": "application/json",
-           "Accept": "application/vnd.github+json", "X-GitHub-Api-Version": "2022-11-28"}
+           "Accept": "application/vnd.github+json", "X-GitHub-Api-Version": "2022-11-28",
+           "User-Agent": "stage-tracker/1.0 (+github-actions)"}
     url = AI_URL
     for _ in range(4):  # l'API peut rediriger : on renvoie la requête POST complète (urllib la transformerait en GET vide)
         try:
             with _NO_REDIRECT.open(urllib.request.Request(url, data=body, method="POST", headers=hdr), timeout=90) as r:
                 raw = r.read().decode("utf-8", "replace")
+                info = f"{r.status} {r.headers.get('Content-Type', '')}"
             break
         except urllib.error.HTTPError as e:
             loc = e.headers.get("Location")
@@ -1569,7 +1571,7 @@ def ai_call(messages, max_tokens=2500):
         d = json.loads(raw)
         txt = d["choices"][0]["message"].get("content") or ""
     except Exception:
-        raise RuntimeError("réponse illisible : " + raw[:150].replace("\n", " "))
+        raise RuntimeError(f"réponse illisible ({info}, {url}) : " + raw[:150].replace("\n", " "))
     m = re.search(r"\{.*\}", txt, re.S)  # tolère ```json … ``` autour de la réponse
     if not m:
         raise RuntimeError("pas de JSON : " + (txt[:120] or str(d)[:150]).replace("\n", " "))
