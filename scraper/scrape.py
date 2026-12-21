@@ -1416,7 +1416,7 @@ async def run() -> int:
         for o in (o for v in results.values() for o in v):  # ce qu'on sait déjà de l'offre (date de début, sales…)
             p = old.get(o["id"]) or {}
             for k in ("date_tries", "date_src", "page_checked", "page_role", "page_start", "sales_checked", "sales_page",
-                      "start_v", "start_src", "start_fail", "sales_fail", "detail_v", "duration", "dur_m", "langs", "page_city", "city_checked", "ai", "ai_v", "ai_fail", "deadline", "dl_notified"):
+                      "start_v", "start_src", "start_fail", "sales_fail", "detail_v", "duration", "dur_m", "langs", "page_city", "city_checked", "ai", "ai_v", "ai_err", "deadline", "dl_notified"):
                 if p.get(k) and not o.get(k):
                     o[k] = p[k]
         await enrich_dates([o for v in results.values() for o in v])
@@ -1443,7 +1443,7 @@ async def run() -> int:
             o["first_seen"] = p["first_seen"] if p else now
             o["published"] = o["published"] or (p or {}).get("published")
             if p:
-                for k in ("date_tries", "date_src", "page_checked", "page_role", "page_start", "sales_checked", "sales_page", "start_v", "start_src", "start_fail", "sales_fail", "detail_v", "duration", "dur_m", "langs", "page_city", "city_checked", "ai", "ai_v", "ai_fail", "deadline", "dl_notified"):
+                for k in ("date_tries", "date_src", "page_checked", "page_role", "page_start", "sales_checked", "sales_page", "start_v", "start_src", "start_fail", "sales_fail", "detail_v", "duration", "dur_m", "langs", "page_city", "city_checked", "ai", "ai_v", "ai_err", "deadline", "dl_notified"):
                     if p.get(k):
                         o[k] = p[k]
             # offre déjà en ligne au tout premier passage sur cette société : on ne connaît pas sa vraie date
@@ -1546,8 +1546,16 @@ def ai_call(messages, max_tokens=2500):
     req = urllib.request.Request(AI_URL, data=body, method="POST", headers={
         "Authorization": f"Bearer {tok}", "Content-Type": "application/json", "Accept": "application/json"})
     with urllib.request.urlopen(req, timeout=90) as r:
-        d = json.load(r)
-    return json.loads(d["choices"][0]["message"]["content"])
+        raw = r.read().decode("utf-8", "replace")
+    try:
+        d = json.loads(raw)
+        txt = d["choices"][0]["message"].get("content") or ""
+    except Exception:
+        raise RuntimeError("réponse illisible : " + raw[:150].replace("\n", " "))
+    m = re.search(r"\{.*\}", txt, re.S)  # tolère ```json … ``` autour de la réponse
+    if not m:
+        raise RuntimeError("pas de JSON : " + (txt[:120] or str(d)[:150]).replace("\n", " "))
+    return json.loads(m.group(0))
 
 
 async def ai_enrich(offers, new=()):
@@ -1557,7 +1565,7 @@ async def ai_enrich(offers, new=()):
         return
     tracked = tracked_ids()
     newids = {id(o) for o in new}
-    todo = [o for o in offers if not o.get("missing") and o.get("ai_v", 0) < AI_VERSION and o.get("ai_fail", 0) < 2]
+    todo = [o for o in offers if not o.get("missing") and o.get("ai_v", 0) < AI_VERSION and o.get("ai_err", 0) < 2]
     todo.sort(key=lambda o: (id(o) not in newids, o["id"] not in tracked, not is_sales_offer(o),
                              not o.get("front_office"), o.get("first_seen", "")))
     todo = todo[:AI_REQ_PER_RUN * AI_BATCH]
@@ -1585,15 +1593,15 @@ async def ai_enrich(offers, new=()):
             print(f"IA : arrêt ({e.code}) après {calls} appels")
             break
         except Exception as e:
-            print(f"IA : erreur {str(e)[:80]}")
+            print(f"IA : erreur {str(e)[:200]}")
             for o, _ in chunk:
-                o["ai_fail"] = o.get("ai_fail", 0) + 1
+                o["ai_err"] = o.get("ai_err", 0) + 1
             continue
         got = {str(r.get("id")): r for r in (res.get("offres") or []) if isinstance(r, dict)}
         for o, _ in chunk:
             r = got.get(o["id"])
             if not r:
-                o["ai_fail"] = o.get("ai_fail", 0) + 1
+                o["ai_err"] = o.get("ai_err", 0) + 1
                 continue
             o["ai"] = {k: r.get(k) for k in ("sales", "poste", "desk", "clients", "niveau", "resume", "atouts", "mots_cles")}
             o["ai"]["sales"] = bool(r.get("sales"))
