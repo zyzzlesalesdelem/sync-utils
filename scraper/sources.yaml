@@ -57,7 +57,7 @@ sources:
 - {name: Capza, structure: Fonds, region: France & Europe, domain: capza.co, careers: "https://www.capza.co/careers/", type: smartrecruiters, board: capza, verified: true}
 
 # ============ Brokers / marchés ============
-- {name: TP ICAP, structure: Broker, region: France & Europe, domain: tpicap.com, careers: "https://www.tpicap.com/tpicap/careers", type: smartrecruiters, board: tpicap, verified: true}
+- {name: TP ICAP, structure: Broker, region: France & Europe, domain: tpicap.com, careers: "https://tpicap.com/tpicap/careers/opportunities", type: workday, verified: true, url: "https://tp.wd107.myworkdayjobs.com/TP-ICAP", keywords: [intern, internship, stage, trainee, graduate, off-cycle], local: true}
 - {name: Tradition, structure: Broker, region: France & Europe, domain: tradition.com, careers: "https://www.tradition.com/careers", type: smartrecruiters, board: tradition, verified: true}
 - {name: Clear Street, structure: Broker, region: Américaine, domain: clearstreet.io, careers: "https://clearstreet.io/careers", type: greenhouse, board: clearstreet, verified: true}
 
@@ -151,3 +151,6 @@ sources:
 - {name: Fidelity International, structure: Asset manager, region: France & Europe, domain: fidelityinternational.com, careers: "https://careers.fidelityinternational.com/early-careers-overview", type: html, verified: true, link_pattern: "/opp/[0-9]+-", urls: ["https://fidelityinternational.tal.net/vx/lang-en-GB/mobile-0/brand-5/candidate/jobboard/vacancy/1/adv/"]}
 - {name: Candriam, structure: Asset manager, region: France & Europe, domain: candriam.com, careers: "https://jobs.candriam.com/job/list-of-jobs.aspx?LCID=2057", type: html, verified: true, link_pattern: "^/job/job-.+_[0-9]+\\.aspx", urls: ["https://jobs.candriam.com/job/list-of-jobs.aspx?LCID=2057"], page_param: page, max_pages: 4}
 - {name: Amundi, structure: Asset manager, region: France & Europe, domain: amundi.com, careers: "https://groupecreditagricole.jobs/fr/nos-offres/?entities=amundi&contract=stage", type: links, verified: false, link_pattern: "/(nos-offres|offre)/[^?]+", urls: ["https://groupecreditagricole.jobs/fr/nos-offres/?entities=amundi&contract=stage"]}
+# ============ Ajouts 21/12 (2) : brokers / commo orientés sales ============
+- {name: Engelhart, structure: Commodities, region: Internationale, domain: engelhart.com, careers: "https://job-boards.greenhouse.io/engelhart", type: greenhouse, board: engelhart, verified: true}
+- {name: Kpler, structure: Commodities, region: France & Europe, domain: kpler.com, careers: "https://jobs.lever.co/kpler", type: lever, board: kpler, verified: true}
