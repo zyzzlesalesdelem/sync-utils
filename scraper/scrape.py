@@ -181,6 +181,68 @@ CITIES = {
     "Mumbai": r"mumbai", "Sao Paulo": r"s[ãa]o paulo", "Miami": r"miami", "Dublin": r"dublin", "Stockholm": r"stockholm",
     "Munich": r"munich|m[üu]nchen", "Austin": r"austin", "Shanghai": r"shanghai", "Abou Dhabi": r"abu dhabi",
 }
+# Île-de-France → « Paris », et beaucoup plus de villes reconnues (le reste du champ « lieu » est souvent du bruit)
+CITIES["Paris"] += (r"|garenne|nanterre|boulogne|montreuil|saint[- ]denis|fontenay|issy|saint[- ]ouen|clichy|ivry|gentilly|arcueil|"
+                    r"vincennes|saint[- ]cloud|suresnes|malakoff|pantin|bagnolet|noisy|[ée]vry|guyancourt|massy|versailles|cergy|"
+                    r"cr[ée]teil|stains|villejuif|9e arrondissement|arrondissement|[iî]le[- ]de[- ]france|montigny|saint[- ]quentin|"
+                    r"rueil|nogent|charenton|bobigny|asni[èe]res|colombes|saint[- ]maur|kremlin|vanves|meudon|s[èe]vres|chatillon|ch[âa]tillon")
+CITIES["Londres"] += r"|bromley|canary wharf|croydon"
+CITIES["New York"] += r"|brooklyn|manhattan|purchase, ny|madison ave"
+CITIES["Mumbai"] += r"|bombay"
+CITIES["Boston"] += r"|quincy|cambridge, ma|burlington"
+CITIES["Genève"] += r"|lancy|carouge"
+CITIES["Zurich"] += r"|zug|baar"
+CITIES.update({
+    "Montpellier": r"montpellier|lattes|p[ée]rols", "Marseille": r"marseille|aix[- ]en[- ]provence", "Nice": r"\bnice\b|sophia|mougins|valbonne",
+    "Lille": r"\blille\b|croix|roubaix|marcq|villeneuve[- ]d.ascq|douai", "Toulouse": r"toulouse|lab[èe]ge|balma|blagnac",
+    "Bordeaux": r"bordeaux|m[ée]rignac|haillan|cenon|gradignan|pessac", "Nantes": r"nantes|herblain|orvault|rez[ée]",
+    "Strasbourg": r"strasbourg", "Rennes": r"rennes|saint[- ]gr[ée]goire|c[ée]sson", "Rouen": r"rouen|bois[- ]guillaume|mont[- ]saint[- ]aignan",
+    "Grenoble": r"grenoble", "Metz": r"\bmetz\b", "Nancy": r"\bnancy\b", "Caen": r"\bcaen\b", "Tours": r"\btours\b", "Orléans": r"orl[ée]ans",
+    "Dijon": r"dijon", "Saint-Étienne": r"saint[- ][ée]tienne", "Reims": r"\breims\b", "Clermont-Ferrand": r"clermont",
+    "Berlin": r"berlin", "Hambourg": r"hamburg|hambourg", "Düsseldorf": r"d[üu]sseldorf", "Cologne": r"cologne|k[öo]ln",
+    "Stuttgart": r"stuttgart", "Wiesbaden": r"wiesbaden", "Wuppertal": r"wuppertal", "Nuremberg": r"nuremberg|n[üu]rnberg",
+    "Vienne (Autriche)": r"vienna|\bwien\b", "Varsovie": r"warsaw|warszawa|varsovie", "Cracovie": r"krak[óo]w|cracovie",
+    "Poznań": r"pozna[ńn]", "Prague": r"prague|praha", "Bratislava": r"bratislava", "Budapest": r"budapest", "Bucarest": r"bucharest|bucarest",
+    "Sofia": r"\bsofia\b", "Kiev": r"kyiv|kiev", "Rome": r"\brome\b|\broma\b", "Turin": r"turin|torino", "Bologne": r"bologna|bologne",
+    "Florence": r"florence|firenze|scandicci", "Barcelone": r"barcelona|barcelone", "Porto": r"\bporto\b", "Bilbao": r"bilbao",
+    "Copenhague": r"copenhagen|copenhague", "Oslo": r"\boslo\b", "Helsinki": r"helsinki", "Anvers": r"antwerp|anvers|turnhout|\bmol\b",
+    "Rotterdam": r"rotterdam", "La Haye": r"the hague|den haag", "Utrecht": r"utrecht", "Édimbourg": r"edinburgh|[ée]dimbourg",
+    "Manchester": r"manchester", "Birmingham": r"birmingham", "Glasgow": r"glasgow", "Chester": r"chester", "Leeds": r"\bleeds\b",
+    "Montréal": r"montr[ée]al", "Vancouver": r"vancouver", "Calgary": r"calgary", "Ottawa": r"ottawa|gatineau",
+    "Mexico": r"mexico city|ciudad de m[ée]xico", "Santiago": r"santiago", "Bogota": r"bogot[áa]", "Buenos Aires": r"buenos aires",
+    "Tel Aviv": r"tel aviv", "Doha": r"\bdoha\b", "Riyad": r"riyadh|riyad", "Bangalore": r"bangalore|bengaluru",
+    "New Delhi": r"delhi|gurugram|gurgaon|noida", "Chennai": r"chennai", "Pune": r"\bpune\b", "Séoul": r"seoul|s[ée]oul",
+    "Taipei": r"taipei", "Pékin": r"beijing|p[ée]kin", "Shenzhen": r"shenzhen", "Hangzhou": r"hangzhou", "Tianjin": r"tianjin",
+    "Manille": r"manila|manille", "Kuala Lumpur": r"kuala lumpur", "Jakarta": r"jakarta", "Bangkok": r"bangkok", "Melbourne": r"melbourne",
+    "Los Angeles": r"los angeles|newport beach|irvine|santa monica|pasadena", "Washington": r"washington|\bd\.?c\.?\b|arlington|bethesda",
+    "Dallas": r"dallas|irving|plano", "Atlanta": r"atlanta", "Charlotte": r"charlotte", "Philadelphie": r"philadelphia",
+    "Denver": r"denver", "Seattle": r"seattle", "Greenwich / Stamford": r"greenwich|stamford", "Princeton": r"princeton",
+    "Baie de San Francisco": r"menlo park|palo alto|san mateo|berkeley|oakland|san jose", "Columbus": r"columbus", "Nashville": r"nashville",
+    "Minneapolis": r"minneapolis", "Pittsburgh": r"pittsburgh", "Salt Lake City": r"salt lake", "Jersey (îles)": r"st\.? helier",
+    "Abidjan": r"abidjan", "Casablanca": r"casablanca", "Alger": r"alger|algiers|bab ezzouar", "Le Caire": r"cairo|le caire",
+    "Johannesburg": r"johannesburg", "Colombo": r"colombo",
+})
+NOT_PLACE_RE = re.compile(r"\(m/w/d\)|\(w/m/d\)|\bintern|stage|stagiaire|praktik|werkstudent|trainee|summer|program|analyst|"
+                          r"published|offre du|locations?\b|expand_more|internship|engineer|operations|human resources|banking|"
+                          r"mandatory|full-|hybrid|on-site|referendar|\bcdi\b|\bcdd\b|\d{4}|business|equity|derivat|global|marketing|office|werks|corp\b|governance|team", re.I)
+COUNTRY_RE = re.compile(r"\s+(germany|united kingdom|uk|usa|united states|france|switzerland|china|czech republic|bulgaria|poland|"
+                        r"italy|spain|india|japan|canada|belgium|netherlands|ireland|luxembourg|singapore|brazil)\s*$", re.I)
+
+
+def norm_city(location, title):
+    """Ville lisible : d'abord les villes connues, sinon le début du champ « lieu » nettoyé ; jamais un bout d'intitulé."""
+    loc = clean((location or "").replace("\u200b", ""))
+    hit = first(CITIES_RE, loc) or first(CITIES_RE, title)
+    if hit:
+        return hit
+    if re.match(r"^\s*\d+\s+(locations|lieux|sites)", loc, re.I):
+        return "Plusieurs villes"
+    loc = re.sub(r"^(?:stage|cdi|cdd|offre du moment|alternance)\s+", "", loc, flags=re.I)
+    part = re.split(r"[,;|/(\-–:]| - ", loc)[0].strip()
+    part = COUNTRY_RE.sub("", part).strip()
+    if len(part) < 3 or NOT_PLACE_RE.search(part) or len(part) > 28 or len(part.split()) > 3 or re.search(r"\d", part):
+        return "Non précisée"
+    return part.title() if part.isupper() or part.islower() else part
 CITIES_RE = [(n, re.compile(rx, re.I)) for n, rx in CITIES.items()]
 YEAR_RE = re.compile(r"\b(202[5-9]|2030)\b")
 
@@ -206,7 +268,7 @@ def classify(title: str, extra: str, location: str) -> dict:
     m = YEAR_RE.search(title)
     if m:
         year = m.group(1)
-    city = first(CITIES_RE, location) or first(CITIES_RE, title) or clean(location).split(",")[0][:30]
+    city = norm_city(location, title)
     role = find_role(title, extra)
     fo = (bool(division) and division not in NON_FRONT) or role in FO_ROLES
     if fo:
@@ -496,8 +558,11 @@ async def refine_starts(offers):
             d, m = find_duration(o.get("title", ""))
             if d:
                 o["duration"], o["dur_m"] = d, m
+        if o.get("page_city") and o.get("city") in ("Non précisée", "Plusieurs villes", ""):
+            o["city"] = o["page_city"]
     todo = [o for o in offers if not o.get("missing") and o.get("start_fail", 0) < 3
-            and ((not o.get("start") and o.get("start_v", 0) < START_VERSION) or o.get("detail_v", 0) < DETAIL_VERSION)]
+            and ((not o.get("start") and o.get("start_v", 0) < START_VERSION) or o.get("detail_v", 0) < DETAIL_VERSION
+                 or (o.get("city") == "Non précisée" and not o.get("city_checked")))]
     todo.sort(key=lambda o: (not o.get("front_office"), o.get("first_seen", "")), reverse=False)
     todo = todo[:100000 if MANUAL else START_CHECKS_PER_RUN]
     sem = asyncio.Semaphore(16 if MANUAL else 8)
@@ -512,6 +577,15 @@ async def refine_starts(offers):
                 o["start_fail"] = o.get("start_fail", 0) + 1
                 return
             o["start_v"], o["detail_v"] = START_VERSION, DETAIL_VERSION
+            if o.get("city") == "Non précisée":  # ville lue dans la page (données structurées ou « Location : … »)
+                o["city_checked"] = 1
+                html = _PAGE_CACHE.get(o["url"], "")
+                m = re.search(r'"addressLocality"\s*:\s*"([^"]{2,60})"', html) or \
+                    re.search(r"(?:Location|Lieu|Localisation|Standort|Luogo|Ubicaci[óo]n|City|Ville)\s*:?\s*([A-ZÀ-Ý][\w' .-]{2,40})", full or "")
+                if m:
+                    c = norm_city(m.group(1), "")
+                    if c not in ("Non précisée", "Plusieurs villes"):
+                        o["city"] = o["page_city"] = c
             if desc or full:
                 d, m = find_duration(o.get("title", ""), desc)
                 if d:
@@ -983,6 +1057,7 @@ def fetch_eightfold(src, cfg):
 
 def fetch_json_get(src, cfg):
     """Liste d'offres publiée en JSON par le site lui-même (ex. Bank of America campus)."""
+    tpl = src.get("link_template")
     out = {}
     items = []
     for api in (src["api"] if isinstance(src["api"], list) else [src["api"]]):
@@ -991,6 +1066,8 @@ def fetch_json_get(src, cfg):
         title, link = clean(str(get_path(j, src["title_field"]) or "")), get_path(j, src["link_field"])
         if not (title and link):
             continue
+        if tpl:  # lien construit à partir de plusieurs champs, ex. « /vacancy/{id}/{slug} »
+            link = tpl.format(**{k: get_path(j, k) for k in re.findall(r"\{(\w+)\}", tpl)})
         link = urllib.parse.urljoin(src.get("link_base", ""), link)
         pub, raw = None, get_path(j, src.get("date_field"))
         if raw and src.get("date_format"):
@@ -1298,9 +1375,11 @@ async def run() -> int:
             async def chain(items):
                 for s in items:
                     await handle(s, BROWSER[s["type"]](ctx, s, cfg), limit=300 if len(s.get("urls", [])) > 10 else 180)
-            # deux files en parallèle : les sites Workday d'un côté, les autres de l'autre
-            await asyncio.gather(chain([s for s in br_src if s["type"] == "workday"]),
-                                 chain([s for s in br_src if s["type"] != "workday"]))
+            # quatre files en parallèle (deux Workday, deux pour les autres sites) : passage ~2x plus court sur le Mac
+            wd = [s for s in br_src if s["type"] == "workday"]
+            ot = [s for s in br_src if s["type"] != "workday"]
+            n = 2 if LOCAL else 1
+            await asyncio.gather(*(chain(wd[i::n]) for i in range(n)), *(chain(ot[i::n]) for i in range(n)))
             if guard_task:
                 guard_task.cancel()
             try:
@@ -1315,7 +1394,7 @@ async def run() -> int:
         for o in (o for v in results.values() for o in v):  # ce qu'on sait déjà de l'offre (date de début, sales…)
             p = old.get(o["id"]) or {}
             for k in ("date_tries", "date_src", "page_checked", "page_role", "page_start", "sales_checked", "sales_page",
-                      "start_v", "start_src", "start_fail", "sales_fail", "detail_v", "duration", "dur_m", "langs"):
+                      "start_v", "start_src", "start_fail", "sales_fail", "detail_v", "duration", "dur_m", "langs", "page_city", "city_checked"):
                 if p.get(k) and not o.get(k):
                     o[k] = p[k]
         await enrich_dates([o for v in results.values() for o in v])
@@ -1342,7 +1421,7 @@ async def run() -> int:
             o["first_seen"] = p["first_seen"] if p else now
             o["published"] = o["published"] or (p or {}).get("published")
             if p:
-                for k in ("date_tries", "date_src", "page_checked", "page_role", "page_start", "sales_checked", "sales_page", "start_v", "start_src", "start_fail", "sales_fail", "detail_v", "duration", "dur_m", "langs"):
+                for k in ("date_tries", "date_src", "page_checked", "page_role", "page_start", "sales_checked", "sales_page", "start_v", "start_src", "start_fail", "sales_fail", "detail_v", "duration", "dur_m", "langs", "page_city", "city_checked"):
                     if p.get(k):
                         o[k] = p[k]
             # offre déjà en ligne au tout premier passage sur cette société : on ne connaît pas sa vraie date
