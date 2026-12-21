@@ -200,7 +200,7 @@ CITIES.update({
     "Grenoble": r"grenoble", "Metz": r"\bmetz\b", "Nancy": r"\bnancy\b", "Caen": r"\bcaen\b", "Tours": r"\btours\b", "Orléans": r"orl[ée]ans",
     "Dijon": r"dijon", "Saint-Étienne": r"saint[- ][ée]tienne", "Reims": r"\breims\b", "Clermont-Ferrand": r"clermont",
     "Berlin": r"berlin", "Hambourg": r"hamburg|hambourg", "Düsseldorf": r"d[üu]sseldorf", "Cologne": r"cologne|k[öo]ln",
-    "Stuttgart": r"stuttgart", "Wiesbaden": r"wiesbaden", "Wuppertal": r"wuppertal", "Nuremberg": r"nuremberg|n[üu]rnberg",
+    "Stuttgart": r"stuttgart", "Mayence": r"mainz|mayence", "Bonn": r"\bbonn\b", "Wiesbaden": r"wiesbaden", "Wuppertal": r"wuppertal", "Nuremberg": r"nuremberg|n[üu]rnberg",
     "Vienne (Autriche)": r"vienna|\bwien\b", "Varsovie": r"warsaw|warszawa|varsovie", "Cracovie": r"krak[óo]w|cracovie",
     "Poznań": r"pozna[ńn]", "Prague": r"prague|praha", "Bratislava": r"bratislava", "Budapest": r"budapest", "Bucarest": r"bucharest|bucarest",
     "Sofia": r"\bsofia\b", "Kiev": r"kyiv|kiev", "Rome": r"\brome\b|\broma\b", "Turin": r"turin|torino", "Bologne": r"bologna|bologne",
@@ -560,8 +560,14 @@ async def refine_starts(offers):
                 o["duration"], o["dur_m"] = d, m
         if o.get("city") not in CITIES and o.get("city") not in ("Non précisée", "Plusieurs villes"):
             o["city"] = norm_city(o.get("city") or "", o.get("title", ""))  # aussi pour les offres venues du Mac
-        if o.get("page_city") and o.get("city") in ("Non précisée", "Plusieurs villes", ""):
-            o["city"] = o["page_city"]
+        if o.get("page_city"):  # ville lue dans la page : revérifiée avec les règles actuelles
+            pc = norm_city(o["page_city"], "")
+            if pc in ("Non précisée", "Plusieurs villes"):
+                o.pop("page_city"); o.pop("city_checked", None)
+            else:
+                o["page_city"] = pc
+                if o.get("city") in ("Non précisée", "Plusieurs villes", ""):
+                    o["city"] = pc
     todo = [o for o in offers if not o.get("missing") and o.get("start_fail", 0) < 3
             and ((not o.get("start") and o.get("start_v", 0) < START_VERSION) or o.get("detail_v", 0) < DETAIL_VERSION
                  or (o.get("city") == "Non précisée" and not o.get("city_checked")))]
