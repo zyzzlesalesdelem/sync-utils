@@ -1537,16 +1537,34 @@ AI_SYSTEM = ("Tu analyses des offres de stage en finance pour un étudiant. Pour
              " Réponds uniquement : {\"offres\": [ ... ]}.")
 
 
+class _NoRedirect(urllib.request.HTTPRedirectHandler):
+    def redirect_request(self, *a, **k):
+        return None
+
+
+_NO_REDIRECT = urllib.request.build_opener(_NoRedirect)
+
+
 def ai_call(messages, max_tokens=2500):
     tok = os.environ.get("GITHUB_TOKEN")
     if not tok:
         raise RuntimeError("pas de jeton")
     body = json.dumps({"model": AI_MODEL, "messages": messages, "temperature": 0.1, "max_tokens": max_tokens,
                        "response_format": {"type": "json_object"}}).encode()
-    req = urllib.request.Request(AI_URL, data=body, method="POST", headers={
-        "Authorization": f"Bearer {tok}", "Content-Type": "application/json", "Accept": "application/json"})
-    with urllib.request.urlopen(req, timeout=90) as r:
-        raw = r.read().decode("utf-8", "replace")
+    hdr = {"Authorization": f"Bearer {tok}", "Content-Type": "application/json",
+           "Accept": "application/vnd.github+json", "X-GitHub-Api-Version": "2022-11-28"}
+    url = AI_URL
+    for _ in range(4):  # l'API peut rediriger : on renvoie la requête POST complète (urllib la transformerait en GET vide)
+        try:
+            with _NO_REDIRECT.open(urllib.request.Request(url, data=body, method="POST", headers=hdr), timeout=90) as r:
+                raw = r.read().decode("utf-8", "replace")
+            break
+        except urllib.error.HTTPError as e:
+            loc = e.headers.get("Location")
+            if e.code in (301, 302, 303, 307, 308) and loc:
+                url = urllib.parse.urljoin(url, loc)
+                continue
+            raise
     try:
         d = json.loads(raw)
         txt = d["choices"][0]["message"].get("content") or ""
