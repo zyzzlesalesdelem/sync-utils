@@ -56,7 +56,7 @@ def main():
         watching = any(l.split()[:2] == ["PreventUserIdleDisplaySleep", "1"] for l in asr.splitlines())
     except Exception:
         watching = False
-    headed = idle >= 1200 and not watching
+    headed = idle >= 600 and not watching  # 10 min sans toucher le Mac (fenêtre hors écran, fermée dès que tu reviens)
     if headed:
         env["MAC_HEADED"] = "1"
     print(f"Inactif depuis {int(idle)} s, vidéo : {watching} -> {'fenêtre hors écran' if headed else 'invisible'}")
