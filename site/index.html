@@ -423,7 +423,7 @@ function showDetail(id,open=true){
   if(open&&innerWidth<=1150)$('detail').classList.add('open');
 }
 
-function fill(id,vals,order){const sel=$(id),c={};vals.filter(Boolean).forEach(v=>c[v]=(c[v]||0)+1);let keys=Object.keys(c);keys.sort(order||((a,b)=>c[b]-c[a]||a.localeCompare(b,'fr')));keys.forEach(v=>sel.add(new Option(`${v} (${c[v]})`,v)))}
+function fill(id,vals,order){const sel=$(id),c={},keep=sel.value;while(sel.options.length>1)sel.remove(1);vals.filter(Boolean).forEach(v=>c[v]=(c[v]||0)+1);let keys=Object.keys(c);keys.sort(order||((a,b)=>c[b]-c[a]||a.localeCompare(b,'fr')));keys.forEach(v=>sel.add(new Option(`${v} (${c[v]})`,v)));if(keep)sel.value=keep}
 function renderViews(){const v=$('views');v.length=1;views.forEach((x,i)=>v.add(new Option(x.name,i)))}
 function followedCounts(){
   const since=lastVisit||0;
@@ -648,10 +648,14 @@ $('fCo').addEventListener('input',renderCoList);
 document.addEventListener('mousedown',e=>{const it=e.target.closest('[data-pickco]');if(it){e.preventDefault();$('fCo').value=it.dataset.pickco;$('coList').hidden=true;page=1;render();return}
   if(!e.target.closest('.copick'))$('coList').hidden=true});
 
-(async()=>{
-  try{D=await(await fetch('https://raw.githubusercontent.com/zyzzlesalesdelem/sync-utils/main/site/offers.json?'+Math.floor(Date.now()/60000)).catch(()=>fetch('offers.json?'+Date.now()))).json()}catch(e){try{D=await(await fetch('offers.json?'+Date.now())).json()}catch(e2){$('list').innerHTML='<div class="empty">Pas encore de données : lance le robot une première fois dans GitHub (onglet Actions).</div>';$('maj').textContent='Pas de données';return}}
+// --- chargement instantané : on affiche la dernière version gardée sur l'appareil, puis on met à jour en arrière-plan
+const DATA_URL=()=>'https://raw.githubusercontent.com/zyzzlesalesdelem/sync-utils/main/site/offers.json?'+Math.floor(Date.now()/60000);
+async function loadFresh(){try{const r=await fetch(DATA_URL(),{cache:'no-store'});if(!r.ok)throw 0;return await r.json()}catch(e){return await(await fetch('offers.json?'+Date.now())).json()}}
+async function cacheGet(){try{const m=await(await caches.open('sr-data')).match('offers');return m?await m.json():null}catch(e){return null}}
+function cachePut(d){try{caches.open('sr-data').then(c=>c.put('offers',new Response(JSON.stringify(d)))).catch(()=>{})}catch(e){}}
+function applyData(){
+  for(const k in META)delete META[k];
   D.status.forEach(s=>META[s.company]=s);
-  if(!follows.companies.length&&!follows.filters.length){try{const A=await(await fetch('https://raw.githubusercontent.com/zyzzlesalesdelem/sync-utils/main/site/alerts.json?'+Date.now())).json();follows={companies:A.companies||[],filters:A.filters||[]};settings.allFO=!!A.all_fo;store.set('follows',follows);store.set('settings',settings)}catch(e){}}
   $('maj').textContent=D.updated?'Maj '+ago(D.updated):'—';$('maj').title=D.updated?new Date(D.updated).toLocaleString('fr-FR'):'';
   $('sAll').textContent=D.offers.length.toLocaleString('fr-FR');
   $('sFO').textContent=D.offers.filter(o=>o.front_office).length.toLocaleString('fr-FR');
@@ -660,12 +664,24 @@ document.addEventListener('mousedown',e=>{const it=e.target.closest('[data-pickc
   fill('fRole',D.offers.map(o=>o.role!=='Autre'?o.role:''));
   fill('fStart',D.offers.map(o=>o.start),(a,b)=>a.localeCompare(b));[...$('fStart').options].forEach(op=>{if(op.value)op.text=op.text.replace(op.value,startLabel(op.value))});
   fill('fDiv',D.offers.map(o=>o.division));fill('fProg',D.offers.map(o=>o.programme));fill('fYear',D.offers.map(o=>o.year),(a,b)=>a.replace(/\D/g,'').localeCompare(b.replace(/\D/g,'')));
-  const blocked=D.status.filter(s=>/protégé|ferm/i.test(s.error||'')&&s.careers);
-  if(blocked.length)$('manual').innerHTML='<b>À consulter directement</b> (ces sites bloquent les robots) : '+blocked.map(s=>`<a href="${esc(s.careers)}" target="_blank" rel="noopener">${esc(s.company)} ↗</a>`).join(' ');
+  const blocked=D.status.filter(s=>/protégé|ferm/i.test(s.error||'')&&s.careers&&!(s.last_ok&&Date.now()-new Date(s.last_ok)<48*36e5));
+  $('manual').innerHTML='';if(blocked.length)$('manual').innerHTML='<b>À consulter directement</b> (ces sites bloquent les robots) : '+blocked.map(s=>`<a href="${esc(s.careers)}" target="_blank" rel="noopener">${esc(s.company)} ↗</a>`).join(' ');
   normApps();store.set('apps',apps);updAppBadge();snapFavs();renderHealth();renderGone();
   if(store.get('ghtoken','')&&JSON.stringify(trackedIds().sort())!==JSON.stringify((store.get('lastTracked',[])).sort())){store.set('lastTracked',trackedIds());syncAlerts()}
   renderViews();renderAlerts();render();
+}
+let refreshing=false;
+async function refreshData(){if(refreshing||document.hidden)return;refreshing=true;try{const F=await loadFresh();if(F&&F.updated&&F.updated!==D.updated){cachePut(F);D=F;const keep=page;applyData();page=keep}else if(D.updated){$('maj').textContent='Maj '+ago(D.updated)}}catch(e){}finally{refreshing=false}}
+setInterval(refreshData,3*60*1000);
+document.addEventListener('visibilitychange',()=>{if(!document.hidden)refreshData()});
+(async()=>{
+  let cached=await cacheGet();
+  try{D=cached||await loadFresh()}catch(e){$('list').innerHTML='<div class="empty">Pas encore de données : lance le robot une première fois dans GitHub (onglet Actions).</div>';$('maj').textContent='Pas de données';return}
+  if(!cached)cachePut(D);
+  if(!follows.companies.length&&!follows.filters.length){try{const A=await(await fetch('https://raw.githubusercontent.com/zyzzlesalesdelem/sync-utils/main/site/alerts.json?'+Date.now())).json();follows={companies:A.companies||[],filters:A.filters||[]};settings.allFO=!!A.all_fo;store.set('follows',follows);store.set('settings',settings)}catch(e){}}
+  applyData();
   store.set('lastVisit',Date.now());
+  if(cached)setTimeout(refreshData,50);
   syncNow();
 })();
 </script>
