@@ -1669,13 +1669,17 @@ def track_health(status, prev_status, now):
     return newly
 
 
-def ntfy(title, body, click="https://stage-radar.pages.dev", tags="warning"):
+SITE_URL = os.environ.get("SITE_URL", "")  # adresse du site perso, gardée en secret GitHub
+
+
+def ntfy(title, body, click=None, tags="warning"):
+    click = click or SITE_URL
     topic = os.environ.get("NTFY_TOPIC")
     if not topic:
         return
     req = urllib.request.Request(f"https://ntfy.sh/{topic}", data=body.encode(), method="POST",
                                  headers={"Title": title[:120].encode("latin-1", "ignore").decode("latin-1") or "Stage Radar",
-                                          "Click": click, "Tags": tags, **quiet_headers()})
+                                          "Tags": tags, **({"Click": click} if click else {}), **quiet_headers()})
     try:
         urllib.request.urlopen(req, timeout=20)
     except Exception as e:
@@ -1861,7 +1865,7 @@ def notify(new):
             print(f"ntfy : {e}")
     if len(sel) > cap:
         req = urllib.request.Request(f"https://ntfy.sh/{topic}", data=f"… et {len(sel) - cap} autres offres sur le site".encode(),
-                                     method="POST", headers={"Title": "Autres nouvelles offres", "Click": "https://stage-radar.pages.dev", **quiet_headers()})
+                                     method="POST", headers={"Title": "Autres nouvelles offres", **({"Click": SITE_URL} if SITE_URL else {}), **quiet_headers()})
         try:
             urllib.request.urlopen(req, timeout=20)
         except Exception as e:
