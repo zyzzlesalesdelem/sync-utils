@@ -89,6 +89,8 @@ label.f{display:flex;flex-direction:column;gap:7px;font-size:13.5px;color:#c9ced
 .pubd.fresh{background:var(--accent);color:#06140d}.pubd.week{background:var(--accent-d);color:var(--accent)}.pubd.old{background:rgba(255,207,92,.12);color:var(--warn)}.pubd.unk{background:var(--card2);color:var(--muted);font-weight:500}
 .seen{font-size:12px;color:var(--muted);white-space:nowrap}
 .tag.st{color:#9fc3ff;border-color:rgba(159,195,255,.35)}
+.tag.du{color:#ffd28a;border-color:rgba(255,210,138,.35)}
+.tag.lg{color:var(--red);border-color:rgba(255,107,107,.5)}
 .dl{display:grid;grid-template-columns:auto 1fr;gap:6px 14px;font-size:14px;margin:4px 0 16px}.dl dt{color:var(--muted)}.dl dd{color:#d8dce4}
 .appbox{border:1px solid var(--line);border-radius:16px;padding:14px;margin-top:18px;background:rgba(21,25,34,.6)}
 .appbox h4{font-size:14px;letter-spacing:.06em;text-transform:uppercase;color:#c9ced8;margin-bottom:10px}
@@ -218,6 +220,7 @@ code{background:var(--card2);border:1px solid var(--line2);border-radius:6px;pad
       <div class="grid2">
         <label class="f">Poste<div class="sel"><select id="fRole"><option value="">Tous</option></select></div></label>
         <label class="f">Langue de l’offre<div class="sel"><select id="fLang"><option value="">Toutes</option><option value="fr">Français</option><option value="en">Anglais</option></select></div></label>
+        <label class="f">Durée du stage<div class="sel"><select id="fDur"><option value="">Peu importe</option><option value="6">6 mois</option><option value="lt6">Moins de 6 mois</option><option value="gt6">Plus de 6 mois (VIE, 12 mois…)</option><option value="none">Durée non précisée</option></select></div></label>
         <label class="f">Début du stage<div class="sel"><select id="fStart"><option value="">Peu importe</option></select></div></label>
         <label class="f">Ville<div class="sel"><select id="fCity"><option value="">Toutes</option></select></div></label>
         <label class="f">Division<div class="sel"><select id="fDiv"><option value="">Toutes</option></select></div></label>
@@ -233,6 +236,7 @@ code{background:var(--card2);border:1px solid var(--line2);border-radius:6px;pad
         <label class="tog"><input type="checkbox" id="tNew"><span></span>Nouvelles</label>
         <label class="tog"><input type="checkbox" id="tUnread"><span></span>Non lues</label>
         <label class="tog"><input type="checkbox" id="tSales"><span></span>Sales uniquement</label>
+        <label class="tog"><input type="checkbox" id="tNoLang"><span></span>Sans autre langue exigée</label>
         <div class="sel" style="width:auto"><select id="views" class="btn" style="padding-right:34px"><option value="">Vues</option></select></div>
         <button class="btn icon" id="saveView" title="Enregistrer ces filtres comme vue"><svg class="ico"><use href="#i-bookmark"/></svg></button>
         <button class="btn" id="followFilters"><svg class="ico"><use href="#i-bell"/></svg>Suivre ces filtres</button>
@@ -291,8 +295,8 @@ let D={offers:[],status:[]}, META={}, page=1, selected=null;
 let readSet=new Set(store.get('read',[])), favT=store.get('favT',{}), appDel=store.get('appDel',{}), favSnap=store.get('favSnap',{}), goneSeen=new Set(store.get('goneSeen',[])), favs=new Set(store.get('favs',[])), apps=store.get('apps',{}), follows=store.get('follows',{companies:[],filters:[]}), views=store.get('views',[]);
 const lastVisit=store.get('lastVisit',0);
 const STATUSES=['À postuler','Postulé','Tests en ligne','Entretien','Offre reçue','Refusé'];
-const FIELDS=['q','fCo','fMetier','fStruct','fRole','fLang','fStart','fCity','fDiv','fProg','fYear','fSort'];
-const TOGS=['tFO','tFav','tNew','tUnread','tSales'];
+const FIELDS=['q','fCo','fMetier','fStruct','fRole','fLang','fDur','fStart','fCity','fDiv','fProg','fYear','fSort'];
+const TOGS=['tFO','tFav','tNew','tUnread','tSales','tNoLang'];
 
 function ago(iso){if(!iso)return'';const m=(Date.now()-new Date(iso))/6e4;if(m<60)return`il y a ${Math.max(1,Math.round(m))} min`;const h=m/60;if(h<24)return`il y a ${Math.round(h)} h`;const d=h/24;if(d<30)return`il y a ${Math.round(d)} j`;return`il y a ${Math.round(d/30)} mois`}
 function fdate(iso){return iso?new Date(iso).toLocaleDateString('fr-FR',{day:'numeric',month:'short'}):''}
@@ -311,7 +315,7 @@ function startLabel(v){if(!v)return'';if(v==='asap')return'Dès que possible';co
 function logo(name){const m=META[name]||{};const l=esc(name[0]||'?');return m.domain?`<div class="logo"><img loading="lazy" src="https://www.google.com/s2/favicons?domain=${esc(m.domain)}&sz=128" alt="" onerror="this.parentNode.textContent='${l}'"></div>`:`<div class="logo">${l}</div>`}
 function abbr(n){const w=n.replace(/[^\w\s&.]/g,'').split(/\s+/).filter(Boolean);return w.length>1?w.map(x=>x[0]).join('').toUpperCase().slice(0,3):n.slice(0,10)}
 function star(on,id){return`<button class="star ${on?'on':''}" data-fav="${id}" title="Favori"><svg class="ico" style="width:22px;height:22px"><use href="#i-star"/></svg></button>`}
-function tags(o){const r=o.role&&o.role!=='Autre'?o.role:'';return[o.start?`<span class="tag st">📅 ${esc(startLabel(o.start))}</span>`:'',r?`<span class="tag g">${esc(r)}</span>`:(o.division&&`<span class="tag">${esc(o.division)}</span>`),`<span class="tag">${esc(o.programme)}</span>`,o.start?'':(o.year&&`<span class="tag">${esc(o.year)}</span>`)].filter(Boolean).join('')}
+function tags(o){const r=o.role&&o.role!=='Autre'?o.role:'';return[o.start?`<span class="tag st">📅 ${esc(startLabel(o.start))}</span>`:'',o.duration?`<span class="tag du">⏱ ${esc(o.duration)}</span>`:'',(o.langs||[]).length?`<span class="tag lg" title="Langue exigée dans l’annonce">🗣 ${esc(o.langs.join(', '))} requis</span>`:'',r?`<span class="tag g">${esc(r)}</span>`:(o.division&&`<span class="tag">${esc(o.division)}</span>`),`<span class="tag">${esc(o.programme)}</span>`,o.start?'':(o.year&&`<span class="tag">${esc(o.year)}</span>`)].filter(Boolean).join('')}
 
 function state(){const s={};FIELDS.forEach(f=>s[f]=$(f).value);TOGS.forEach(t=>s[t]=$(t).checked);return s}
 function setState(s){FIELDS.forEach(f=>$(f).value=s[f]??($(f).tagName==='SELECT'?$(f).options[0].value:''));TOGS.forEach(t=>$(t).checked=!!s[t]);page=1;render()}
@@ -333,6 +337,8 @@ function match(o,s){
   if(s.tUnread&&readSet.has(o.id))return false;
   if(s.tSales&&!isSales(o))return false;
   if(s.fLang&&langOf(o)!==s.fLang)return false;
+  if(s.tNoLang&&(o.langs||[]).length)return false;
+  if(s.fDur){const m=o.dur_m;if(s.fDur==='none'){if(m)return false}else if(!m)return false;else if(s.fDur==='6'&&!(m>=5.5&&m<=6.5))return false;else if(s.fDur==='lt6'&&!(m<5.5))return false;else if(s.fDur==='gt6'&&!(m>6.5))return false}
   if(s.fSort==='24h'&&age(o)>DAY)return false;
   if(s.fSort==='7d'&&age(o)>7*DAY)return false;
   if(s.fSort==='30d'&&age(o)>30*DAY)return false;
@@ -396,6 +402,8 @@ function showDetail(id,open=true){
       <dt>Publiée</dt><dd>${o.published?`<span class="pubd ${pubClass(o)}">${pubText(o)}</span> le ${esc(fdt(o.published))}`:'<span class="pubd unk">Date inconnue</span> la société ne l’indique pas'}</dd>
       <dt>Repérée</dt><dd>${esc(fdt(o.first_seen))}${o.baseline?' (déjà en ligne au premier passage du robot)':''}</dd>
       <dt>Début du stage</dt><dd>${o.start?esc(startLabel(o.start)):'non précisé'}</dd>
+      <dt>Durée</dt><dd>${o.duration?esc(o.duration):'non précisée'}</dd>
+      <dt>Langue exigée</dt><dd>${(o.langs||[]).length?esc(o.langs.join(', '))+' (en plus de l’anglais / français)':'aucune autre que l’anglais / le français'}</dd>
       <dt>Structure</dt><dd>${esc(o.structure)}</dd>
     </dl>
     <div class="d-actions">
