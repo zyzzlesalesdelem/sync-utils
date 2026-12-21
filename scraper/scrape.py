@@ -1580,8 +1580,8 @@ def ai_call(messages, max_tokens=2500):
 
 async def ai_enrich(offers, new=()):
     """Fiche IA pour chaque offre (une fois) : vrai poste, desk, clients, niveau, résumé, atouts à mettre en avant, date limite."""
-    if not os.environ.get("GITHUB_TOKEN"):
-        print("IA : pas de jeton, étape sautée")
+    if not os.environ.get("AI_API_KEY"):  # GitHub Models a fermé le 30/07/2026 : il faut une autre clé d'IA (secret AI_API_KEY)
+        print("IA : pas de clé d'IA configurée, étape sautée")
         return
     tracked = tracked_ids()
     newids = {id(o) for o in new}
