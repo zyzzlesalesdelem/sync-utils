@@ -1259,6 +1259,18 @@ def alert_match(o, f):
     return not (f.get("tFO") and not o.get("front_office"))
 
 
+SALES_TITLE_RE = re.compile(r"\bsales\b|\bsalesperson\b|\bsales-?trad|\bventes?\b|\bvendeu(?:r|se)s?\b", re.I)
+NOT_SALES_RE = re.compile(r"salesforce|pre-?sales|presales|sales tax|sales operations|sales ops\b|sales engineer|inside sales|"
+                          r"sales enablement|sales excellence|sales planning|after[- ]sales|sales admin|points? de vente|"
+                          r"ventes? (en )?magasin|vente à distance|conseill\w* de vente|h[ôo]te\w* de vente|"
+                          r"administration des ventes|\badv\b|force de vente|sales analytics|avant-vente|\bquant|\bstrats\b", re.I)
+
+
+def is_true_sales(title):
+    """Vrai poste de sales (sales, assistant sales, sales-trader, vente/vendeur en salle…), quel que soit le desk."""
+    return bool(SALES_TITLE_RE.search(title or "")) and not NOT_SALES_RE.search(title or "")
+
+
 def notify(new):
     from zoneinfo import ZoneInfo
     """Notification téléphone (appli gratuite ntfy) pour chaque nouvelle offre qui correspond à une alerte du site.
@@ -1273,6 +1285,10 @@ def notify(new):
     sel = []
     for o in new:
         if o.get("baseline"):
+            continue
+        if al.get("sales_only", True):  # réglage par défaut : uniquement les vrais postes de sales
+            if is_true_sales(o["title"]):
+                sel.append((o, "poste de sales"))
             continue
         why = None
         if o["company"] in al.get("companies", []):
