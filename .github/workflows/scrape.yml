@@ -9,6 +9,7 @@ on:
 
 permissions:
   contents: write
+  models: read
 
 concurrency:
   group: scrape
@@ -53,6 +54,7 @@ jobs:
       - name: Lancer le scraper
         env:
           NTFY_TOPIC: ${{ secrets.NTFY_TOPIC }}
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           FULL: ${{ steps.mode.outputs.full }}
         run: python -u scraper/scrape.py
 
@@ -61,6 +63,7 @@ jobs:
           git config user.name "bot"
           git config user.email "actions@users.noreply.github.com"
           git add site/offers.json
+          [ -f site/letters.json ] && git add site/letters.json
           git diff --cached --quiet && exit 0
           git commit -m "Offres mises à jour [CF-Pages-Skip]"
           for i in 1 2 3 4; do git pull --rebase --autostash && git push && exit 0; sleep 20; done
