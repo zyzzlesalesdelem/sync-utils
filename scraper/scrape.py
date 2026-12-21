@@ -62,9 +62,11 @@ PROGRAMMES = [
 ]
 PROGRAMMES_RE = [(n, re.compile(rx, re.I)) for n, rx in PROGRAMMES]
 
+STRUCT_RX = (r"\bstructur(?:ing|er|ers|eur|euse|eurs)\b|\bstructuration\b(?! des outils)|structured (?:products?|finance|credit|solutions|rates|equity)|"
+             r"produits structur")
 DIVISIONS = [
     ("Quant / Strats", r"\bquant|\bstrats?\b|quantitative|algorithmic|financial engineering|ing[ée]nierie financi"),
-    ("Structuration", r"structur"),
+    ("Structuration", STRUCT_RX),
     ("Capital Markets", r"capital markets|\becm\b|\bdcm\b|syndicat|origination|leveraged finance|acquisition finance"),
     ("Markets / S&T", r"\bsales\b|trading|trader|\bmarkets?\b|salle des march|market mak|\bs&t\b|ficc|equities|"
                       r"fixed income|\brates\b|\bfx\b|forex|commodit|derivatives|d[ée]riv[ée]s|broking|broker|vente"),
@@ -82,7 +84,7 @@ DIVISIONS_RE = [(n, re.compile(rx, re.I)) for n, rx in DIVISIONS]
 # Poste précis (plus fin que la division), lu dans l'intitulé, puis la catégorie, puis la page de l'offre.
 ROLES = [
     ("Sales & Trading", r"sales\s*(&|and|et|/)\s*trading|s&t\b|sales[- ]trader"),
-    ("Structuration", r"structur"),
+    ("Structuration", STRUCT_RX),
     ("Sales", r"\bsales\b|\bvente\b|coverage|client solutions|distribution|relationship manag|business development|origination"),
     ("Trading", r"trading|trader|market[- ]?mak|execution|\bdesk\b|salle des march"),
     ("Quant / Strats", r"\bquant|\bstrats?\b|quantitative|algorithmic|financial engineering|ing[ée]nierie financi"),
@@ -124,6 +126,7 @@ START_ISO_RE = re.compile(_CTX + r"[^.\n<]{0,20}?\b(20(?:2[5-9]))[/.-](0?[1-9]|1
 START_NOYEAR_RE = re.compile(r"(?:start(?:ing)? (?:date|in|on|from)|date de d[ée]but|d[ée]but (?:du |de )?stage|[àa] partir d[eu]|dès (?:le mois d[e'] ?)?|"
                              r"stage (?:de \d+ mois )?(?:en|d[èe]s|à partir de)|\bab\b|beginn(?: im| ab)?|starting)\s*:?\s*(?:le |du |début |early |mid[- ]|fin |end of )?(" + _MON + r")\b(?!\.?\s*(?:20)?\d)", re.I)
 ASAP_RE = re.compile(r"(?:start|d[ée]but|d[ée]marrage|beginn|disponib)[^.\n<]{0,30}?(as soon as possible|asap|d[èe]s que possible|imm[ée]diat|immediately|ab sofort|au plus t[ôo]t)", re.I)
+MONTH_RANGE_RE = re.compile(r"\b(" + _MON + r")\.?\s*(?:-|–|/|to|à|au|until|bis)\s*(?:" + _MON + r")\.?\s+(20(?:2[5-9]))\b", re.I)
 MONTH_YEAR_RE = re.compile(r"\b(" + _MON + r")\.?\s+(20(?:2[5-9]))\b", re.I)
 SEASON_RE = re.compile(r"\b(summer|été|ete|spring|printemps|fall|autumn|automne|winter|hiver)\s*(?:de\s*)?(?:20)?(2[5-9])\b|\b20(2[5-9])\s*(summer|spring|fall|autumn|winter)\b", re.I)
 SEASON_MONTH = {"summer": 6, "été": 6, "ete": 6, "spring": 3, "printemps": 3, "fall": 9, "autumn": 9, "automne": 9, "winter": 1, "hiver": 1}
@@ -152,7 +155,7 @@ def find_start(text: str, title_only=False, ref=None) -> str:
             if ASAP_RE.search(text):
                 return "asap"
     else:
-        m = MONTH_YEAR_RE.search(text)
+        m = MONTH_RANGE_RE.search(text) or MONTH_YEAR_RE.search(text)
         if m:
             return f"{m.group(2)}-{START_MONTHS[m.group(1).lower()]:02d}"
     m = SEASON_RE.search(text)
@@ -233,7 +236,7 @@ COUNTRY_RE = re.compile(r"\s+(germany|united kingdom|uk|usa|united states|france
 def norm_city(location, title):
     """Ville lisible : d'abord les villes connues, sinon le début du champ « lieu » nettoyé ; jamais un bout d'intitulé."""
     loc = clean((location or "").replace("\u200b", ""))
-    hit = first(CITIES_RE, loc) or first(CITIES_RE, title)
+    hit = first(CITIES_RE, title) or first(CITIES_RE, loc)  # « … | Paris | … » dans l'intitulé fait foi
     if hit:
         return hit
     if re.match(r"^\s*\d+\s+(locations|lieux|sites)", loc, re.I):
@@ -289,7 +292,12 @@ def classify(title: str, extra: str, location: str) -> dict:
             "front_office": fo, "metier": metier, "role": role or "Autre", "start": start}
 
 
+PUPIL_RE = re.compile(r"sch[üu]ler|stage d.observation|stage de (?:3e|troisi[èe]me|seconde)|coll[ée]gien|lyc[ée]en", re.I)
+
+
 def is_internship(title: str, extra: str, all_internships: bool) -> bool:
+    if PUPIL_RE.search(title):
+        return False
     if NOT_INTERN_RE.search(title) and not re.search(r"intern|stage|summer", title, re.I):
         return False
     return all_internships or bool(INTERN_RE.search(title) or EXTRA_INTERN_RE.search(extra))
@@ -552,6 +560,44 @@ DETAIL_VERSION = 2
 START_VERSION = 4
 
 
+NON_FO_TITLE_RE = re.compile(r"ing[ée]nieu|engineer|maintenance|g[ée]otech|hydro|juriste|\blegal\b|\bqfs\b|quality|food safety|\behs\b|\bhse\b|"
+                             r"safety|operator|construction|exploitation|\bcad\b|\bcfd\b|m[ée]canique|[ée]lectri|production|usine|"
+                             r"supply chain|logisti|\bachats?\b|procurement|purchas|informatique|d[ée]veloppeu|developer|software|"
+                             r"ressources humaines|\bhr\b|marketing|communication|biogaz|thermique|g[ée]nie civil|haute tension", re.I)
+FO_TITLE_RE = re.compile(r"\bsales\b|trading|trader|structur|\bquant|research|recherche|\bm&a\b|portfolio|asset manag|merchandis|origination|\bmarkets?\b", re.I)
+
+
+def fix_roles(offers):
+    """Corrige les postes déduits à tort de la page (texte commun à toutes les offres d'une société) ou d'un intitulé hors finance."""
+    from collections import Counter, defaultdict
+    by = defaultdict(list)
+    for o in offers:
+        if o.get("role_src") == "page" or (o.get("page_role") and o.get("role") == o.get("page_role")):
+            by[o["company"]].append(o)
+    suspect = set()
+    for co, lst in by.items():  # la même « lecture de page » pour presque toutes les offres : c'est le gabarit du site
+        if (len(lst) >= 6 and Counter(o["role"] for o in lst).most_common(1)[0][1] >= 0.7 * len(lst)
+                and sum(1 for o in lst if NON_FO_TITLE_RE.search(o.get("title", ""))) >= 3):
+            suspect.update(id(o) for o in lst)
+    fixed = 0
+    for o in offers:
+        t = o.get("title", "")
+        bad_title = NON_FO_TITLE_RE.search(t) and not FO_TITLE_RE.search(t)
+        if id(o) in suspect or (bad_title and (o.get("role") in FO_ROLES or o.get("front_office") or o.get("sales_page"))):
+            c = classify(t, "", o.get("city", ""))
+            o.pop("page_role", None); o.pop("role_src", None)
+            o["page_checked"] = 1
+            o["role"], o["front_office"], o["metier"], o["division"] = c["role"], c["front_office"], c["metier"], c["division"]
+            if bad_title:
+                o.pop("sales_page", None)
+                if o.get("ai"):
+                    o["ai"]["sales"] = False
+            fixed += 1
+    offers[:] = [o for o in offers if not PUPIL_RE.search(o.get("title", ""))]
+    if fixed:
+        print(f"Postes corrigés : {fixed}")
+
+
 async def refine_starts(offers):
     """Relit l'annonce (via l'API du site si besoin) des offres sans date de début, pour l'afficher sur les cartes."""
     for o in offers:  # durée écrite dans le titre (« Stage 6 mois ») : sans ouvrir la page
@@ -559,7 +605,10 @@ async def refine_starts(offers):
             d, m = find_duration(o.get("title", ""))
             if d:
                 o["duration"], o["dur_m"] = d, m
-        if o.get("city") not in CITIES and o.get("city") not in ("Non précisée", "Plusieurs villes"):
+        tc = first(CITIES_RE, o.get("title", ""))
+        if tc and o.get("city") != tc:  # ville écrite dans l'intitulé (ex. Goldman « 2027 | EMEA | Paris | … »)
+            o["city"] = tc
+        elif o.get("city") not in CITIES and o.get("city") not in ("Non précisée", "Plusieurs villes"):
             o["city"] = norm_city(o.get("city") or "", o.get("title", ""))  # aussi pour les offres venues du Mac
         if o.get("page_city"):  # ville lue dans la page : revérifiée avec les règles actuelles
             pc = norm_city(o["page_city"], "")
@@ -878,7 +927,8 @@ def fetch_workday(src, cfg):
             for j in posts:
                 url = f"https://{u.netloc}/en-US/{site}{j['externalPath']}"
                 out[url] = {"title": j["title"], "url": url, "location": j.get("locationsText", ""),
-                            "extra": "", "published": workday_posted(j.get("postedOn"))}
+                            "extra": "", "published": workday_posted(j.get("postedOn")),
+                            "pub30": "30+" in (j.get("postedOn") or "")}
             offset += 20
             if len(posts) < 20 or offset >= data.get("total", 0):
                 break
@@ -1210,7 +1260,8 @@ async def fetch_workday_browser(ctx, src, cfg):
             for j in data.get("jobPostings", []) or []:
                 url = f"https://{u.netloc}/en-US/{site}{j.get('externalPath', '')}"
                 out[url] = {"title": j.get("title", ""), "url": url, "location": j.get("locationsText", ""),
-                            "extra": "", "published": workday_posted(j.get("postedOn"))}
+                            "extra": "", "published": workday_posted(j.get("postedOn")),
+                            "pub30": "30+" in (j.get("postedOn") or "")}
 
     for kw in src.get("browser_keywords", ["intern"]):
         page = await ctx.new_page()
@@ -1342,7 +1393,8 @@ async def run() -> int:
                 c = classify(title, r.get("extra", ""), r.get("location", ""))
                 kept.append({"id": hashlib.sha1(r["url"].encode()).hexdigest()[:12], "title": title, "url": r["url"],
                              "company": name, "structure": src["structure"],
-                             "published": r.get("published") or find_date(r.get("extra", "")), **c})
+                             "published": r.get("published") or find_date(r.get("extra", "")), **c,
+                             **({"pub30": True} if r.get("pub30") else {})})
             results[name] = kept
             status.append({"company": name, "ok": len(raw) > 0, "found": len(raw), "kept": len(kept)})
             print(f"[OK]     {name:28} {len(raw):4} offres, {len(kept):3} stages  ({time.monotonic()-t1:.0f}s)")
@@ -1422,6 +1474,8 @@ async def run() -> int:
         await enrich_dates([o for v in results.values() for o in v])
         await check_sales([o for v in results.values() for o in v])
         await refine_starts([o for v in results.values() for o in v])
+        for v in results.values():
+            fix_roles(v)
         out = {"updated": iso(NOW), "results": results, "status": status}
         local_file.write_text(json.dumps(out, ensure_ascii=False), encoding="utf-8")
         print(f"{sum(len(v) for v in results.values())} stages enregistrés dans {local_file.name}")
@@ -1441,6 +1495,8 @@ async def run() -> int:
             seen.add(o["id"])
             p = old.get(o["id"])
             o["first_seen"] = p["first_seen"] if p else now
+            if o.get("pub30") and p and p.get("published"):  # « 30+ jours » : on garde la date déjà connue (sinon elle glisse chaque jour)
+                o["published"] = p["published"]
             o["published"] = o["published"] or (p or {}).get("published")
             if p:
                 for k in ("date_tries", "date_src", "page_checked", "page_role", "page_start", "sales_checked", "sales_page", "start_v", "start_src", "start_fail", "sales_fail", "detail_v", "duration", "dur_m", "langs", "page_city", "city_checked", "ai", "ai_v", "ai_err", "deadline", "dl_notified"):
@@ -1477,6 +1533,7 @@ async def run() -> int:
     await enrich_dates(offers)
     await check_sales(offers, first=new)
     await refine_starts(offers)
+    fix_roles(offers)
     await ai_enrich(offers, new)
     for o in offers:
         a = o.get("ai") or {}
@@ -1749,7 +1806,7 @@ def alert_match(o, f):
         return False
     for key, field in (("fMetier", "metier"), ("fStruct", "structure"), ("fCity", "city"), ("fDiv", "division"),
                        ("fProg", "programme"), ("fYear", "year"), ("fRole", "role"), ("fStart", "start")):
-        if f.get(key) and str(o.get(field) or "") != f[key]:
+        if f.get(key) and str(o.get(field) or "") not in str(f[key]).split("|"):  # plusieurs choix possibles (« Paris|Londres »)
             return False
     return not (f.get("tFO") and not o.get("front_office"))
 
