@@ -401,14 +401,103 @@ def start_from_detail(o, desc, full):
     return st
 
 
+# --- durée du stage et langue exigée (lues dans l'annonce)
+_NUMW = {"one": 1, "two": 2, "three": 3, "four": 4, "five": 5, "six": 6, "seven": 7, "eight": 8, "nine": 9, "ten": 10, "eleven": 11,
+         "twelve": 12, "un": 1, "deux": 2, "trois": 3, "quatre": 4, "cinq": 5, "sept": 7, "huit": 8, "neuf": 9, "dix": 10, "douze": 12,
+         "sechs": 6, "zwölf": 12, "sei": 6, "dodici": 12, "seis": 6, "doce": 12}
+_NUM = r"(\d{1,2}|" + "|".join(sorted(_NUMW, key=len, reverse=True)) + r")"
+DUR_RE = re.compile(r"(?<![\d/.,€$£])\b" + _NUM + r"\s*(?:(?:-|–|to|à|a|or|ou|bis|al)\s*" + _NUM + r"\s*)?[- ]?"
+                    r"(mois|months?|monate?n?|mesi|meses|maanden|weeks?|semaines|wochen|settimane|semanas)\b", re.I)
+DUR_BAD_BEFORE = re.compile(r"(within|after|every|last|past|over the|tous les|après|dans les|depuis|ago|il y a|prochains|next|first|"
+                            r"premiers|notice|préavis|probation|période d.essai|minimum|at least|au moins|mindestens|plus de|more than|up to)\W*$", re.I)
+DUR_BAD_AFTER = re.compile(r"^\W*(?:of |d.|de )?(?:professional |relevant |prior |work |previous )?(?:exp[ée]rience|berufserfahrung|esperienza|experiencia|"
+                           r"ago|after|post|following|before|prior|notice)", re.I)
+
+
+def find_duration(*texts):
+    """(libellé, mois) : « 6 mois », « 4-6 mois », « 10 sem. »… pris dans le titre en priorité, puis dans l'annonce."""
+    for t in texts:
+        for m in DUR_RE.finditer(t or ""):
+            if DUR_BAD_BEFORE.search(t[max(0, m.start() - 25):m.start()]) or DUR_BAD_AFTER.search(t[m.end():m.end() + 30]):
+                continue
+            a = m.group(1).lower()
+            a = int(a) if a.isdigit() else _NUMW.get(a)
+            b = m.group(2)
+            b = (int(b) if b.isdigit() else _NUMW.get(b.lower())) if b else None
+            unit = m.group(3).lower()
+            weeks = unit.startswith(("week", "semaine", "woche", "settiman", "semana"))
+            hi = b or a
+            if not a or (b and b < a):
+                continue
+            if weeks:
+                if not 2 <= hi <= 26:
+                    continue
+                return (f"{a}-{b} sem." if b else f"{a} sem."), round(hi / 4.33, 1)
+            if not 1 <= hi <= 24:
+                continue
+            return (f"{a}-{b} mois" if b else f"{a} mois"), float(hi)
+    return "", None
+
+
+_LANGS = {"Allemand": r"german|deutsch|allemand|tedesco|alem[áa]n", "Italien": r"italian|italiano|italien|italienisch",
+          "Espagnol": r"spanish|espa[ñn]ol|castellano|espagnol|spanisch|spagnolo", "Néerlandais": r"dutch|nederlands|n[ée]erlandais|niederländisch|flemish",
+          "Portugais": r"portuguese|portugu[êe]s|portugais", "Polonais": r"polish|polski|polonais", "Japonais": r"japanese|japonais",
+          "Chinois": r"mandarin|chinese|chinois|cantonese|cantonais", "Arabe": r"arabic|arabe", "Russe": r"russian|russe",
+          "Coréen": r"korean|coréen", "Suédois": r"swedish|suédois", "Norvégien": r"norwegian", "Danois": r"danish|danois",
+          "Tchèque": r"czech|tchèque", "Turc": r"turkish|turc", "Grec": r"greek|grec", "Hongrois": r"hungarian|hongrois", "Roumain": r"romanian|roumain",
+          "Hébreu": r"hebrew|hébreu", "Hindi": r"hindi"}
+_LVL = (r"fluent|fluency|fluently|proficien\w*|native|mother tongue|business[- ]level|working knowledge|excellent|strong|very good|good command|"
+        r"command of|ma[îi]trise|courant|bilingue|parfaite?|excellente?|bonne|niveau|C1|C2|sehr gute|gute|flie(?:ß|ss)end|verhandlungssicher|"
+        r"ottim[ao]|buon[ao]|dominio|nivel|perfect|full professional")
+_REQ = (r"required|is required|essential|mandatory|a must|must|needed|necessary|speaker|speaking|native|fluent|courant|exig[ée]e?|requise?|"
+        r"obligatoire|indispensable|imp[ée]ratif|C1|C2|kenntnisse|flie(?:ß|ss)end|zwingend|erforderlich|richiest[ao]|imprescindible|obligatorio|"
+        r"vereist|wymagan\w*")
+_NOTMKT = (r"(?!\W+(?:and \w+ )?(?:markets?|clients?|customers?|bank|banks|economy|team|desk|office|entit|subsidiar|branch|region|stock|equit|"
+           r"bonds?|government|companies|corporates?|investors?|institutions?|real estate|retail|speaking market|business|sector))")
+_PLUS = re.compile(r"plus|advantage|avantage|atout|souhait|appréci|nice to have|preferred|desirable|wünschenswert|vorteil|gradit|valorable|bonus|ideally|idéalement|would be", re.I)
+_LANG_RE = {k: (re.compile(r"\b(?:" + _LVL + r")\b\W+(?:[\w'’-]+\W+){0,4}?(?:in |en |of |de |d')?(?:" + v + r")\b" + _NOTMKT, re.I),
+                re.compile(r"\b(?:" + v + r")(?:-?\w{0,12})?\b\W+(?:[\w'’-]+\W+){0,3}?(?:" + _REQ + r")\b(?!\W+(?:markets?|clients?|customers?|countries|region|area))", re.I),
+                re.compile(r"\b(?:" + v + r")(?:kenntnisse|sprachkenntnisse)\b", re.I)) for k, v in _LANGS.items()}
+_STOP = {"Allemand": r"\b(und|der|die|das|mit|für|wir|sie|eine?n?|ist|bei|von|auf)\b",
+         "Italien": r"\b(il|della|delle|degli|per|che|con|una?|sono|nel|alla)\b",
+         "Espagnol": r"\b(el|los|las|del|para|que|con|una?|por|y|en el)\b",
+         "Néerlandais": r"\b(het|een|van|voor|met|wij|zijn|bij|naar|ook)\b",
+         "Polonais": r"\b(i|w|z|na|do|się|oraz|jest|dla|nie)\b"}
+_STOP_REF = r"\b(the|and|of|to|with|for|you|our|in|le|la|les|des|et|du|vous|nous|pour|une?)\b"
+
+
+def find_langs(desc, title=""):
+    """Langues (hors anglais / français) que l'annonce exige ; une annonce entièrement en allemand compte comme « allemand requis »."""
+    t = desc or ""
+    out = []
+    for k, (a, b, c) in _LANG_RE.items():
+        for m in list(a.finditer(t)) + list(b.finditer(t)) + list(c.finditer(t)):
+            if not _PLUS.search(t[m.end():m.end() + 45]) and not _PLUS.search(t[max(0, m.start() - 20):m.start()]):
+                out.append(k)
+                break
+    if len(t) > 400:
+        ref = len(re.findall(_STOP_REF, t, re.I))
+        best = max(_STOP, key=lambda k: len(re.findall(_STOP[k], t, re.I)))
+        n = len(re.findall(_STOP[best], t, re.I))
+        if n > 25 and n > 1.5 * ref and best not in out:
+            out.insert(0, best)
+    return out[:3]
+
+
 START_CHECKS_PER_RUN = 500
+DETAIL_VERSION = 1
 START_VERSION = 4
 
 
 async def refine_starts(offers):
     """Relit l'annonce (via l'API du site si besoin) des offres sans date de début, pour l'afficher sur les cartes."""
-    todo = [o for o in offers if not o.get("start") and not o.get("missing") and o.get("start_v", 0) < START_VERSION
-            and o.get("start_fail", 0) < 3]
+    for o in offers:  # durée écrite dans le titre (« Stage 6 mois ») : sans ouvrir la page
+        if not o.get("duration"):
+            d, m = find_duration(o.get("title", ""))
+            if d:
+                o["duration"], o["dur_m"] = d, m
+    todo = [o for o in offers if not o.get("missing") and o.get("start_fail", 0) < 3
+            and ((not o.get("start") and o.get("start_v", 0) < START_VERSION) or o.get("detail_v", 0) < DETAIL_VERSION)]
     todo.sort(key=lambda o: (not o.get("front_office"), o.get("first_seen", "")), reverse=False)
     todo = todo[:100000 if MANUAL else START_CHECKS_PER_RUN]
     sem = asyncio.Semaphore(16 if MANUAL else 8)
@@ -422,8 +511,17 @@ async def refine_starts(offers):
             except Exception:
                 o["start_fail"] = o.get("start_fail", 0) + 1
                 return
-            o["start_v"] = START_VERSION
-            st = start_from_detail(o, desc, full) if (desc or full) else ""
+            o["start_v"], o["detail_v"] = START_VERSION, DETAIL_VERSION
+            if desc or full:
+                d, m = find_duration(o.get("title", ""), desc)
+                if d:
+                    o["duration"], o["dur_m"] = d, m
+                langs = find_langs(desc, o.get("title", ""))
+                if langs:
+                    o["langs"] = langs
+                else:
+                    o.pop("langs", None)
+            st = (start_from_detail(o, desc, full) if (desc or full) else "") if not o.get("start") else ""
             if st:
                 o["start"], o["start_src"], o["page_start"] = st, "page", st
                 found += 1
@@ -433,7 +531,8 @@ async def refine_starts(offers):
                 if sales_from_text(desc):
                     o["sales_page"] = True
     await asyncio.gather(*(one(o) for o in todo))
-    print(f"Dates de début recherchées : {len(todo)} — trouvées : {found}")
+    print(f"Annonces relues : {len(todo)} — dates de début trouvées : {found} — durées connues : "
+          f"{sum(1 for o in offers if o.get('duration'))} — langue exigée : {sum(1 for o in offers if o.get('langs'))}")
 
 
 PAGE_DESC_RE = re.compile(r'"description"\s*:\s*"((?:[^"\\]|\\.){80,})"')
@@ -1216,7 +1315,7 @@ async def run() -> int:
         for o in (o for v in results.values() for o in v):  # ce qu'on sait déjà de l'offre (date de début, sales…)
             p = old.get(o["id"]) or {}
             for k in ("date_tries", "date_src", "page_checked", "page_role", "page_start", "sales_checked", "sales_page",
-                      "start_v", "start_src", "start_fail", "sales_fail"):
+                      "start_v", "start_src", "start_fail", "sales_fail", "detail_v", "duration", "dur_m", "langs"):
                 if p.get(k) and not o.get(k):
                     o[k] = p[k]
         await enrich_dates([o for v in results.values() for o in v])
@@ -1243,7 +1342,7 @@ async def run() -> int:
             o["first_seen"] = p["first_seen"] if p else now
             o["published"] = o["published"] or (p or {}).get("published")
             if p:
-                for k in ("date_tries", "date_src", "page_checked", "page_role", "page_start", "sales_checked", "sales_page", "start_v", "start_src", "start_fail", "sales_fail"):
+                for k in ("date_tries", "date_src", "page_checked", "page_role", "page_start", "sales_checked", "sales_page", "start_v", "start_src", "start_fail", "sales_fail", "detail_v", "duration", "dur_m", "langs"):
                     if p.get(k):
                         o[k] = p[k]
             # offre déjà en ligne au tout premier passage sur cette société : on ne connaît pas sa vraie date
