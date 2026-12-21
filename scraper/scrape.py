@@ -29,6 +29,8 @@ MISSING_RUNS_BEFORE_REMOVAL = 3
 NOW = datetime.now(timezone.utc)
 # passage complet (sites ouverts dans un navigateur) seulement 3 fois par jour, sinon passage rapide (API)
 FULL = os.environ.get("FULL", "1") == "1"
+# lancement manuel (« Run workflow » après une modification) : on relit TOUTES les annonces d'un coup, pour voir le résultat tout de suite
+MANUAL = os.environ.get("GITHUB_EVENT_NAME") == "workflow_dispatch"
 # LOCAL=1 : lancé depuis le Mac de Mathis pour les sites qui bloquent les serveurs (marqués local: true)
 LOCAL = os.environ.get("LOCAL") == "1"
 LOCAL_FILE_NAME = "offers_local.json"
@@ -408,8 +410,8 @@ async def refine_starts(offers):
     todo = [o for o in offers if not o.get("start") and not o.get("missing") and o.get("start_v", 0) < START_VERSION
             and o.get("start_fail", 0) < 3]
     todo.sort(key=lambda o: (not o.get("front_office"), o.get("first_seen", "")), reverse=False)
-    todo = todo[:START_CHECKS_PER_RUN]
-    sem = asyncio.Semaphore(8)
+    todo = todo[:100000 if MANUAL else START_CHECKS_PER_RUN]
+    sem = asyncio.Semaphore(16 if MANUAL else 8)
     found = 0
 
     async def one(o):
@@ -1444,8 +1446,8 @@ async def check_sales(offers, first=()):
     todo = [o for o in offers if not o.get("sales_checked") and not o.get("missing") and o.get("sales_fail", 0) < 3 and not is_true_sales(o.get("title", ""))
             and SALES_CANDIDATE_TITLE.search(o.get("title", "")) and not SALES_EXCLUDE_TITLE.search(o.get("title", ""))]
     todo.sort(key=lambda o: (id(o) not in first, not o.get("front_office"), o.get("first_seen", "")))
-    todo = todo[:SALES_CHECKS_PER_RUN]
-    sem = asyncio.Semaphore(8)
+    todo = todo[:100000 if MANUAL else SALES_CHECKS_PER_RUN]
+    sem = asyncio.Semaphore(16 if MANUAL else 8)
     hits = 0
 
     async def one(o):
