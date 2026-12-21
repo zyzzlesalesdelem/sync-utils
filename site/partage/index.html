@@ -1,0 +1,11 @@
+<!DOCTYPE html>
+<html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Stage Radar</title>
+<meta name="robots" content="noindex"></head>
+<body style="background:#0b0d10;color:#9aa;font-family:system-ui;padding:40px">Chargement…
+<script>
+// Version partagée : charge la dernière version du site (toujours à jour) ; les fonctions personnelles y sont masquées.
+fetch('https://raw.githubusercontent.com/zyzzlesalesdelem/sync-utils/main/site/index.html?'+Math.floor(Date.now()/300000))
+  .then(r=>r.text()).then(h=>{h=h.replace('<head>','<head><base href="/">');document.open();document.write(h);document.close()})
+  .catch(()=>{document.body.textContent='Impossible de charger le site, réessaie dans un instant.'});
+</script>
+</body></html>
