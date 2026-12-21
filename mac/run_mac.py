@@ -18,7 +18,8 @@ HOME = Path.home() / ".sync-utils"
 WORK = HOME / "work"
 TOKEN = (HOME / "token").read_text().strip()
 STATE = HOME / "last_ok"
-EVERY_H = 0.75
+EVERY_H = 0.4  # un passage toutes les ~30 min au plus
+PLIST = Path.home() / "Library/LaunchAgents/com.sync-utils.mac.plist"
 
 
 def gh(path, data=None, method=None):
@@ -33,6 +34,20 @@ def gh(path, data=None, method=None):
 def raw(path):
     with urllib.request.urlopen(f"https://raw.githubusercontent.com/{REPO}/main/{path}?t={int(time.time())}", timeout=60) as r:
         return r.read()
+
+
+def tune_launchd():
+    """Passe le lancement automatique du Mac de 1 h à 30 min (une seule fois)."""
+    try:
+        t = PLIST.read_text()
+        if "<key>StartInterval</key><integer>3600</integer>" not in t:
+            return
+        PLIST.write_text(t.replace("<key>StartInterval</key><integer>3600</integer>", "<key>StartInterval</key><integer>1800</integer>"))
+        subprocess.Popen(["/bin/sh", "-c", f"sleep 20; launchctl unload '{PLIST}'; launchctl load '{PLIST}'"],
+                         start_new_session=True, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+        print("Lancement automatique passé à toutes les 30 min.")
+    except Exception as e:
+        print("Réglage launchd ignoré :", e)
 
 
 def main():
@@ -73,6 +88,7 @@ def main():
     gh(f"contents/{path}", body, method="PUT")
     STATE.write_text(time.strftime("%Y-%m-%d %H:%M"))
     print("Envoyé sur GitHub.")
+    tune_launchd()
 
 
 if __name__ == "__main__":
