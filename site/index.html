@@ -90,6 +90,8 @@ label.f{display:flex;flex-direction:column;gap:7px;font-size:13.5px;color:#c9ced
 .seen{font-size:12px;color:var(--muted);white-space:nowrap}
 .tag.st{color:#9fc3ff;border-color:rgba(159,195,255,.35)}
 .tag.du{color:#ffd28a;border-color:rgba(255,210,138,.35)}
+.shared #bAlerts,.shared #bSettings,.shared label:has(#tCesure),.shared .perso{display:none!important}
+.shared .brand::after{content:"partagé";margin-left:8px;font-size:11px;font-weight:700;opacity:.6;border:1px solid var(--line2);border-radius:999px;padding:2px 8px}
 .atouts{margin:0;padding-left:18px}.atouts li{margin:2px 0}.kw{opacity:.75;font-size:.92em;margin-top:4px}
 .letterbox{margin:12px 0;display:flex;flex-direction:column;gap:8px}.ltxt{width:100%;box-sizing:border-box;background:#000;color:inherit;border:1px solid var(--line2);border-radius:10px;padding:10px;font:inherit;font-size:14px;line-height:1.45}
 .tag.lg{color:var(--red);border-color:rgba(255,107,107,.5)}
@@ -290,6 +292,9 @@ code{background:var(--card2);border:1px solid var(--line2);border-radius:6px;pad
   <table><thead><tr><th>Société</th><th>Offres</th><th>Principales divisions</th><th>Source</th></tr></thead><tbody id="cosBody"></tbody></table></div></div>
 
 <script>
+// version partagée (/partage/) : sans tes réglages, notifications, synchro ni conseils personnels
+const SHARED=location.pathname.startsWith('/partage');
+if(SHARED)document.documentElement.classList.add('shared');
 const $=id=>document.getElementById(id);
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const store={get(k,d){try{return JSON.parse(localStorage.getItem('sr_'+k))??d}catch(e){return d}},set(k,v){try{localStorage.setItem('sr_'+k,JSON.stringify(v))}catch(e){}}};
@@ -429,7 +434,7 @@ function showDetail(id,open=true){
       <dt>Sales ?</dt><dd>${o.ai.sales?'✅ oui, vrai poste de sales':'non (selon la lecture de l’annonce)'}</dd>`:''}
       <dt>Date limite</dt><dd>${o.deadline?esc(new Date(o.deadline+'T12:00:00').toLocaleDateString('fr-FR',{day:'numeric',month:'long',year:'numeric'}))+(dlLeft(o)>=0?` (dans ${dlLeft(o)} j)`:' (passée)'):'non indiquée'}</dd>
       <dt>En ligne</dt><dd>${lifeInfo(o)}</dd>
-      ${o.ai&&(o.ai.atouts||[]).length?`<dt>À mettre en avant</dt><dd><ul class="atouts">${o.ai.atouts.map(a=>`<li>${esc(a)}</li>`).join('')}</ul>${(o.ai.mots_cles||[]).length?`<div class="kw">Mots-clés à reprendre : ${o.ai.mots_cles.map(esc).join(' · ')}</div>`:''}</dd>`:''}
+      ${!SHARED&&o.ai&&(o.ai.atouts||[]).length?`<dt>À mettre en avant</dt><dd><ul class="atouts">${o.ai.atouts.map(a=>`<li>${esc(a)}</li>`).join('')}</ul>${(o.ai.mots_cles||[]).length?`<div class="kw">Mots-clés à reprendre : ${o.ai.mots_cles.map(esc).join(' · ')}</div>`:''}</dd>`:''}
     </dl>
     <div class="d-actions">
       <button class="btn" data-fav="${o.id}"><svg class="ico" ${favs.has(o.id)?'style="fill:var(--warn);color:var(--warn)"':''}><use href="#i-star"/></svg>Favori</button>
@@ -608,7 +613,7 @@ function applyState(M){favT=M.favT;favs=new Set(Object.keys(favT).filter(k=>favT
 let syncBusy=false,syncAgain=false,syncTm;
 function syncSoon(){clearTimeout(syncTm);syncTm=setTimeout(syncNow,3000)}
 function syncMsg(t){const e=$('syncState');if(e)e.textContent=t}
-async function syncNow(){
+async function syncNow(){if(SHARED)return;
   const tok=store.get('ghtoken','');if(!tok){syncMsg('Synchro inactive : ajoute ta clé GitHub ci-dessus.');return}
   if(syncBusy){syncAgain=true;return}syncBusy=true;
   const H={Authorization:'Bearer '+tok,Accept:'application/vnd.github+json'};
@@ -632,7 +637,7 @@ async function syncNow(){
 }
 document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible'&&D)syncNow()});
 setInterval(()=>{if(document.visibilityState==='visible'&&D)syncNow()},180000);
-async function syncAlerts(){
+async function syncAlerts(){if(SHARED)return;
   const tok=store.get('ghtoken','');if(!tok)return false;
   const H={Authorization:'Bearer '+tok,Accept:'application/vnd.github+json'};
   const body={companies:follows.companies,filters:follows.filters.map(f=>({name:f.name,s:f.s})),all_fo:!!settings.allFO,sales_only:settings.salesOnly!==false,tracked:trackedIds(),updated:new Date().toISOString()};
@@ -705,7 +710,7 @@ document.addEventListener('visibilitychange',()=>{if(!document.hidden)refreshDat
   let cached=await cacheGet();
   try{D=cached||await loadFresh()}catch(e){$('list').innerHTML='<div class="empty">Pas encore de données : lance le robot une première fois dans GitHub (onglet Actions).</div>';$('maj').textContent='Pas de données';return}
   if(!cached)cachePut(D);
-  if(!follows.companies.length&&!follows.filters.length){try{const A=await(await fetch('https://raw.githubusercontent.com/zyzzlesalesdelem/sync-utils/main/site/alerts.json?'+Date.now())).json();follows={companies:A.companies||[],filters:A.filters||[]};settings.allFO=!!A.all_fo;store.set('follows',follows);store.set('settings',settings)}catch(e){}}
+  if(!SHARED&&!follows.companies.length&&!follows.filters.length){try{const A=await(await fetch('https://raw.githubusercontent.com/zyzzlesalesdelem/sync-utils/main/site/alerts.json?'+Date.now())).json();follows={companies:A.companies||[],filters:A.filters||[]};settings.allFO=!!A.all_fo;store.set('follows',follows);store.set('settings',settings)}catch(e){}}
   applyData();
   store.set('lastVisit',Date.now());
   if(cached)setTimeout(refreshData,50);
