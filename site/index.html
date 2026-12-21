@@ -217,6 +217,7 @@ code{background:var(--card2);border:1px solid var(--line2);border-radius:6px;pad
       </div>
       <div class="grid2">
         <label class="f">Poste<div class="sel"><select id="fRole"><option value="">Tous</option></select></div></label>
+        <label class="f">Langue de l’offre<div class="sel"><select id="fLang"><option value="">Toutes</option><option value="fr">Français</option><option value="en">Anglais</option></select></div></label>
         <label class="f">Début du stage<div class="sel"><select id="fStart"><option value="">Peu importe</option></select></div></label>
         <label class="f">Ville<div class="sel"><select id="fCity"><option value="">Toutes</option></select></div></label>
         <label class="f">Division<div class="sel"><select id="fDiv"><option value="">Toutes</option></select></div></label>
@@ -231,6 +232,7 @@ code{background:var(--card2);border:1px solid var(--line2);border-radius:6px;pad
         <label class="tog"><input type="checkbox" id="tFav"><span></span>Favoris</label>
         <label class="tog"><input type="checkbox" id="tNew"><span></span>Nouvelles</label>
         <label class="tog"><input type="checkbox" id="tUnread"><span></span>Non lues</label>
+        <label class="tog"><input type="checkbox" id="tSales"><span></span>Sales uniquement</label>
         <div class="sel" style="width:auto"><select id="views" class="btn" style="padding-right:34px"><option value="">Vues</option></select></div>
         <button class="btn icon" id="saveView" title="Enregistrer ces filtres comme vue"><svg class="ico"><use href="#i-bookmark"/></svg></button>
         <button class="btn" id="followFilters"><svg class="ico"><use href="#i-bell"/></svg>Suivre ces filtres</button>
@@ -262,9 +264,10 @@ code{background:var(--card2);border:1px solid var(--line2);border-radius:6px;pad
 <div class="modal" id="mSettings"><div class="box set"><button class="btn icon x" data-close>✕</button><h2>Réglages</h2>
   <p id="robotInfo"></p>
   <h3>Notifications sur ton téléphone</h3>
-  <p>Dès que le robot repère une nouvelle offre qui correspond à une de tes alertes (société suivie ou « Suivre ces filtres »), tu reçois une notification ; un appui ouvre l'offre.</p>
+  <p>Dès que le robot repère une nouvelle offre de <b>sales</b> (sales, assistant sales, sales-trader, vente… quel que soit le desk), tu reçois une notification ; un appui ouvre l'offre. Les postes de trader, structureur, quant ou les offres seulement « commodities » ne sont pas notifiés : tu les retrouves sur le site.</p>
   <ol><li>Installe l'appli gratuite <b>ntfy</b> (App Store / Play Store).</li><li>Dans ntfy : <b>+</b> → abonne-toi au code que Claude t'a donné.</li><li>Ajoute ta clé GitHub ci-dessous pour que tes alertes soient envoyées au robot.</li></ol>
-  <label class="rowb"><input type="checkbox" id="sAllFO"> Me notifier aussi de <b>toutes</b> les nouvelles offres front office</label>
+  <label class="rowb"><input type="checkbox" id="sSalesOnly"> Notifier <b>uniquement</b> les postes de sales (recommandé)</label>
+  <label class="rowb"><input type="checkbox" id="sAllFO"> Si décoché ci-dessus : me notifier aussi de <b>toutes</b> les nouvelles offres front office</label>
   <h3>Clé GitHub (pour envoyer tes alertes au robot)</h3>
   <p>Gardée uniquement dans ce navigateur. Clé « fine-grained », dépôt sync-utils, permission Contents : Read and write.</p>
   <input type="password" id="sToken" placeholder="github_pat_…" autocomplete="off">
@@ -288,8 +291,8 @@ let D={offers:[],status:[]}, META={}, page=1, selected=null;
 let readSet=new Set(store.get('read',[])), favT=store.get('favT',{}), appDel=store.get('appDel',{}), favSnap=store.get('favSnap',{}), goneSeen=new Set(store.get('goneSeen',[])), favs=new Set(store.get('favs',[])), apps=store.get('apps',{}), follows=store.get('follows',{companies:[],filters:[]}), views=store.get('views',[]);
 const lastVisit=store.get('lastVisit',0);
 const STATUSES=['À postuler','Postulé','Tests en ligne','Entretien','Offre reçue','Refusé'];
-const FIELDS=['q','fCo','fMetier','fStruct','fRole','fStart','fCity','fDiv','fProg','fYear','fSort'];
-const TOGS=['tFO','tFav','tNew','tUnread'];
+const FIELDS=['q','fCo','fMetier','fStruct','fRole','fLang','fStart','fCity','fDiv','fProg','fYear','fSort'];
+const TOGS=['tFO','tFav','tNew','tUnread','tSales'];
 
 function ago(iso){if(!iso)return'';const m=(Date.now()-new Date(iso))/6e4;if(m<60)return`il y a ${Math.max(1,Math.round(m))} min`;const h=m/60;if(h<24)return`il y a ${Math.round(h)} h`;const d=h/24;if(d<30)return`il y a ${Math.round(d)} j`;return`il y a ${Math.round(d/30)} mois`}
 function fdate(iso){return iso?new Date(iso).toLocaleDateString('fr-FR',{day:'numeric',month:'short'}):''}
@@ -328,6 +331,8 @@ function match(o,s){
   if(s.tFav&&!favs.has(o.id))return false;
   if(s.tNew&&!isNew(o))return false;
   if(s.tUnread&&readSet.has(o.id))return false;
+  if(s.tSales&&!isSales(o))return false;
+  if(s.fLang&&langOf(o)!==s.fLang)return false;
   if(s.fSort==='24h'&&age(o)>DAY)return false;
   if(s.fSort==='7d'&&age(o)>7*DAY)return false;
   if(s.fSort==='30d'&&age(o)>30*DAY)return false;
@@ -365,6 +370,17 @@ function render(){
   if(!selected&&rows[0]&&innerWidth>1150)showDetail(rows[0].id,false);
 }
 
+const SALES_RE=/\bsales\b|\bsalesperson\b|\bsales-?trad|\bventes?\b|\bvendeu(?:r|se)s?\b/i;
+const NOT_SALES_RE=/salesforce|pre-?sales|presales|sales tax|sales operations|sales ops\b|sales engineer|inside sales|sales enablement|sales excellence|sales planning|after[- ]sales|sales admin|points? de vente|ventes? (en )?magasin|vente à distance|conseill\w* de vente|h[ôo]te\w* de vente|administration des ventes|\badv\b|force de vente|sales analytics|avant-vente|\bquant|\bstrats\b/i;
+function isSales(o){return SALES_RE.test(o.title||'')&&!NOT_SALES_RE.test(o.title||'')}
+const LANG_CACHE={};
+function langOf(o){if(o.id in LANG_CACHE)return LANG_CACHE[o.id];const t=' '+(o.title||'').toLowerCase()+' ';let l;
+  if(/praktik|werkstud|m\/w\/d|w\/m\/d|\bim bereich\b|\bfür\b|becari|prácticas|tirocin|stagista|\bstagiair\b|\(m\/v\)/.test(t))l='autre';
+  else{const fr=(t.match(/[éèêàùçô]|\bstage\b|\bstagiaire|alternan|\bh\/f\b|\bf\/h\b|\bchargée?\b|\bassistante?\b|\banalyste\b|\bgestion\b|\bmarchés\b|\bvente|\bconseill|\bd'|\bde la\b|\bdes\b|\bdu\b|\bau sein\b|\bet\b|\ben\b|\bmois\b/g)||[]).length;
+    const en=(t.match(/\bintern\b|\binternship|\banalyst\b|\bsummer\b|\bprogram|\bthe\b|\band\b|\bof\b|\bfor\b|\bwith\b|\bteam\b|\bassociate\b|\bgraduate\b|\bmonths\b|\boff-cycle\b|\bspring\b/g)||[]).length;
+    l=fr>en?'fr':'en'}
+  return LANG_CACHE[o.id]=l}
+function liUrl(q){return 'https://www.linkedin.com/search/results/people/?keywords='+encodeURIComponent(q)+'&origin=GLOBAL_SEARCH_HEADER'}
 function saveRead(){store.set('read',[...readSet]);syncSoon()}
 function showDetail(id,open=true){
   const o=D.offers.find(x=>x.id===id);if(!o)return;selected=id;
@@ -386,6 +402,10 @@ function showDetail(id,open=true){
       <button class="btn" data-fav="${o.id}"><svg class="ico" ${favs.has(o.id)?'style="fill:var(--warn);color:var(--warn)"':''}><use href="#i-star"/></svg>Favori</button>
       <a class="btn primary" href="${esc(o.url)}" target="_blank" rel="noopener"><svg class="ico"><use href="#i-ext"/></svg>Voir l'offre</a>
       <button class="btn" data-follow="${esc(o.company)}"><svg class="ico"><use href="#i-bell"/></svg>${followed?'Suivi':'Suivre'} ${esc(abbr(o.company))}</button>
+    </div>
+    <div class="d-actions">
+      <a class="btn" href="${liUrl('emlyon '+o.company)}" target="_blank" rel="noopener" title="Recherche LinkedIn : profils qui mentionnent emlyon et ${esc(o.company)}">👥 Anciens emlyon chez ${esc(abbr(o.company))}</a>
+      <a class="btn" href="${liUrl('emlyon '+o.company+' sales')}" target="_blank" rel="noopener">👥 … en sales</a>
     </div>
     ${appBox(o.id)}
     ${m.careers?`<a class="d-link" href="${esc(m.careers)}" target="_blank" rel="noopener">Site carrière</a>`:''}
@@ -512,7 +532,7 @@ $('bApps').onclick=()=>{renderApps();$('mApps').classList.add('open')};
 $('appExport').onclick=exportApps;
 $('bAlerts').onclick=()=>{renderAlerts();$('mAlerts').classList.add('open')};
 const REPO='zyzzlesalesdelem/sync-utils';
-let settings=store.get('settings',{allFO:false});
+let settings=store.get('settings',{allFO:false});if(settings.salesOnly===undefined)settings.salesOnly=true;
 function setStatus(t,ok){$('sStatus').innerHTML=t?`<span class="${ok?'ok':'ko'}">${esc(t)}</span>`:''}
 function trackedIds(){return[...new Set([...favs,...Object.keys(apps).filter(k=>apps[k].st!=='Refusé')])]}
 let syncT;function syncTracked(){clearTimeout(syncT);syncT=setTimeout(()=>{if(store.get('ghtoken',''))syncAlerts()},4000)}
@@ -580,7 +600,7 @@ setInterval(()=>{if(document.visibilityState==='visible'&&D)syncNow()},180000);
 async function syncAlerts(){
   const tok=store.get('ghtoken','');if(!tok)return false;
   const H={Authorization:'Bearer '+tok,Accept:'application/vnd.github+json'};
-  const body={companies:follows.companies,filters:follows.filters.map(f=>({name:f.name,s:f.s})),all_fo:!!settings.allFO,tracked:trackedIds(),updated:new Date().toISOString()};
+  const body={companies:follows.companies,filters:follows.filters.map(f=>({name:f.name,s:f.s})),all_fo:!!settings.allFO,sales_only:settings.salesOnly!==false,tracked:trackedIds(),updated:new Date().toISOString()};
   try{
     const url=`https://api.github.com/repos/${REPO}/contents/site/alerts.json`;
     let sha;const g=await fetch(url+'?ref=main',{headers:H,cache:'no-store'});if(g.ok)sha=(await g.json()).sha;else if(g.status!==404)throw new Error('clé refusée ('+g.status+')');
@@ -591,10 +611,11 @@ async function syncAlerts(){
   }catch(e){setStatus('Échec : '+e.message,false);return false}
 }
 function renderSync(){const t=store.get('lastSync',0),tok=store.get('ghtoken','');$('syncInfo').textContent=tok?(t?'Alertes synchronisées '+ago(new Date(t).toISOString())+'.':'Pas encore synchronisées.'):'Ajoute ta clé GitHub dans Réglages pour activer les notifications.'}
-$('bSettings').onclick=()=>{$('sToken').value=store.get('ghtoken','');$('sAllFO').checked=!!settings.allFO;setStatus('');
+$('bSettings').onclick=()=>{$('sToken').value=store.get('ghtoken','');$('sAllFO').checked=!!settings.allFO;$('sSalesOnly').checked=settings.salesOnly!==false;setStatus('');
   $('robotInfo').textContent='Le robot passe toutes les 15 min de 7h à 23h (sites lourds toutes les 2 h). Dernière mise à jour : '+(D.updated?ago(D.updated):'—')+'.';$('mSettings').classList.add('open')};
 $('sSave').onclick=async()=>{store.set('ghtoken',$('sToken').value.trim());setStatus('Envoi…',true);await syncAlerts();syncNow()};
 $('sAllFO').onchange=()=>{settings.allFO=$('sAllFO').checked;store.set('settings',settings);syncAlerts()};
+$('sSalesOnly').onchange=()=>{settings.salesOnly=$('sSalesOnly').checked;store.set('settings',settings);syncAlerts()};
 $('sExport').onclick=()=>{const d={favs:[...favs],apps,follows,views,settings};const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([JSON.stringify(d)],{type:'application/json'}));a.download='stage-radar-sauvegarde.json';a.click()};
 $('sImport').onclick=()=>{const i=document.createElement('input');i.type='file';i.accept='.json';i.onchange=async()=>{try{const d=JSON.parse(await i.files[0].text());favs=new Set(d.favs||[]);apps=d.apps||{};follows=d.follows||{companies:[],filters:[]};views=d.views||[];settings=d.settings||settings;
   store.set('favs',[...favs]);store.set('apps',apps);store.set('follows',follows);syncAlerts();store.set('views',views);store.set('settings',settings);renderViews();renderAlerts();render();syncAlerts();setStatus('Importé ✓',true)}catch(e){setStatus('Fichier invalide',false)}};i.click()};
