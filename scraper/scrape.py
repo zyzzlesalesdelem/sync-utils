@@ -26,6 +26,7 @@ SOURCES_FILE = ROOT / "scraper" / "sources.yaml"
 OFFERS_FILE = ROOT / "site" / "offers.json"
 UA = "Mozilla/5.0 (compatible; StageRadar/1.0; suivi personnel d'offres de stage)"
 MISSING_RUNS_BEFORE_REMOVAL = 3
+LIFE = {}
 NOW = datetime.now(timezone.utc)
 # passage complet (sites ouverts dans un navigateur) seulement 3 fois par jour, sinon passage rapide (API)
 FULL = os.environ.get("FULL", "1") == "1"
@@ -547,7 +548,7 @@ def find_langs(desc, title=""):
 
 
 START_CHECKS_PER_RUN = 500
-DETAIL_VERSION = 1
+DETAIL_VERSION = 2
 START_VERSION = 4
 
 
@@ -598,6 +599,13 @@ async def refine_starts(offers):
                 d, m = find_duration(o.get("title", ""), desc)
                 if d:
                     o["duration"], o["dur_m"] = d, m
+                if not o.get("deadline"):
+                    m = DEADLINE_RE.search(desc or "")
+                    if m:
+                        try:
+                            o["deadline"] = datetime(int(m.group(3)), int(m.group(2)), int(m.group(1))).strftime("%Y-%m-%d")
+                        except ValueError:
+                            pass
                 langs = find_langs(desc, o.get("title", ""))
                 if langs:
                     o["langs"] = langs
@@ -1408,7 +1416,7 @@ async def run() -> int:
         for o in (o for v in results.values() for o in v):  # ce qu'on sait déjà de l'offre (date de début, sales…)
             p = old.get(o["id"]) or {}
             for k in ("date_tries", "date_src", "page_checked", "page_role", "page_start", "sales_checked", "sales_page",
-                      "start_v", "start_src", "start_fail", "sales_fail", "detail_v", "duration", "dur_m", "langs", "page_city", "city_checked"):
+                      "start_v", "start_src", "start_fail", "sales_fail", "detail_v", "duration", "dur_m", "langs", "page_city", "city_checked", "ai", "ai_v", "ai_fail", "deadline", "dl_notified"):
                 if p.get(k) and not o.get(k):
                     o[k] = p[k]
         await enrich_dates([o for v in results.values() for o in v])
@@ -1435,7 +1443,7 @@ async def run() -> int:
             o["first_seen"] = p["first_seen"] if p else now
             o["published"] = o["published"] or (p or {}).get("published")
             if p:
-                for k in ("date_tries", "date_src", "page_checked", "page_role", "page_start", "sales_checked", "sales_page", "start_v", "start_src", "start_fail", "sales_fail", "detail_v", "duration", "dur_m", "langs", "page_city", "city_checked"):
+                for k in ("date_tries", "date_src", "page_checked", "page_role", "page_start", "sales_checked", "sales_page", "start_v", "start_src", "start_fail", "sales_fail", "detail_v", "duration", "dur_m", "langs", "page_city", "city_checked", "ai", "ai_v", "ai_fail", "deadline", "dl_notified"):
                     if p.get(k):
                         o[k] = p[k]
             # offre déjà en ligne au tout premier passage sur cette société : on ne connaît pas sa vraie date
@@ -1455,12 +1463,27 @@ async def run() -> int:
             o.setdefault("gone_since", now)
             if o["missing"] == 2:  # absente deux passages de suite : on considère qu'elle a été retirée
                 gone.append(o)
+                start = o.get("published") or (None if o.get("baseline") else o.get("first_seen"))
+                if start:
+                    try:
+                        d = (datetime.fromisoformat(o["gone_since"]) - datetime.fromisoformat(start)).days
+                        if 0 <= d <= 365:
+                            LIFE.setdefault(o["company"], []).append(d)
+                    except Exception:
+                        pass
             if o["missing"] >= MISSING_RUNS_BEFORE_REMOVAL:
                 continue
         offers.append(o)
     await enrich_dates(offers)
     await check_sales(offers, first=new)
     await refine_starts(offers)
+    await ai_enrich(offers, new)
+    for o in offers:
+        a = o.get("ai") or {}
+        if a.get("sales"):
+            o["role"] = "Sales"
+        if o.get("published") and o.get("first_seen") and o["published"] > o["first_seen"] and not o.get("baseline"):
+            o["published"] = o["first_seen"]  # une offre ne peut pas être publiée après qu'on l'a repérée
     offers.sort(key=lambda o: o.get("published") or "", reverse=True)
 
     if only:
@@ -1472,10 +1495,17 @@ async def run() -> int:
         s.update(meta.get(s["company"], {}))
     status.sort(key=lambda s: s["company"])
     newly_broken = track_health(status, prev.get("status", []), now)
+    prev_life = {p["company"]: p.get("life", []) for p in prev.get("status", [])}
+    for s in status:  # durée de vie des offres de chaque société (en jours), 40 dernières valeurs
+        life = (prev_life.get(s["company"], []) + LIFE.get(s["company"], []))[-40:]
+        if life:
+            s["life"] = life
     try:
         mac_updated = json.loads(local_file.read_text(encoding="utf-8")).get("updated")
     except Exception:
         mac_updated = None
+    if old:
+        notify_deadlines(offers)  # avant l'enregistrement, pour ne prévenir qu'une fois
     OFFERS_FILE.parent.mkdir(parents=True, exist_ok=True)
     OFFERS_FILE.write_text(json.dumps({"updated": now, "mac_updated": mac_updated, "status": status, "offers": offers},
                                       ensure_ascii=False, separators=(",", ":")), encoding="utf-8")
@@ -1485,6 +1515,118 @@ async def run() -> int:
         notify_gone(gone)
         notify_broken(newly_broken)
     return 0
+
+
+# --- lecture des offres par une IA (GitHub Models, gratuit avec le jeton du dépôt) ------------------------------
+AI_URL = "https://models.github.ai/inference/chat/completions"
+AI_MODEL = os.environ.get("AI_MODEL", "openai/gpt-4.1-mini")
+AI_VERSION = 1
+AI_BATCH = 6
+AI_REQ_PER_RUN = 60 if os.environ.get("GITHUB_EVENT_NAME") == "workflow_dispatch" else (12 if FULL else 3)
+PROFILE = os.environ.get("STAGE_PROFILE", "").strip()  # ton profil : secret GitHub, jamais écrit dans le dépôt public
+AI_SYSTEM = ("Tu analyses des offres de stage en finance pour un étudiant. Pour CHAQUE offre, réponds en JSON strict. "
+             "« sales » = true seulement si le poste est réellement un poste de vente / relation client en salle des marchés ou "
+             "en distribution de produits financiers (sales, assistant sales, sales-trader, sales produits structurés, coverage "
+             "investisseurs) ; false pour trading pur, structuration, quant, recherche, risque, opérations, M&A, banque privée, etc. "
+             "Champs : id, sales (bool), poste (5 mots max, en français), desk (ex. FX, Taux, Crédit, Actions, Dérivés actions, "
+             "Matières premières, Multi-actifs, Gestion d'actifs, ou « - »), clients (Institutionnels, Corporates, Particuliers, "
+             "Interne, ou « - »), niveau (ex. « Bac+5, césure ou fin d'études »), resume (une phrase de 25 mots max, en français), "
+             + ("atouts (2 ou 3 points concrets du profil de l'étudiant à mettre en avant pour CE poste, 12 mots max chacun), " if PROFILE else "atouts ([]), ") +
+             "mots_cles (3 à 5 mots-clés de l'annonce à reprendre dans la lettre), deadline (date limite de candidature AAAA-MM-JJ "
+             "si l'annonce en donne une, sinon null). " + ("Profil de l'étudiant : " + PROFILE if PROFILE else "") +
+             " Réponds uniquement : {\"offres\": [ ... ]}.")
+
+
+def ai_call(messages, max_tokens=2500):
+    tok = os.environ.get("GITHUB_TOKEN")
+    if not tok:
+        raise RuntimeError("pas de jeton")
+    body = json.dumps({"model": AI_MODEL, "messages": messages, "temperature": 0.1, "max_tokens": max_tokens,
+                       "response_format": {"type": "json_object"}}).encode()
+    req = urllib.request.Request(AI_URL, data=body, method="POST", headers={
+        "Authorization": f"Bearer {tok}", "Content-Type": "application/json", "Accept": "application/json"})
+    with urllib.request.urlopen(req, timeout=90) as r:
+        d = json.load(r)
+    return json.loads(d["choices"][0]["message"]["content"])
+
+
+async def ai_enrich(offers, new=()):
+    """Fiche IA pour chaque offre (une fois) : vrai poste, desk, clients, niveau, résumé, atouts à mettre en avant, date limite."""
+    if not os.environ.get("GITHUB_TOKEN"):
+        print("IA : pas de jeton, étape sautée")
+        return
+    tracked = tracked_ids()
+    newids = {id(o) for o in new}
+    todo = [o for o in offers if not o.get("missing") and o.get("ai_v", 0) < AI_VERSION and o.get("ai_fail", 0) < 2]
+    todo.sort(key=lambda o: (id(o) not in newids, o["id"] not in tracked, not is_sales_offer(o),
+                             not o.get("front_office"), o.get("first_seen", "")))
+    todo = todo[:AI_REQ_PER_RUN * AI_BATCH]
+    if not todo:
+        return
+    sem = asyncio.Semaphore(16)
+
+    async def text(o):
+        async with sem:
+            try:
+                desc, _ = await asyncio.wait_for(asyncio.to_thread(detail_text, o), 25)
+            except Exception:
+                desc = ""
+            return (desc or "")[:2600]
+    texts = await asyncio.gather(*(text(o) for o in todo))
+    done = calls = 0
+    for i in range(0, len(todo), AI_BATCH):
+        chunk = list(zip(todo[i:i + AI_BATCH], texts[i:i + AI_BATCH]))
+        payload = "\n\n".join(f"### id={o['id']}\nSociété : {o['company']}\nIntitulé : {o['title']}\nLieu : {o.get('city', '')}\n"
+                              f"Annonce : {t or '(texte indisponible : se baser sur l intitulé)'}" for o, t in chunk)
+        try:
+            res = await asyncio.to_thread(ai_call, [{"role": "system", "content": AI_SYSTEM}, {"role": "user", "content": payload}])
+            calls += 1
+        except urllib.error.HTTPError as e:
+            print(f"IA : arrêt ({e.code}) après {calls} appels")
+            break
+        except Exception as e:
+            print(f"IA : erreur {str(e)[:80]}")
+            for o, _ in chunk:
+                o["ai_fail"] = o.get("ai_fail", 0) + 1
+            continue
+        got = {str(r.get("id")): r for r in (res.get("offres") or []) if isinstance(r, dict)}
+        for o, _ in chunk:
+            r = got.get(o["id"])
+            if not r:
+                o["ai_fail"] = o.get("ai_fail", 0) + 1
+                continue
+            o["ai"] = {k: r.get(k) for k in ("sales", "poste", "desk", "clients", "niveau", "resume", "atouts", "mots_cles")}
+            o["ai"]["sales"] = bool(r.get("sales"))
+            dl = str(r.get("deadline") or "")
+            if re.fullmatch(r"20\d\d-\d\d-\d\d", dl):
+                o["deadline"] = dl
+            o["ai_v"] = AI_VERSION
+            done += 1
+    print(f"IA : {done} offres lues en {calls} appels")
+
+
+DEADLINE_RE = re.compile(r"(?:date limite(?: de candidature)?|deadline|closing date|apply by|application deadline|candidatures? (?:jusqu'au|avant le)|"
+                         r"bewerbungsschluss|scadenza)\D{0,25}?(\d{1,2})[/.-](\d{1,2})[/.-](20\d\d)", re.I)
+
+
+def notify_deadlines(offers):
+    """Offre suivie dont la date limite approche (3 jours) : une notification, une seule fois."""
+    ids = tracked_ids()
+    n = 0
+    for o in offers:
+        dl = o.get("deadline")
+        if not dl or o["id"] not in ids or o.get("dl_notified") or o.get("missing"):
+            continue
+        try:
+            days = (datetime.fromisoformat(dl).replace(tzinfo=timezone.utc) - NOW).days
+        except Exception:
+            continue
+        if 0 <= days <= 3:
+            ntfy(f"Date limite dans {days} j : {o['title']}", f"{o['company']} · {o.get('city') or ''}\nCandidatures jusqu'au "
+                 f"{datetime.fromisoformat(dl).strftime('%d/%m/%Y')}.", click=o["url"], tags="hourglass")
+            o["dl_notified"] = iso(NOW)
+            n += 1
+    print(f"Rappels de date limite : {n}")
 
 
 def mac_idle():
@@ -1625,6 +1767,9 @@ def sales_from_text(txt):
 
 
 def is_sales_offer(o):
+    a = o.get("ai")
+    if a and "sales" in a:  # l'IA a lu l'annonce : c'est elle qui tranche
+        return bool(a["sales"])
     return is_true_sales(o.get("title", "")) or bool(o.get("sales_page"))
 
 
@@ -1688,10 +1833,10 @@ def notify(new):
         if o.get("baseline"):
             continue
         if al.get("sales_only", True):  # réglage par défaut : uniquement les vrais postes de sales
-            if is_true_sales(o["title"]):
-                sel.append((o, "poste de sales"))
-            elif o.get("sales_page"):
-                sel.append((o, "sales (lu dans le texte de l'offre)"))
+            if is_sales_offer(o):
+                a = o.get("ai") or {}
+                why = "poste de sales" + (f" · {a.get('desk')}" if a.get("desk") and a.get("desk") != "-" else "")
+                sel.append((o, why))
             continue
         why = None
         if o["company"] in al.get("companies", []):
