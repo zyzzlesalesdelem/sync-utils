@@ -565,7 +565,7 @@ async def refine_starts(offers):
                  or (o.get("city") == "Non précisée" and not o.get("city_checked")))]
     todo.sort(key=lambda o: (not o.get("front_office"), o.get("first_seen", "")), reverse=False)
     todo = todo[:100000 if MANUAL else START_CHECKS_PER_RUN]
-    sem = asyncio.Semaphore(16 if MANUAL else 8)
+    sem = asyncio.Semaphore(16)
     found = 0
 
     async def one(o):
@@ -1625,7 +1625,7 @@ async def check_sales(offers, first=()):
             and SALES_CANDIDATE_TITLE.search(o.get("title", "")) and not SALES_EXCLUDE_TITLE.search(o.get("title", ""))]
     todo.sort(key=lambda o: (id(o) not in first, not o.get("front_office"), o.get("first_seen", "")))
     todo = todo[:100000 if MANUAL else SALES_CHECKS_PER_RUN]
-    sem = asyncio.Semaphore(16 if MANUAL else 8)
+    sem = asyncio.Semaphore(16)
     hits = 0
 
     async def one(o):
