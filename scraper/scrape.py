@@ -117,6 +117,7 @@ _CTX = (r"(?:start(?:ing|s)?(?: date)?|date de d[ée]but|d[ée]but(?: du stage| 
         r"inizio|a partire da|fecha de inicio|incorporaci[óo]n|a partir de)")
 START_CTX_RE = re.compile(_CTX + r"[^.\n<]{0,35}?\b(" + _MON + r")\.?(?:\s*[-–/àa]\s*(?:" + _MON + r")\.?)?\s*(?:20)?(2[5-9])\b", re.I)
 START_NUM_RE = re.compile(_CTX + r"[^.\n<]{0,20}?\b(?:\d{1,2}[/.-])?(0?[1-9]|1[0-2])[/.-](20(?:2[5-9]))\b", re.I)
+START_ISO_RE = re.compile(_CTX + r"[^.\n<]{0,20}?\b(20(?:2[5-9]))[/.-](0?[1-9]|1[0-2])(?:[/.-]\d{1,2})?\b", re.I)
 START_NOYEAR_RE = re.compile(r"(?:start(?:ing)? (?:date|in|on|from)|date de d[ée]but|d[ée]but (?:du |de )?stage|[àa] partir d[eu]|dès (?:le mois d[e'] ?)?|"
                              r"stage (?:de \d+ mois )?(?:en|d[èe]s|à partir de)|\bab\b|beginn(?: im| ab)?|starting)\s*:?\s*(?:le |du |début |early |mid[- ]|fin |end of )?(" + _MON + r")\b(?!\.?\s*(?:20)?\d)", re.I)
 ASAP_RE = re.compile(r"(?:start|d[ée]but|d[ée]marrage|beginn|disponib)[^.\n<]{0,30}?(as soon as possible|asap|d[èe]s que possible|imm[ée]diat|immediately|ab sofort|au plus t[ôo]t)", re.I)
@@ -136,6 +137,9 @@ def find_start(text: str, title_only=False, ref=None) -> str:
         m = START_NUM_RE.search(text)
         if m:
             return f"{m.group(2)}-{int(m.group(1)):02d}"
+        m = START_ISO_RE.search(text)  # « Start date 2027/01/15 » (Société Générale en anglais)
+        if m:
+            return f"{m.group(1)}-{int(m.group(2)):02d}"
         if ref:  # « à partir de janvier » sans année : le prochain janvier après la date de repérage
             m = START_NOYEAR_RE.search(text)
             if m:
@@ -396,7 +400,7 @@ def start_from_detail(o, desc, full):
 
 
 START_CHECKS_PER_RUN = 500
-START_VERSION = 3
+START_VERSION = 4
 
 
 async def refine_starts(offers):
