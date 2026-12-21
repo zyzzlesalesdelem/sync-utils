@@ -90,6 +90,8 @@ label.f{display:flex;flex-direction:column;gap:7px;font-size:13.5px;color:#c9ced
 .seen{font-size:12px;color:var(--muted);white-space:nowrap}
 .tag.st{color:#9fc3ff;border-color:rgba(159,195,255,.35)}
 .tag.du{color:#ffd28a;border-color:rgba(255,210,138,.35)}
+.atouts{margin:0;padding-left:18px}.atouts li{margin:2px 0}.kw{opacity:.75;font-size:.92em;margin-top:4px}
+.letterbox{margin:12px 0;display:flex;flex-direction:column;gap:8px}.ltxt{width:100%;box-sizing:border-box;background:#000;color:inherit;border:1px solid var(--line2);border-radius:10px;padding:10px;font:inherit;font-size:14px;line-height:1.45}
 .tag.lg{color:var(--red);border-color:rgba(255,107,107,.5)}
 .dl{display:grid;grid-template-columns:auto 1fr;gap:6px 14px;font-size:14px;margin:4px 0 16px}.dl dt{color:var(--muted)}.dl dd{color:#d8dce4}
 .appbox{border:1px solid var(--line);border-radius:16px;padding:14px;margin-top:18px;background:rgba(21,25,34,.6)}
@@ -237,6 +239,7 @@ code{background:var(--card2);border:1px solid var(--line2);border-radius:6px;pad
         <label class="tog"><input type="checkbox" id="tUnread"><span></span>Non lues</label>
         <label class="tog"><input type="checkbox" id="tSales"><span></span>Sales uniquement</label>
         <label class="tog"><input type="checkbox" id="tNoLang"><span></span>Sans autre langue exigée</label>
+        <label class="tog" title="Début entre juillet et septembre 2027, 6 mois (ou durée non précisée)"><input type="checkbox" id="tCesure"><span></span>Ma césure</label>
         <div class="sel" style="width:auto"><select id="views" class="btn" style="padding-right:34px"><option value="">Vues</option></select></div>
         <button class="btn icon" id="saveView" title="Enregistrer ces filtres comme vue"><svg class="ico"><use href="#i-bookmark"/></svg></button>
         <button class="btn" id="followFilters"><svg class="ico"><use href="#i-bell"/></svg>Suivre ces filtres</button>
@@ -296,7 +299,7 @@ let readSet=new Set(store.get('read',[])), favT=store.get('favT',{}), appDel=sto
 const lastVisit=store.get('lastVisit',0);
 const STATUSES=['À postuler','Postulé','Tests en ligne','Entretien','Offre reçue','Refusé'];
 const FIELDS=['q','fCo','fMetier','fStruct','fRole','fLang','fDur','fStart','fCity','fDiv','fProg','fYear','fSort'];
-const TOGS=['tFO','tFav','tNew','tUnread','tSales','tNoLang'];
+const TOGS=['tFO','tFav','tNew','tUnread','tSales','tNoLang','tCesure'];
 
 function ago(iso){if(!iso)return'';const m=(Date.now()-new Date(iso))/6e4;if(m<60)return`il y a ${Math.max(1,Math.round(m))} min`;const h=m/60;if(h<24)return`il y a ${Math.round(h)} h`;const d=h/24;if(d<30)return`il y a ${Math.round(d)} j`;return`il y a ${Math.round(d/30)} mois`}
 function fdate(iso){return iso?new Date(iso).toLocaleDateString('fr-FR',{day:'numeric',month:'short'}):''}
@@ -315,7 +318,7 @@ function startLabel(v){if(!v)return'';if(v==='asap')return'Dès que possible';co
 function logo(name){const m=META[name]||{};const l=esc(name[0]||'?');return m.domain?`<div class="logo"><img loading="lazy" src="https://www.google.com/s2/favicons?domain=${esc(m.domain)}&sz=128" alt="" onerror="this.parentNode.textContent='${l}'"></div>`:`<div class="logo">${l}</div>`}
 function abbr(n){const w=n.replace(/[^\w\s&.]/g,'').split(/\s+/).filter(Boolean);return w.length>1?w.map(x=>x[0]).join('').toUpperCase().slice(0,3):n.slice(0,10)}
 function star(on,id){return`<button class="star ${on?'on':''}" data-fav="${id}" title="Favori"><svg class="ico" style="width:22px;height:22px"><use href="#i-star"/></svg></button>`}
-function tags(o){const r=o.role&&o.role!=='Autre'?o.role:'';return[o.start?`<span class="tag st">📅 ${esc(startLabel(o.start))}</span>`:'',o.duration?`<span class="tag du">⏱ ${esc(o.duration)}</span>`:'',(o.langs||[]).length?`<span class="tag lg" title="Langue exigée dans l’annonce">🗣 ${esc(o.langs.join(', '))} requis</span>`:'',r?`<span class="tag g">${esc(r)}</span>`:(o.division&&`<span class="tag">${esc(o.division)}</span>`),`<span class="tag">${esc(o.programme)}</span>`,o.start?'':(o.year&&`<span class="tag">${esc(o.year)}</span>`)].filter(Boolean).join('')}
+function tags(o){const r=o.role&&o.role!=='Autre'?o.role:'';return[o.start?`<span class="tag st">📅 ${esc(startLabel(o.start))}</span>`:'',o.duration?`<span class="tag du">⏱ ${esc(o.duration)}</span>`:'',dlLeft(o)!==null&&dlLeft(o)>=0?`<span class="tag lg">⏳ jusqu’au ${esc(fd(o.deadline))}</span>`:'',(o.langs||[]).length?`<span class="tag lg" title="Langue exigée dans l’annonce">🗣 ${esc(o.langs.join(', '))} requis</span>`:'',r?`<span class="tag g">${esc(r)}</span>`:(o.division&&`<span class="tag">${esc(o.division)}</span>`),`<span class="tag">${esc(o.programme)}</span>`,o.start?'':(o.year&&`<span class="tag">${esc(o.year)}</span>`)].filter(Boolean).join('')}
 
 function state(){const s={};FIELDS.forEach(f=>s[f]=$(f).value);TOGS.forEach(t=>s[t]=$(t).checked);return s}
 function setState(s){FIELDS.forEach(f=>$(f).value=s[f]??($(f).tagName==='SELECT'?$(f).options[0].value:''));TOGS.forEach(t=>$(t).checked=!!s[t]);page=1;render()}
@@ -338,6 +341,7 @@ function match(o,s){
   if(s.tSales&&!isSales(o))return false;
   if(s.fLang&&langOf(o)!==s.fLang)return false;
   if(s.tNoLang&&(o.langs||[]).length)return false;
+  if(s.tCesure&&!(/^2027-0[789]$/.test(o.start||'')&&(!o.dur_m||(o.dur_m>=5.5&&o.dur_m<=6.5))))return false;
   if(s.fDur){const m=o.dur_m;if(s.fDur==='none'){if(m)return false}else if(!m)return false;else if(s.fDur==='6'&&!(m>=5.5&&m<=6.5))return false;else if(s.fDur==='lt6'&&!(m<5.5))return false;else if(s.fDur==='gt6'&&!(m>6.5))return false}
   if(s.fSort==='24h'&&age(o)>DAY)return false;
   if(s.fSort==='7d'&&age(o)>7*DAY)return false;
@@ -378,7 +382,20 @@ function render(){
 
 const SALES_RE=/\bsales\b|\bsalesperson\b|\bsales-?trad|\bventes?\b|\bvendeu(?:r|se)s?\b/i;
 const NOT_SALES_RE=/salesforce|pre-?sales|presales|sales tax|sales operations|sales ops\b|sales engineer|inside sales|sales enablement|sales excellence|sales planning|after[- ]sales|sales admin|points? de vente|ventes? (en )?magasin|vente à distance|conseill\w* de vente|h[ôo]te\w* de vente|administration des ventes|\badv\b|force de vente|sales analytics|avant-vente|\bquant|\bstrats\b/i;
-function isSales(o){return !!o.sales_page||(SALES_RE.test(o.title||'')&&!NOT_SALES_RE.test(o.title||''))}
+function fd(d){try{return new Date(d+'T12:00:00').toLocaleDateString('fr-FR',{day:'numeric',month:'short'})}catch(e){return d}}
+function dlLeft(o){if(!o.deadline)return null;return Math.floor((new Date(o.deadline+'T23:59:59')-Date.now())/864e5)}
+function lifeInfo(o){const m=META[o.company]||{},L=(m.life||[]).slice().sort((a,b)=>a-b);const since=Math.max(0,Math.floor((Date.now()-new Date(o.published&&!o.baseline?o.published:o.first_seen))/864e5));
+  let t=`en ligne depuis ${since} j`+(o.baseline&&!o.published?' (au moins)':'');if(L.length>=5){const med=L[Math.floor(L.length/2)];t+=` · ${esc(abbr(o.company))} retire ses offres après ~${med} j en général (${L.length} offres observées)`;if(since>=med)t+=' — <b>elle peut fermer bientôt</b>'}return t}
+let LETTERS=null;async function loadLetters(){if(LETTERS)return LETTERS;try{LETTERS=await(await fetch('https://raw.githubusercontent.com/zyzzlesalesdelem/sync-utils/main/site/letters.json?'+Math.floor(Date.now()/60000))).json()}catch(e){LETTERS={}}return LETTERS}
+function copyTxt(t,btn){navigator.clipboard.writeText(t).then(()=>{const x=btn.textContent;btn.textContent='Copié ✓';setTimeout(()=>btn.textContent=x,1500)})}
+async function showLetter(id){const box=$('letterBox');if(!box)return;box.hidden=false;box.innerHTML='<div class="empty">Chargement…</div>';const L=await loadLetters(),l=L[id];
+  if(!l){box.innerHTML='<div class="empty">Pas encore prête : elle est rédigée automatiquement pour les postes de sales et pour les offres que tu suis (mets-la en favori), au prochain passage du robot.</div>';return}
+  box.innerHTML=`<div class="d-sec">Lettre (${l.langue==='en'?'anglais':'français'}) — à relire et personnaliser</div><textarea class="ltxt" rows="10">${esc(l.lettre)}</textarea>
+  <button class="btn" data-copy="lettre">Copier la lettre</button>
+  <div class="d-sec">Message LinkedIn à un ancien</div><textarea class="ltxt" rows="3">${esc(l.message)}</textarea>
+  <button class="btn" data-copy="message">Copier le message</button>`;
+  box.querySelectorAll('[data-copy]').forEach((b,i)=>b.onclick=()=>copyTxt(box.querySelectorAll('textarea')[i].value,b))}
+function isSales(o){if(o.ai&&'sales' in o.ai)return !!o.ai.sales;return !!o.sales_page||(SALES_RE.test(o.title||'')&&!NOT_SALES_RE.test(o.title||''))}
 const LANG_CACHE={};
 function langOf(o){if(o.id in LANG_CACHE)return LANG_CACHE[o.id];const t=' '+(o.title||'').toLowerCase()+' ';let l;
   if(/praktik|werkstud|m\/w\/d|w\/m\/d|\bim bereich\b|\bfür\b|becari|prácticas|tirocin|stagista|\bstagiair\b|\(m\/v\)/.test(t))l='autre';
@@ -405,6 +422,14 @@ function showDetail(id,open=true){
       <dt>Durée</dt><dd>${o.duration?esc(o.duration):'non précisée'}</dd>
       <dt>Langue exigée</dt><dd>${(o.langs||[]).length?esc(o.langs.join(', '))+' (en plus de l’anglais / français)':'aucune autre que l’anglais / le français'}</dd>
       <dt>Structure</dt><dd>${esc(o.structure)}</dd>
+      ${o.ai?`<dt>Le poste</dt><dd><b>${esc(o.ai.poste||'')}</b>${o.ai.resume?' — '+esc(o.ai.resume):''}</dd>
+      <dt>Desk</dt><dd>${esc(o.ai.desk||'-')}</dd>
+      <dt>Clients</dt><dd>${esc(o.ai.clients||'-')}</dd>
+      <dt>Profil attendu</dt><dd>${esc(o.ai.niveau||'-')}</dd>
+      <dt>Sales ?</dt><dd>${o.ai.sales?'✅ oui, vrai poste de sales':'non (selon la lecture de l’annonce)'}</dd>`:''}
+      <dt>Date limite</dt><dd>${o.deadline?esc(new Date(o.deadline+'T12:00:00').toLocaleDateString('fr-FR',{day:'numeric',month:'long',year:'numeric'}))+(dlLeft(o)>=0?` (dans ${dlLeft(o)} j)`:' (passée)'):'non indiquée'}</dd>
+      <dt>En ligne</dt><dd>${lifeInfo(o)}</dd>
+      ${o.ai&&(o.ai.atouts||[]).length?`<dt>À mettre en avant</dt><dd><ul class="atouts">${o.ai.atouts.map(a=>`<li>${esc(a)}</li>`).join('')}</ul>${(o.ai.mots_cles||[]).length?`<div class="kw">Mots-clés à reprendre : ${o.ai.mots_cles.map(esc).join(' · ')}</div>`:''}</dd>`:''}
     </dl>
     <div class="d-actions">
       <button class="btn" data-fav="${o.id}"><svg class="ico" ${favs.has(o.id)?'style="fill:var(--warn);color:var(--warn)"':''}><use href="#i-star"/></svg>Favori</button>
@@ -415,6 +440,7 @@ function showDetail(id,open=true){
       <a class="btn" href="${liUrl('emlyon '+o.company)}" target="_blank" rel="noopener" title="Recherche LinkedIn : profils qui mentionnent emlyon et ${esc(o.company)}">👥 Anciens emlyon chez ${esc(abbr(o.company))}</a>
       <a class="btn" href="${liUrl('emlyon '+o.company+' sales')}" target="_blank" rel="noopener">👥 … en sales</a>
     </div>
+
     ${appBox(o.id)}
     ${m.careers?`<a class="d-link" href="${esc(m.careers)}" target="_blank" rel="noopener">Site carrière</a>`:''}
     ${others.length?`<div class="d-sec">Autres offres ${esc(abbr(o.company))} <a data-onlyco="${esc(o.company)}">Tout voir</a></div>
@@ -519,6 +545,7 @@ function renderCos(){
 }
 
 document.addEventListener('click',e=>{
+  const lt=e.target.closest('[data-letter]');if(lt){showLetter(lt.dataset.letter);return}
   const t=e.target.closest('[data-fav],[data-follow],[data-page],[data-id],[data-onlyco],[data-applyf],[data-unfollow],[data-close],[data-closedetail]');if(!t)return;
   if(t.dataset.fav){e.stopPropagation();favs.has(t.dataset.fav)?favs.delete(t.dataset.fav):favs.add(t.dataset.fav);favT[t.dataset.fav]=(favs.has(t.dataset.fav)?1:-1)*Date.now();store.set('favT',favT);store.set('favs',[...favs]);snapFavs();syncTracked();syncSoon();render();if(selected)showDetail(selected,false);return}
   if(t.dataset.follow){const n=t.dataset.follow,i=follows.companies.indexOf(n);i<0?follows.companies.push(n):follows.companies.splice(i,1);store.set('follows',follows);syncAlerts();showDetail(selected,false);renderAlerts();return}
