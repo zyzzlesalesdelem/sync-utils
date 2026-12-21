@@ -224,7 +224,7 @@ CITIES.update({
 })
 NOT_PLACE_RE = re.compile(r"\(m/w/d\)|\(w/m/d\)|\bintern|stage|stagiaire|praktik|werkstudent|trainee|summer|program|analyst|"
                           r"published|offre du|locations?\b|expand_more|internship|engineer|operations|human resources|banking|"
-                          r"mandatory|full-|hybrid|on-site|referendar|\bcdi\b|\bcdd\b|\d{4}|business|equity|derivat|global|marketing|office|werks|corp\b|governance|team", re.I)
+                          r"mandatory|full-|hybrid|on-site|referendar|\bcdi\b|\bcdd\b|\d{4}|business|equity|derivat|global|marketing|office|werks|corp\b|governance|team|domaine|activit|wealth|velocity|\bgbm\b|management|investment|human|branch|^off$", re.I)
 COUNTRY_RE = re.compile(r"\s+(germany|united kingdom|uk|usa|united states|france|switzerland|china|czech republic|bulgaria|poland|"
                         r"italy|spain|india|japan|canada|belgium|netherlands|ireland|luxembourg|singapore|brazil)\s*$", re.I)
 
@@ -558,6 +558,8 @@ async def refine_starts(offers):
             d, m = find_duration(o.get("title", ""))
             if d:
                 o["duration"], o["dur_m"] = d, m
+        if o.get("city") not in CITIES and o.get("city") not in ("Non précisée", "Plusieurs villes"):
+            o["city"] = norm_city(o.get("city") or "", o.get("title", ""))  # aussi pour les offres venues du Mac
         if o.get("page_city") and o.get("city") in ("Non précisée", "Plusieurs villes", ""):
             o["city"] = o["page_city"]
     todo = [o for o in offers if not o.get("missing") and o.get("start_fail", 0) < 3
@@ -1060,8 +1062,14 @@ def fetch_json_get(src, cfg):
     tpl = src.get("link_template")
     out = {}
     items = []
-    for api in (src["api"] if isinstance(src["api"], list) else [src["api"]]):
-        items += get_path(http_json(api), src["items_path"]) or []
+    apis = src["api"] if isinstance(src["api"], list) else [src["api"]]
+    for k, api in enumerate(apis):
+        try:
+            items += get_path(http_json(api), src["items_path"]) or []
+        except Exception:
+            if k == 0 or not items:  # la 1re page doit répondre ; une page en trop (404) marque juste la fin de la liste
+                raise
+            break
     for j in items:
         title, link = clean(str(get_path(j, src["title_field"]) or "")), get_path(j, src["link_field"])
         if not (title and link):
