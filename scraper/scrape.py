@@ -364,9 +364,10 @@ def detail_text(o):
         return t, t
     if u.netloc in ("recrutement.bpce.fr", "recrutement.natixis.com"):
         slug = [x for x in u.path.split("/") if x][-1]
+        lang = "en" if u.path.startswith("/en/") else "fr"
         ids = json.loads(fetch_page(f"https://{u.netloc}/wp-json/wp/v2/job?slug={slug}&_fields=id", accept="application/json"))
         if ids:
-            j = json.loads(fetch_page(f"https://{u.netloc}/wp-json/bpce/v1/posts/?_uid=job-{ids[0]['id']}", accept="application/json"))
+            j = json.loads(fetch_page(f"https://{u.netloc}/wp-json/bpce/v1/posts/?_uid=job-{ids[0]['id']}&lang={lang}", accept="application/json"))
             c = j.get("content", {})
             t = clean(json.dumps(c.get("main", c), ensure_ascii=False).replace("\\n", " "))
             return t[:20000], t[:20000]
@@ -394,8 +395,8 @@ def start_from_detail(o, desc, full):
     return st
 
 
-START_CHECKS_PER_RUN = 300
-START_VERSION = 2
+START_CHECKS_PER_RUN = 500
+START_VERSION = 3
 
 
 async def refine_starts(offers):
