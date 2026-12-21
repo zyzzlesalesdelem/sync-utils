@@ -7,7 +7,7 @@
 // Les données viennent du dépôt, pas du site principal (protégé par ta connexion).
 const RAW='https://raw.githubusercontent.com/zyzzlesalesdelem/sync-utils/main/site/';
 fetch(RAW+'index.html?'+Math.floor(Date.now()/300000))
-  .then(r=>r.text()).then(h=>{h=h.replace('<head>','<head><base href="'+RAW+'">').replace(/href="\/(manifest|apple-touch)/g,'href="'+RAW+'$1');document.open();document.write(h);document.close()})
+  .then(r=>r.text()).then(h=>{h=h.replace('<head>','<head><base href="'+RAW+'">').replace("const SHARED=location.pathname.startsWith('/partage');",'const SHARED=true;').replace(/href="\/(manifest|apple-touch)/g,'href="'+RAW+'$1');document.open();document.write(h);document.close()})
   .catch(()=>{document.body.textContent='Impossible de charger le site, réessaie dans un instant.'});
 </script>
 </body></html>
