@@ -33,10 +33,10 @@ PAGES = [  # pages événements officielles
 ]
 
 ONLINE_RE = re.compile(r"virtual|online|webinar|webinaire|en ligne|virtuel|zoom|teams|livestream|digital event", re.I)
-AUD_RE = re.compile(r"[^.\n]{0,160}\b(?:open to|eligib|graduating|penultimate|undergraduate|students? (?:in|from|of|who)|"
+AUD_RE = re.compile(r"[^.:!?\n]{0,120}\b(?:open to|eligib|graduating|penultimate|undergraduate|students? (?:in|from|of|who)|"
                     r"étudiant|year of study|ouvert aux|destiné aux|for students)[^.\n]{0,200}", re.I)
 NOT_ME_RE = re.compile(r"high school|lycée|year 1[23]\b|a-levels?|sixth form|sophomore|freshm(?:a|e)n|first[- ]year (?:university|undergrad)|"
-                       r"\bmba\b|phd only|doctoral|u\.?s\.? (?:citizens?|universit|campus)|enrolled (?:at|in) a u\.?s|"
+                       r"first year of (?:university|uni|undergrad|your degree)|\bmba\b|phd only|doctoral|u\.?s\.? (?:citizens?|universit|campus)|enrolled (?:at|in) a u\.?s|"
                        r"graduating (?:in )?(?:2025|2026)\b|veterans?\b", re.I)
 ME_RE = re.compile(r"penultimate|graduating (?:in |between )?(?:.{0,20})?(?:2028|2029)|all (?:university )?students|students (?:of|from) all|"
                    r"business school|grande[s]? écoles?|master'?s?|bac ?\+ ?[45]|gap year|césure|all degree", re.I)
@@ -71,9 +71,12 @@ def parse_dates(txt):
 
 
 def profile_ok(text):
-    if NOT_ME_RE.search(text or ""):
+    no, yes = NOT_ME_RE.search(text or ""), ME_RE.search(text or "")
+    if no and yes:
+        return None  # signaux contraires : à vérifier
+    if no:
         return False
-    if ME_RE.search(text or ""):
+    if yes:
         return True
     return None
 
