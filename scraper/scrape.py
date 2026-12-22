@@ -105,6 +105,10 @@ ROLES = [
     ("RH / Communication", r"\bhr\b|human resources|ressources humaines|recruit|talent|marketing|communication"),
 ]
 ROLES_RE = [(n, re.compile(rx, re.I)) for n, rx in ROLES]
+EVENT_RE = re.compile(r"insight (?:day|days|week|evening|event|programme|program|series)|spring (?:week|insight)|discovery (?:day|days|program(?:me)?|event)|"
+                      r"open (?:day|house)|journ[ée]e (?:d[ée]couverte|portes ouvertes)|webinar|webinaire|\bforum\b|info(?:rmation)? session|"
+                      r"masterclass|career (?:catalyst|connects?|insights?)|early insights?|possibilities (?:series|summit)|opportunity summit|"
+                      r"\bbootcamp\b|women in finance day|meet [a-z]+ (?:day|event)|recruitment event|networking event|coffee chat", re.I)
 MARKET_ROLES = {"Sales", "Sales & Trading", "Sales probable", "Trading", "Structuration", "Quant / Strats", "Recherche"}
 IB_TITLE_RE = re.compile(r"investment banking|capital solutions|m&a|mergers|coverage|corporate finance|\becm\b|\bdcm\b|leveraged finance", re.I)
 RETAIL_RE = re.compile(r"client[eè]le (?:des )?(?:particuliers?|professionnels?)|banque de d[ée]tail|retail banking|\bagences?\b|guichet|"
@@ -862,12 +866,9 @@ async def refine_starts(offers):
                 if d:
                     o["duration"], o["dur_m"] = d, m
                 if not o.get("deadline"):
-                    m = DEADLINE_RE.search(desc or "")
-                    if m:
-                        try:
-                            o["deadline"] = datetime(int(m.group(3)), int(m.group(2)), int(m.group(1))).strftime("%Y-%m-%d")
-                        except ValueError:
-                            pass
+                    dl = find_deadline(desc or "", full or "", _DESC_HTML.get(o["url"]) or _PAGE_CACHE.get(o["url"], ""))
+                    if dl:
+                        o["deadline"], o["deadline_src"] = dl
                 langs = find_langs(desc, o.get("title", ""))
                 if langs:
                     o["langs"] = langs
@@ -1703,7 +1704,7 @@ async def run() -> int:
             kept = []
             for r in raw:
                 title = clean(r["title"])
-                if not title or not is_internship(title, r.get("extra", ""), src.get("all_internships", False)):
+                if not title or not (is_internship(title, r.get("extra", ""), src.get("all_internships", False)) or EVENT_RE.search(title)):
                     continue
                 c = classify(title, r.get("extra", ""), r.get("location", ""))
                 if r.get("city"):
@@ -1789,7 +1790,7 @@ async def run() -> int:
         for o in (o for v in results.values() for o in v):  # ce qu'on sait déjà de l'offre (date de début, sales…)
             p = old.get(o["id"]) or {}
             for k in ("date_tries", "date_src", "page_checked", "page_role", "page_start", "sales_checked", "sales_page",
-                      "start_v", "start_src", "start_fail", "sales_fail", "detail_v", "duration", "dur_m", "langs", "page_city", "city_checked", "ai", "ai_v", "ai_err", "deadline", "dl_notified", "starts", "skills", "visa", "pub_fixed", "missions", "profil", "fav_dl_notified", "fav30_notified", "desk_desc"):
+                      "start_v", "start_src", "start_fail", "sales_fail", "detail_v", "duration", "dur_m", "langs", "page_city", "city_checked", "ai", "ai_v", "ai_err", "deadline", "dl_notified", "starts", "skills", "visa", "pub_fixed", "missions", "profil", "fav_dl_notified", "fav30_notified", "title_fr", "title_lang", "tr_v", "deadline_src", "alive_checked", "dur_est", "desk_desc"):
                 if p.get(k) and not o.get(k):
                     o[k] = p[k]
         await enrich_dates([o for v in results.values() for o in v])
@@ -1874,7 +1875,7 @@ async def run() -> int:
                 o["published"] = p["published"]
             o["published"] = o["published"] or (p or {}).get("published")
             if p:
-                for k in ("date_tries", "date_src", "page_checked", "page_role", "page_start", "sales_checked", "sales_page", "start_v", "start_src", "start_fail", "sales_fail", "detail_v", "duration", "dur_m", "langs", "page_city", "city_checked", "ai", "ai_v", "ai_err", "deadline", "dl_notified", "starts", "skills", "visa", "pub_fixed", "missions", "profil", "fav_dl_notified", "fav30_notified"):
+                for k in ("date_tries", "date_src", "page_checked", "page_role", "page_start", "sales_checked", "sales_page", "start_v", "start_src", "start_fail", "sales_fail", "detail_v", "duration", "dur_m", "langs", "page_city", "city_checked", "ai", "ai_v", "ai_err", "deadline", "dl_notified", "starts", "skills", "visa", "pub_fixed", "missions", "profil", "fav_dl_notified", "fav30_notified", "title_fr", "title_lang", "tr_v", "deadline_src", "alive_checked", "dur_est"):
                     if p.get(k):
                         o[k] = p[k]
             # offre déjà en ligne au tout premier passage sur cette société : on ne connaît pas sa vraie date
@@ -1904,13 +1905,36 @@ async def run() -> int:
             seen.add(x["id"])  # l'ancien doublon disparaît sans être compté comme « offre retirée »
             old.pop(x["id"], None)
         new[:] = [x for x in new if x["id"] != keep["id"] or fs >= (x.get("first_seen") or "")]
+    # Sites lus par le Mac : un même relevé du Mac ne compte qu'une fois (sinon chaque passage GitHub ajoutait une absence),
+    # et avant de déclarer une offre « plus en ligne », on ouvre sa page pour vérifier qu'elle a vraiment disparu.
+    src_chk = {st["company"]: st.get("checked") for st in status if st.get("via") == "mac"}
+    cands = [o for oid, o in old.items() if oid not in seen and o["company"] in ok_companies and not (only and o["company"] not in only)
+             and o.get("missing", 0) + 1 == 2 and not (src_chk.get(o["company"]) and o.get("miss_chk") == src_chk.get(o["company"]))]
+    sem_ = asyncio.Semaphore(16)
+
+    async def _alive(o):
+        async with sem_:
+            try:
+                return await asyncio.wait_for(asyncio.to_thread(still_online, o), 20)
+            except Exception:
+                return False
+    alive = dict(zip([o["id"] for o in cands[:60]], await asyncio.gather(*(_alive(o) for o in cands[:60]))))
     for oid, o in list(old.items()):
         if oid in seen or (only and o["company"] not in only):
             if oid not in seen:
                 offers.append(o)
             continue
         if o["company"] in ok_companies:
+            ck = src_chk.get(o["company"])
+            if ck and o.get("miss_chk") == ck:  # relevé du Mac déjà compté
+                offers.append(o)
+                continue
+            if ck:
+                o["miss_chk"] = ck
             o["missing"] = o.get("missing", 0) + 1
+            if o["missing"] == 2 and alive.get(o["id"]):  # absente de la liste mais la page de l'offre marche : on la garde
+                o["missing"] = 1
+                o["alive_checked"] = now
             o.setdefault("gone_since", now)
             if o["missing"] == 2:  # absente deux passages de suite : on considère qu'elle a été retirée
                 gone.append(o)
@@ -1930,12 +1954,21 @@ async def run() -> int:
     await refine_starts(offers)
     fix_roles(offers)
     await ai_enrich(offers, new)
+    await asyncio.to_thread(translate_titles, offers, new)
     fixes = user_alerts().get("fixes") or {}
     for o in offers:
         a = o.get("ai") or {}
         if a.get("sales"):
             o["role"] = "Sales"
         o["zone"] = zone_of(o)
+        if not o.get("duration") or o.get("dur_est"):  # durée non écrite : durée habituelle du programme, marquée comme telle
+            t_ = o.get("title", "")
+            if re.search(r"(?i)summer (?:analyst|associate|intern)|summer internship|stage d.été|sommerpraktikum", t_):
+                o["duration"], o["dur_m"], o["dur_est"] = "≈ 10 sem. (durée habituelle d'un summer)", 2.5, True
+            elif re.search(r"(?i)spring (?:week|insight)", t_):
+                o["duration"], o["dur_m"], o["dur_est"] = "≈ 1 sem. (programme de découverte)", 0.25, True
+            elif o.get("dur_est"):
+                o.pop("duration", None); o.pop("dur_m", None); o.pop("dur_est", None)
         if o.get("company") in NO_PUB_DATE:
             o["published"] = None if o.get("baseline") else o.get("first_seen")
         if o.get("company") == "UBS" and o.get("city") not in ZONE_OF and o.get("city") not in ("Non précisée", "Plusieurs villes") and \
@@ -1997,6 +2030,10 @@ async def run() -> int:
         else:
             o.pop("excluded", None)
         apply_user_fix(o, fixes.get(o["id"]))
+        if EVENT_RE.search(o.get("title", "")):
+            o["is_event"] = True  # journée découverte, webinaire… : montré dans l'onglet Événements, pas dans les offres
+        else:
+            o.pop("is_event", None)
         if o.get("published") and o.get("first_seen") and o["published"] > o["first_seen"] and not o.get("baseline"):
             o["published"] = o["first_seen"]  # une offre ne peut pas être publiée après qu'on l'a repérée
     offers.sort(key=lambda o: o.get("published") or "", reverse=True)
@@ -2155,6 +2192,43 @@ DEADLINE_RE = re.compile(r"(?:date limite(?: de candidature)?|deadline|closing d
                          r"bewerbungsschluss|scadenza)\D{0,25}?(\d{1,2})[/.-](\d{1,2})[/.-](20\d\d)", re.I)
 
 
+_DL_KW = (r"(?:application deadline|deadline(?: for applications)?|closing date|apply by|applications? (?:close|closes|will close)(?: on)?|"
+          r"date limite(?: de (?:candidature|dépôt))?|candidatures? (?:jusqu.au|avant le|ouvertes jusqu.au)|clôture des candidatures|"
+          r"bewerbungsfrist|bewerbungsschluss|bewerbungen bis|scadenza|fecha l[íi]mite|plazo)")
+_MONTHS_RX = "|".join(sorted(START_MONTHS, key=len, reverse=True))
+DEADLINE_TXT_RE = re.compile(_DL_KW + r"\W{0,25}?(?:le |on |the |am |il |el )?(?:\w+day,? )?(\d{1,2})(?:st|nd|rd|th|er|\.)?\s+(" + _MONTHS_RX + r")\.?,?\s+(20\d\d)", re.I)
+DEADLINE_TXT2_RE = re.compile(_DL_KW + r"\W{0,25}?(?:on |the )?(?:\w+day,? )?(" + _MONTHS_RX + r")\.?\s+(\d{1,2})(?:st|nd|rd|th)?,?\s+(20\d\d)", re.I)
+
+
+def find_deadline(desc, full, html):
+    """Date limite écrite dans l'annonce (chiffres ou en toutes lettres), sinon « validThrough » des données de la page
+    quand elle est plausible (entre aujourd'hui et 5 mois). Renvoie (AAAA-MM-JJ, source) ou None."""
+    for txt in (desc, full):
+        if not txt:
+            continue
+        try:
+            m = DEADLINE_RE.search(txt)
+            if m:
+                return datetime(int(m.group(3)), int(m.group(2)), int(m.group(1))).strftime("%Y-%m-%d"), "annonce"
+            m = DEADLINE_TXT_RE.search(txt)
+            if m:
+                return datetime(int(m.group(3)), START_MONTHS[m.group(2).lower()], int(m.group(1))).strftime("%Y-%m-%d"), "annonce"
+            m = DEADLINE_TXT2_RE.search(txt)
+            if m:
+                return datetime(int(m.group(3)), START_MONTHS[m.group(1).lower()], int(m.group(2))).strftime("%Y-%m-%d"), "annonce"
+        except (ValueError, KeyError):
+            pass
+    m = re.search(r'"validThrough"\s*:\s*"(20\d\d-\d\d-\d\d)', html or "")
+    if m:
+        try:
+            d = datetime.fromisoformat(m.group(1)).replace(tzinfo=timezone.utc)
+            if NOW <= d <= NOW + timedelta(days=150):
+                return m.group(1), "site"
+        except ValueError:
+            pass
+    return None
+
+
 def notify_deadlines(offers):
     """Offre suivie dont la date limite approche (3 jours) : une notification, une seule fois."""
     ids = tracked_ids() - set(user_alerts().get("fav_open") or [])  # favoris non postulés : voir notify_favs
@@ -2230,6 +2304,114 @@ def ntfy(title, body, click=None, tags="warning"):
         urllib.request.urlopen(req, timeout=20)
     except Exception as e:
         print(f"ntfy : {e}")
+
+
+# --- titres traduits en français (MyMemory : gratuit, sans clé) ----------------------------------------------
+TR_VERSION = 1
+TR_PER_RUN = 80
+TITLE_LANG_RX = [("de", r"praktik|werkstud|m/w/d|w/m/d|\bim bereich\b|\bfür\b|\bund\b|abschluss|studierende|wirtschaft|bereich|mitarbeit"),
+                 ("es", r"becari|prácticas|practicas|\bpara\b|\bbecas?\b|\bdel área\b|\bgestión\b|españa"),
+                 ("it", r"tirocin|stagista|stage curriculare|\bper il\b|\bdella\b|\bnell'|\bdi supporto\b|gestione"),
+                 ("nl", r"\bstagiair\b|\(m/v\)|\bafstudeer|\bmeewerk|\bvoor\b|\bmet\b|\bbij\b"),
+                 ("pt", r"estágio|estagi[aá]ri|\bpara o\b|\bda área\b|\bgestão\b"), ("pl", r"praktyk|staż|stażyst")]
+GENDER_RE = re.compile(r"\s*[\(\[]\s*(?:[mwfdhvx]\s*/\s*){1,3}[mwfdhvx]\s*[\)\]]|\s*[\(\[]\s*(?:all genders?|gn|d/f/m|div\.?)\s*[\)\]]|"
+                       r"\s*[-–]?\s*\b(?:m/w/d|w/m/d|m/f/d|h/f|f/h)\b|\s*\(all genders\)", re.I)
+KEEP_TERMS = ["Sales & Trading", "Sales and Trading", "Sales", "Trading", "Structuring", "Equity Derivatives", "Global Markets", "Fixed Income",
+              "Private Wealth Management", "Wealth Management", "Asset Management", "Private Banking", "Investment Banking", "Corporate Finance",
+              "Capital Markets", "Debt Capital Markets", "Equity Capital Markets", "M&A", "FX", "Rates", "Credit", "Commodities", "Derivatives",
+              "Treasury", "Risk Management", "Compliance", "Research", "Equity", "Equities", "Portfolio Management", "Client Solutions",
+              "Corporate Banking", "Trade Finance", "Product Control", "Middle Office", "Back Office", "Front Office", "Fund", "ESG", "IT", "Data"]
+
+
+def title_lang(t):
+    tl = " " + (t or "").lower() + " "
+    for c, rx in TITLE_LANG_RX:
+        if re.search(rx, tl):
+            return c
+    return None
+
+
+def strip_gender(t):
+    t = re.sub(r"(?<=[a-zäöü])(?:\*|:|_|/)in(?:nen)?\b", "", GENDER_RE.sub("", t or ""))  # Praktikant*in, Praktikant:in → Praktikant
+    return re.sub(r"\s{2,}", " ", t).strip(" -–")
+
+
+def mymemory(text, src):
+    u = "https://api.mymemory.translated.net/get?" + urllib.parse.urlencode({"q": text, "langpair": f"{src}|fr"})
+    with urllib.request.urlopen(urllib.request.Request(u, headers={"User-Agent": UA}), timeout=12) as r:
+        j = json.loads(r.read().decode("utf-8", "replace"))
+    if j.get("quotaFinished"):
+        raise RuntimeError("quota")
+    out = _html.unescape((j.get("responseData") or {}).get("translatedText") or "")
+    if not out or "MYMEMORY WARNING" in out.upper() or int(j.get("responseStatus") or 0) != 200:
+        raise RuntimeError(out[:80] or "vide")
+    return out
+
+
+def tr_prepare(t):
+    work, keep = strip_gender(t), {}
+    for i, term in enumerate(sorted(KEEP_TERMS, key=len, reverse=True)):
+        rx = re.compile(r"(?<![\w])" + re.escape(term) + r"(?![\w])", re.I)
+        mm = rx.search(work)
+        if mm:
+            tok = f"QX{chr(65 + i % 26)}{i}Q"
+            keep[tok] = mm.group(0)
+            work = rx.sub(tok, work)
+    return work, keep
+
+
+def tr_finish(fr, keep):
+    for tok, term in keep.items():
+        fr = re.sub(re.escape(tok), term, fr, flags=re.I)
+    fr = strip_gender(re.sub(r"\s{2,}", " ", fr)).strip()
+    return fr[:1].upper() + fr[1:] if fr else ""
+
+
+def translate_title(t, src):
+    """Titre en français ; les termes de métier (Sales, Trading, Global Markets…) restent tels quels, sans (m/w/d)."""
+    work, keep = tr_prepare(t)
+    return tr_finish(mymemory(work, src), keep)
+
+
+def translate_titles(offers, first=()):
+    firstids = {id(o) for o in first}
+    todo = []
+    for o in offers:
+        if o.get("missing") or o.get("tr_v", 0) >= TR_VERSION:
+            continue
+        lg = title_lang(o.get("title", ""))
+        if not lg:
+            o.pop("title_fr", None); o.pop("title_lang", None); o["tr_v"] = TR_VERSION
+            continue
+        todo.append((o, lg))
+    todo.sort(key=lambda x: (id(x[0]) not in firstids, not x[0].get("front_office")))
+    n = 0
+    for o, lg in todo[:TR_PER_RUN]:
+        try:
+            fr = translate_title(o["title"], lg)
+        except Exception as e:
+            print(f"Traduction : arrêt ({str(e)[:80]})")
+            break
+        if fr and fr.lower() != strip_gender(o["title"]).lower():
+            o["title_fr"], o["title_lang"] = fr, lg
+        o["tr_v"] = TR_VERSION
+        n += 1
+    print(f"Titres traduits : {n} (reste {max(0, len(todo) - n)})")
+
+
+NO_LONGER_RE = re.compile(r"no longer (?:available|accepting|open)|position has been filled|job (?:is )?(?:not found|expired|closed)|"
+                          r"n.est plus disponible|offre (?:n.existe plus|expirée|pourvue)|nicht mehr verfügbar|this job has expired|page not found", re.I)
+
+
+def still_online(o):
+    """La page de l'offre répond encore et parle de cette offre (sert à ne pas afficher « Plus en ligne » à tort)."""
+    desc, full = detail_text(o)
+    txt = (full or desc or "")
+    if len(txt) < 200 or NO_LONGER_RE.search(txt[:5000]):
+        return False
+    key = re.sub(r"[^a-z0-9]+", " ", strip_gender(o.get("title", "")).lower()).split()[:4]
+    low = re.sub(r"[^a-z0-9]+", " ", txt.lower())
+    return all(w in low for w in key) if key else True
 
 
 def user_alerts():
@@ -2614,11 +2796,13 @@ def notify_journal(offers):
         pub = o.get("published")
         when = "publiée le " + datetime.fromisoformat(pub).strftime("%d/%m") if pub else "date de publication inconnue"
         start = " / ".join(o.get("starts") or ([o["start"]] if o.get("start") else []))
-        body = (f"{o['company']} · {o.get('city') or ''}" + (f" · début {start}" if start else "") +
+        langs_ = ", ".join(o.get("langs") or [])
+        body = ((f"({strip_gender(o['title'])})\n" if o.get("title_fr") else "") + f"{o['company']} · {o.get('city') or ''}" + (f" · début {start}" if start else "") +
+                (f"\n⚠ {langs_} requis" if langs_ else "") +
                 f"\n{when} · repérée à {NOW.astimezone(ZoneInfo('Europe/Paris')).strftime('%H:%M')}\nAlerte : {why}" +
                 ("\n★ Peut débuter entre juillet et septembre 2027" if prio else ""))
         try:
-            ntfy_send(topic, ("★ " if prio else "") + o["title"], body, click=o["url"],
+            ntfy_send(topic, ("★ " if prio else "") + (o.get("title_fr") or o["title"]), body, click=o["url"],
                       priority=5 if prio else None, tags="rotating_light,moneybag" if prio else "briefcase")
             journal[o["id"]] = iso(NOW)
             sent += 1
@@ -2681,7 +2865,7 @@ def notify(new):
         al = {}
     sel = []
     for o in new:
-        if o.get("baseline") or o.get("past_prog"):
+        if o.get("baseline") or o.get("past_prog") or o.get("is_event"):
             continue
         # césure finie en juin 2028 : pas d'alerte pour un stage qui commence en juin 2028 ou après (ex. TD « Summer 2028 »)
         st_ = [x for x in (o.get("starts") or [o.get("start")]) if x and x != "asap"]
