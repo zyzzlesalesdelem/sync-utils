@@ -430,6 +430,7 @@ function shortPub(o){if(!o.published)return'date inconnue';if(o.pub30)return'30 
 function pubClass(o){if(!o.published)return'unk';const d=(Date.now()-new Date(o.published))/DAY;return d<2?'fresh':d<=14?'week':'old'}
 function seenText(o){const f=new Date(o.first_seen);return o.baseline?`Repérée le ${f.toLocaleDateString('fr-FR',{day:'numeric',month:'short'})} (déjà en ligne)`:'Repérée '+ago(o.first_seen)}
 function fdt(iso){return iso?new Date(iso).toLocaleString('fr-FR',{day:'numeric',month:'long',year:'numeric',hour:'2-digit',minute:'2-digit'}):''}
+function starts(o){return o.starts&&o.starts.length?o.starts:(o.start?[o.start]:[])}
 function startLabel(v){if(!v)return'';if(v==='asap')return'Dès que possible';const[y,m]=v.split('-');const t=new Date(+y,+m-1,1).toLocaleDateString('fr-FR',{month:'long',year:'numeric'});return t[0].toUpperCase()+t.slice(1)}
 function hue(n){let h=0;for(const c of n)h=(h*31+c.charCodeAt(0))%360;return h}
 function initials(n){const w=n.replace(/\(.*?\)/g,'').replace(/[^\p{L}\p{N}\s&]/gu,' ').split(/\s+/).filter(x=>x&&!/^(de|du|des|la|le|et|&|the|of|and|group|groupe|bank|banque|sa|ag|plc|inc|llc)$/i.test(x));return(w.length>1?w[0][0]+w[1][0]:(w[0]||n).slice(0,2)).toUpperCase()}
@@ -437,7 +438,7 @@ function logoFail(img){const d=img.parentNode;d.classList.add('mono');d.textCont
 function logo(name){const m=META[name]||{};const ini=esc(initials(name||'?'));const st=`style="--hue:${hue(name||'')}"`;return m.domain?`<div class="logo" ${st} data-ini="${ini}"><img loading="lazy" src="https://www.google.com/s2/favicons?domain=${esc(m.domain)}&sz=128" alt="" onerror="logoFail(this)" onload="if(this.naturalWidth<32)logoFail(this)"></div>`:`<div class="logo mono" ${st}>${ini}</div>`}
 function abbr(n){const w=n.replace(/[^\w\s&.]/g,'').split(/\s+/).filter(Boolean);return w.length>1?w.map(x=>x[0]).join('').toUpperCase().slice(0,3):n.slice(0,10)}
 function star(on,id){return`<button class="star ${on?'on':''}" data-fav="${id}" title="Favori"><svg class="ico"><use href="#i-star"/></svg></button>`}
-function tags(o){const r=o.role&&o.role!=='Autre'?o.role:'';return[o.start?`<span class="tag st" title="Début du stage">${esc(startLabel(o.start))}</span>`:'',o.duration?`<span class="tag du" title="Durée">${esc(o.duration)}</span>`:'',dlLeft(o)!==null&&dlLeft(o)>=0?`<span class="tag dl">Clôture ${esc(fd(o.deadline))}</span>`:'',(o.langs||[]).length?`<span class="tag lg" title="Langue exigée dans l’annonce">${esc(o.langs.join(', '))} requis</span>`:'',r?`<span class="tag g">${esc(r)}</span>`:(o.division&&`<span class="tag">${esc(o.division)}</span>`),`<span class="tag">${esc(o.programme)}</span>`,o.start?'':(o.year&&`<span class="tag">${esc(o.year)}</span>`),o.start||!$('tCesure').checked?'':`<span class="tag" style="color:var(--warn)">Début à vérifier</span>`].filter(Boolean).join('')}
+function tags(o){const r=o.role&&o.role!=='Autre'?o.role:'';return[o.start?`<span class="tag st" title="Début du stage${starts(o).length>1?' : plusieurs sessions':''}">${starts(o).map(x=>esc(startLabel(x))).join(' ou ')}</span>`:'',o.duration?`<span class="tag du" title="Durée">${esc(o.duration)}</span>`:'',dlLeft(o)!==null&&dlLeft(o)>=0?`<span class="tag dl">Clôture ${esc(fd(o.deadline))}</span>`:'',(o.langs||[]).length?`<span class="tag lg" title="Langue exigée dans l’annonce">${esc(o.langs.join(', '))} requis</span>`:'',r?`<span class="tag g">${esc(r)}</span>`:(o.division&&`<span class="tag">${esc(o.division)}</span>`),`<span class="tag">${esc(o.programme)}</span>`,o.start?'':(o.year&&`<span class="tag">${esc(o.year)}</span>`),o.start||!$('tCesure').checked?'':`<span class="tag" style="color:var(--warn)">Début à vérifier</span>`].filter(Boolean).join('')}
 
 function state(){const s={};FIELDS.forEach(f=>s[f]=$(f).value);TOGS.forEach(t=>s[t]=$(t).checked);return s}
 function setState(s){FIELDS.forEach(f=>$(f).value=s[f]??($(f).tagName==='SELECT'?$(f).options[0].value:''));TOGS.forEach(t=>$(t).checked=!!s[t]);MS.forEach(msSync);page=1;render()}
@@ -448,7 +449,7 @@ function match(o,s){
   if(s.fMetier&&o.metier!==s.fMetier)return false;
   if(s.fStruct&&o.structure!==s.fStruct)return false;
   if(s.fRole&&!s.fRole.split('|').includes(o.role))return false;
-  if(s.fStart&&o.start!==s.fStart)return false;
+  if(s.fStart&&!starts(o).includes(s.fStart))return false;
   if(s.fCity&&!s.fCity.split('|').includes(o.city))return false;
   if(s.fDiv&&o.division!==s.fDiv)return false;
   if(s.fProg&&o.programme!==s.fProg)return false;
@@ -460,7 +461,7 @@ function match(o,s){
   if(s.tSales&&!isSales(o))return false;
   if(s.fLang&&langOf(o)!==s.fLang)return false;
   if(s.tNoLang&&(o.langs||[]).length)return false;
-  if(s.tCesure&&!((/^2027-0[789]$/.test(o.start||'')||!o.start)&&(!o.dur_m||(o.dur_m>=5.5&&o.dur_m<=6.5))))return false;
+  if(s.tCesure&&!((starts(o).some(x=>/^2027-0[789]$/.test(x))||!o.start)&&(!o.dur_m||(o.dur_m>=5.5&&o.dur_m<=6.5))))return false;
   if(s.fDur){const m=o.dur_m;if(s.fDur==='none'){if(m)return false}else if(!m)return false;else if(s.fDur==='6'&&!(m>=5.5&&m<=6.5))return false;else if(s.fDur==='lt6'&&!(m<5.5))return false;else if(s.fDur==='gt6'&&!(m>6.5))return false}
   if(s.fSort==='24h'&&age(o)>DAY)return false;
   if(s.fSort==='7d'&&age(o)>7*DAY)return false;
@@ -543,7 +544,7 @@ function showDetail(id,open=true){
     ${o.missing?`<div class="alertbar gone">Cette offre n’apparaît plus sur le site de ${esc(o.company)} depuis ${esc(ago(o.gone_since))} : les candidatures sont sans doute closes.</div>`:''}
     ${o.ai&&(o.ai.poste||o.ai.resume)?`<div class="aibox"><h5>En bref</h5><p><b>${esc(o.ai.poste||'')}</b>${o.ai.resume?' — '+esc(o.ai.resume):''}</p>${!SHARED&&(o.ai.atouts||[]).length?`<ul class="atouts">${o.ai.atouts.map(x=>`<li>${esc(x)}</li>`).join('')}</ul>`:''}${!SHARED&&(o.ai.mots_cles||[]).length?`<div class="kw">Mots-clés : ${o.ai.mots_cles.map(esc).join(' · ')}</div>`:''}</div>`:''}
     <div class="facts">
-      <div class="fact"><small>Début</small><div>${o.start?esc(startLabel(o.start)):'<span style="color:var(--muted)">Non précisé</span>'}</div></div>
+      <div class="fact"><small>Début</small><div>${o.start?starts(o).map(x=>esc(startLabel(x))).join(' ou '):'<span style="color:var(--muted)">Non précisé</span>'}</div></div>
       <div class="fact"><small>Durée</small><div>${o.duration?esc(o.duration):'<span style="color:var(--muted)">Non précisée</span>'}</div></div>
       <div class="fact"><small>Publiée</small><div>${o.pub30?'Il y a plus de 30 jours':o.published?esc(fdt(o.published)):'<span style="color:var(--muted)">Date inconnue</span>'}</div><div class="sub">${o.published?pubText(o):'non indiquée par la société'}</div></div>
       <div class="fact"><small>Repérée</small><div>${esc(fdt(o.first_seen))}</div>${o.baseline?'<div class="sub">déjà en ligne au 1er passage</div>':''}</div>
@@ -824,7 +825,7 @@ function applyData(){
   const cos=[...new Set(D.offers.map(o=>o.company))].sort((a,b)=>a.localeCompare(b,'fr'));
   fill('fMetier',D.offers.map(o=>o.metier));fill('fStruct',D.offers.map(o=>o.structure));fill('fCity',D.offers.map(o=>o.city));
   fill('fRole',D.offers.map(o=>o.role!=='Autre'?o.role:''));
-  fill('fStart',D.offers.map(o=>o.start),(a,b)=>a.localeCompare(b));[...$('fStart').options].forEach(op=>{if(op.value)op.text=op.text.replace(op.value,startLabel(op.value))});
+  fill('fStart',D.offers.flatMap(o=>starts(o)),(a,b)=>a.localeCompare(b));[...$('fStart').options].forEach(op=>{if(op.value)op.text=op.text.replace(op.value,startLabel(op.value))});
   fill('fDiv',D.offers.map(o=>o.division));fill('fProg',D.offers.map(o=>o.programme));fill('fYear',D.offers.map(o=>o.year),(a,b)=>a.replace(/\D/g,'').localeCompare(b.replace(/\D/g,'')));
   const blocked=D.status.filter(s=>/protégé|ferm/i.test(s.error||'')&&s.careers&&!(s.last_ok&&Date.now()-new Date(s.last_ok)<48*36e5));
   $('manual').innerHTML='';if(blocked.length)$('manual').innerHTML='<b>À consulter directement</b> (ces sites bloquent les robots) : '+blocked.map(s=>`<a href="${esc(s.careers)}" target="_blank" rel="noopener">${esc(s.company)} ↗</a>`).join(' ');
