@@ -1,5 +1,5 @@
 {
-"updated": "2026-12-22T23:31:37+00:00",
+"updated": "2026-12-22T23:53:53+00:00",
 "events": [
 {
 "id": "ee498cc2906d",
@@ -17,6 +17,81 @@
 "first_seen": "2026-12-22T23:31:37+00:00"
 },
 {
+"id": "c80ad5c44c55",
+"company": "Morgan Stanley",
+"title": "2027 Insight into Finance Apprenticeships at Morgan Stanley (London)",
+"date": "2027-01-12",
+"place": "En ligne",
+"online": true,
+"deadline": "2027-01-10",
+"audience": "Pre-University",
+"url": "https://morganstanley.tal.net/vx/candidate/so/pm/1/pl/2/opp/22477",
+"src": "page",
+"reserved": null,
+"profile_ok": false,
+"first_seen": "2026-12-22T23:53:53+00:00"
+},
+{
+"id": "dc5466d6750a",
+"company": "Morgan Stanley",
+"title": "Insight into Operations Apprenticeships at Morgan Stanley (Glasgow)",
+"date": "2027-01-13",
+"place": "En ligne",
+"online": true,
+"deadline": "2027-01-12",
+"audience": "Pre-University",
+"url": "https://morganstanley.tal.net/vx/candidate/so/pm/1/pl/2/opp/22457",
+"src": "page",
+"reserved": null,
+"profile_ok": false,
+"first_seen": "2026-12-22T23:53:53+00:00"
+},
+{
+"id": "519c631ecfaa",
+"company": "Morgan Stanley",
+"title": "Insight into Technology Apprenticeships at Morgan Stanley (Glasgow)",
+"date": "2027-01-21",
+"place": "En ligne",
+"online": true,
+"deadline": "2027-01-17",
+"audience": "Pre-University",
+"url": "https://morganstanley.tal.net/vx/candidate/so/pm/1/pl/2/opp/22461",
+"src": "page",
+"reserved": null,
+"profile_ok": false,
+"first_seen": "2026-12-22T23:53:53+00:00"
+},
+{
+"id": "be8a92e49060",
+"company": "Morgan Stanley",
+"title": "2027 Insight into Technology Apprenticeships at Morgan Stanley (London)",
+"date": "2027-01-21",
+"place": "En ligne",
+"online": true,
+"deadline": "2027-01-18",
+"audience": "Pre-University",
+"url": "https://morganstanley.tal.net/vx/candidate/so/pm/1/pl/2/opp/22743",
+"src": "page",
+"reserved": null,
+"profile_ok": false,
+"first_seen": "2026-12-22T23:53:53+00:00"
+},
+{
+"id": "3d3e91624fc5",
+"company": "Morgan Stanley",
+"title": "2027 Insight into Accounting Apprenticeships at Morgan Stanley (Glasgow)",
+"date": "2027-01-25",
+"place": "En ligne",
+"online": true,
+"deadline": "2027-01-11",
+"audience": "Pre-University",
+"url": "https://morganstanley.tal.net/vx/candidate/so/pm/1/pl/2/opp/22433",
+"src": "page",
+"reserved": null,
+"profile_ok": false,
+"first_seen": "2026-12-22T23:53:53+00:00"
+},
+{
 "id": "8c436883ae7e",
 "company": "J.P. Morgan",
 "title": "We found 2 events",
@@ -30,6 +105,21 @@
 "reserved": null,
 "profile_ok": null,
 "first_seen": "2026-12-22T23:31:37+00:00"
+},
+{
+"id": "b8c28d89f468",
+"company": "Morgan Stanley",
+"title": "2027 Step In, Step Up: Empowering Women - Career Pathways Programmme",
+"date": "2027-02-15",
+"place": "Morgan Stanley Offices London",
+"online": false,
+"deadline": "2027-01-11",
+"audience": "Pre-University",
+"url": "https://morganstanley.tal.net/vx/candidate/so/pm/1/pl/2/opp/22357",
+"src": "page",
+"reserved": "Women",
+"profile_ok": false,
+"first_seen": "2026-12-22T23:53:53+00:00"
 },
 {
 "id": "0b80edc44892",
@@ -47,6 +137,21 @@
 "first_seen": "2026-12-22T20:59:00+00:00"
 },
 {
+"id": "747cec29c273",
+"company": "Morgan Stanley",
+"title": "2027 Spring Insight: Operations (Glasgow)",
+"date": "2027-04-06",
+"place": "Location: Morgan Stanley Office Date: Tuesday 6th April 2027 Time: 15:00-17:00",
+"online": false,
+"deadline": "2027-03-21",
+"audience": "Undergraduate",
+"url": "https://morganstanley.tal.net/vx/candidate/so/pm/1/pl/2/opp/22398",
+"src": "page",
+"reserved": null,
+"profile_ok": null,
+"first_seen": "2026-12-22T23:53:53+00:00"
+},
+{
 "id": "3d7a007e56d8",
 "company": "Nomura",
 "title": "2027 - Discover Nomura Programme - Insight Programme",
@@ -60,6 +165,36 @@
 "src": "offre",
 "profile_ok": null,
 "first_seen": "2026-12-22T20:59:00+00:00"
+},
+{
+"id": "003f7730f4a0",
+"company": "Morgan Stanley",
+"title": "2027 Spring Insight: Careers Across Finance, Risk & Business Services (Glasgow)",
+"date": "2027-04-07",
+"place": "Location: Morgan Stanley Office Date: Wednesday 7th April 2027 Time: 15:00-17:00",
+"online": false,
+"deadline": "2027-03-21",
+"audience": "Undergraduate",
+"url": "https://morganstanley.tal.net/vx/candidate/so/pm/1/pl/2/opp/22388",
+"src": "page",
+"reserved": null,
+"profile_ok": null,
+"first_seen": "2026-12-22T23:53:53+00:00"
+},
+{
+"id": "ea419d8d4c86",
+"company": "Morgan Stanley",
+"title": "2027 Technology Spring Insight (Glasgow)",
+"date": "2027-04-08",
+"place": "Date - Thursday 8th April 2027 Further details to be provided upon invitation.",
+"online": false,
+"deadline": "2027-03-14",
+"audience": "Undergraduate",
+"url": "https://morganstanley.tal.net/vx/candidate/so/pm/1/pl/2/opp/22453",
+"src": "page",
+"reserved": null,
+"profile_ok": null,
+"first_seen": "2026-12-22T23:53:53+00:00"
 },
 {
 "id": "f2d94ee65552",
@@ -100,7 +235,7 @@
 "online": false,
 "deadline": null,
 "reserved": "Black",
-"audience": "This is a fantastic opportunity for university students graduating in 2029 who are interested in our 2028 Corporate Finance Summer Financial Analyst programs in the UK",
+"audience": null,
 "url": "https://hl.wd1.myworkdayjobs.com/en-US/Campus/job/London-UK/XMLNAME-2027-Black-Heritage-M-A-Insight-Day_R3837",
 "src": "offre",
 "profile_ok": false,
@@ -154,6 +289,14 @@
 ],
 "pages": [
 {
+"company": "Morgan Stanley",
+"url": "https://www.morganstanley.com/careers/events-aggregate",
+"ok": true,
+"n": 11,
+"how": "données du site",
+"error": null
+},
+{
 "company": "J.P. Morgan",
 "url": "https://www.jpmorganchase.com/careers/events",
 "ok": true,
@@ -168,13 +311,6 @@
 "n": 1,
 "how": "page",
 "error": null
-},
-{
-"company": "Morgan Stanley",
-"url": "https://www.morganstanley.com/careers/events-aggregate",
-"ok": false,
-"n": 0,
-"error": "page bloquée ou illisible (Page.goto: net::ERR_HTTP2_PROTOCOL_ERROR at https://www.morg)"
 },
 {
 "company": "Barclays",
