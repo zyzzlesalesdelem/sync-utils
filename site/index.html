@@ -297,6 +297,12 @@ code{background:var(--bg2);border:1px solid var(--line2);border-radius:5px;paddi
 .plan .cov td{font-weight:600;text-align:center}.plan .gap{color:var(--red)}
 .msgbox{width:100%;min-height:86px;margin-top:6px;font-size:13px}
 .shared .perso{display:none!important}
+.orig{font-size:12px;color:var(--muted);margin-top:2px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.d-head .orig{white-space:normal}
+.evf{display:flex;flex-wrap:wrap;gap:8px;margin:10px 0 14px}.evf select{min-width:180px}
+.ev{border:1px solid var(--line2);border-radius:12px;padding:12px 14px;margin-bottom:10px;background:var(--bg2)}.ev h4{font-size:15px;margin:2px 0 6px}
+.ev .meta{display:flex;flex-wrap:wrap;gap:6px 14px;font-size:13px;color:var(--text2)}.ev .aud{font-size:12.5px;color:var(--muted);margin-top:6px}
+.ev.nw{border-color:rgba(110,200,140,.55)}.evp{font-size:13px;color:var(--muted)}.evp a{margin-right:10px}
+@media (max-width:640px){.modal{padding:0}.modal .box{border-radius:0;min-height:100vh;padding:18px 14px}.evf select{min-width:0;flex:1 1 45%}}
 </style>
 </head>
 <body>
@@ -330,6 +336,7 @@ code{background:var(--bg2);border:1px solid var(--line2);border-radius:5px;paddi
   <nav>
     <button class="btn" id="bCos"><svg class="ico"><use href="#i-grid"/></svg><span>Sociétés</span></button>
     <button class="btn" id="bApps"><svg class="ico"><use href="#i-doc"/></svg><span>Candidatures</span> <b class="badge" id="appBadge" hidden></b></button>
+    <button class="btn perso" id="bEv"><svg class="ico"><use href="#i-bell"/></svg><span>Événements</span> <b class="badge" id="evBadge" hidden></b></button>
     <button class="btn perso" id="bPlan"><svg class="ico"><use href="#i-doc"/></svg><span>Ma césure</span></button>
     <button class="btn" id="bDisc"><svg class="ico"><use href="#i-grid"/></svg><span>Écartées</span></button>
     <button class="btn" id="bAlerts"><svg class="ico"><use href="#i-bell"/></svg><span>Alertes</span> <b class="badge" id="alertBadge" hidden></b></button>
@@ -416,6 +423,9 @@ code{background:var(--bg2);border:1px solid var(--line2);border-radius:5px;paddi
   <p>Une copie reste aussi sur cet appareil.</p>
   <div class="rowb"><button class="btn" id="sExport">Exporter</button><button class="btn" id="sImport">Importer</button><button class="btn" id="sReset">Tout effacer</button></div>
 </div></div>
+<div class="modal" id="mEv"><div class="box wide evbox"><button class="btn icon x" data-close>✕</button><h2>Événements</h2><p class="sub">Journées découverte, insight days, webinaires, forums des sociétés suivies. Seulement à venir, le plus proche d’abord. Aucune date n’est devinée : sans date écrite, « date à confirmer ».</p>
+<div class="evf"><select id="evCo"><option value="">Toutes les sociétés</option></select><select id="evMode"><option value="">En ligne et sur place</option><option value="on">En ligne</option><option value="off">Sur place</option></select><label class="tog"><input type="checkbox" id="evMe" checked><span></span>Ouvert à mon profil</label></div>
+<div id="evBody"></div></div></div>
 <div class="modal" id="mPlan"><div class="box wide" style="width:min(1100px,100%)"><button class="btn icon x" data-close>✕</button><h2>Planificateur de césure</h2><p class="sub">12 mois de césure (<a href="#" id="planFrom">changer le premier mois</a>). Tes favoris et candidatures placés sur l’année (durée de 6 mois si l’annonce ne la donne pas). Vert = postulé ou plus loin, doré = favori, bleu = début incertain.</p><div id="planBody"></div></div></div>
 <div class="modal" id="mDisc"><div class="box wide" style="width:min(1000px,100%)"><button class="btn icon x" data-close>✕</button><h2>Offres écartées</h2><p class="sub">Ce qui n’apparaît pas dans ta liste, et pourquoi. Tu peux tout remettre.</p><div id="discBody"></div></div></div>
 <div class="modal" id="mCos"><div class="box" style="width:min(980px,100%)"><button class="btn icon x" data-close>✕</button><h2 id="cosTitle">Sociétés suivies</h2><p class="sub" id="cosSub"></p><div id="manual" class="manualbox"></div>
@@ -451,7 +461,8 @@ function fdate(iso){return iso?new Date(iso).toLocaleDateString('fr-FR',{day:'nu
 // date utile : vraie publication, sinon date de repérage (sauf offres déjà en ligne au 1er passage)
 function pub(o){return o.published||(o.baseline?null:o.first_seen)}
 function age(o){const p=pub(o);return p?Date.now()-new Date(p):Infinity}
-function isNew(o){return age(o)<2*DAY}
+function isNew(o){return age(o)<2*DAY&&!readSet.has(o.id)}  // une offre ouverte n'est plus « nouvelle »
+function isGone(o){return (o.missing||0)>=2}  // absente 2 relevés de suite ET page vérifiée par le robot
 function when(o){return o.published?pubText(o):'date de publication inconnue'}
 // Publication (date donnée par la banque) et repérage (passage du robot) : deux informations distinctes.
 function pubText(o){if(!o.published)return 'Publication : date inconnue';if(o.pub30)return'Publiée il y a 30 j ou plus';const m=(Date.now()-new Date(o.published))/6e4,d=Math.floor(m/1440);
@@ -473,7 +484,7 @@ function logoFail(img){const d=img.parentNode;if(!d)return;d.classList.add('mono
 function logo(name){const m=META[name]||{};const ini=esc(initials(name||'?'));const st=`style="--hue:${hue(name||'')}"`;return m.domain?`<div class="logo" ${st} data-ini="${ini}"><img loading="lazy" data-d="${esc(m.domain)}" src="${esc(logoSrcs(m.domain)[0])}" alt="" onerror="logoNext(this)" onload="logoChk(this)"></div>`:`<div class="logo mono" ${st}>${ini}</div>`}
 function abbr(n){const w=n.replace(/[^\w\s&.]/g,'').split(/\s+/).filter(Boolean);return w.length>1?w.map(x=>x[0]).join('').toUpperCase().slice(0,3):n.slice(0,10)}
 function star(on,id){return`<button class="star ${on?'on':''}" data-fav="${id}" title="Favori"><svg class="ico"><use href="#i-star"/></svg></button>`}
-function tags(o,card){const r=o.role&&o.role!=='Autre'?o.role:'';return[card?'':o.start?`<span class="tag st" title="Début du stage${starts(o).length>1?' : plusieurs sessions':''}">${starts(o).map(x=>esc(startLabel(x))).join(' ou ')}</span>`:'',!card&&o.duration?`<span class="tag du" title="Durée">${esc(o.duration)}</span>`:'',o.visa==='visa'?'<span class="tag vz">Visa sponsorisé</span>':'',...(o.desks||[]).slice(0,2).map(d=>`<span class="tag" title="Desk">${esc(d)}</span>`),dlLeft(o)!==null&&dlLeft(o)>=0?`<span class="tag dl">Clôture ${esc(fd(o.deadline))}</span>`:'',(o.langs||[]).length?`<span class="tag lg" title="Langue exigée dans l’annonce">${esc(o.langs.join(', '))} requis</span>`:'',r?`<span class="tag g">${esc(r)}</span>`:(o.division&&`<span class="tag">${esc(o.division)}</span>`),`<span class="tag">${esc(o.programme)}</span>`,o.start?'':(o.year&&`<span class="tag">${esc(o.year)}</span>`),o.start||!$('tCesure').checked?'':`<span class="tag" style="color:var(--warn)">Début à vérifier</span>`].filter(Boolean).join('')}
+function tags(o,card){const r=o.role&&o.role!=='Autre'?o.role:'';return[card?'':o.start?`<span class="tag st" title="Début du stage${starts(o).length>1?' : plusieurs sessions':''}">${starts(o).map(x=>esc(startLabel(x))).join(' ou ')}</span>`:'',!card&&o.duration?`<span class="tag du" title="Durée">${esc(o.duration)}</span>`:'',o.visa==='visa'?'<span class="tag vz">Visa sponsorisé</span>':'',...(o.desks||[]).slice(0,2).map(d=>`<span class="tag" title="Desk">${esc(d)}</span>`),dlLeft(o)!==null&&dlLeft(o)>=0?`<span class="tag dl">Clôture ${esc(fd(o.deadline))}</span>`:'',(o.langs||[]).length?`<span class="tag lg" title="Langue exigée dans l’annonce">${esc(o.langs.join(', '))} requis</span>`:(o.title_lang?`<span class="tag lg" title="Annonce rédigée dans cette langue : elle sera sans doute exigée">Annonce en ${esc((LANG_NAMES[o.title_lang]||'').toLowerCase())}</span>`:''),r?`<span class="tag g">${esc(r)}</span>`:(o.division&&`<span class="tag">${esc(o.division)}</span>`),`<span class="tag">${esc(o.programme)}</span>`,o.start?'':(o.year&&`<span class="tag">${esc(o.year)}</span>`),o.start||!$('tCesure').checked?'':`<span class="tag" style="color:var(--warn)">Début à vérifier</span>`].filter(Boolean).join('')}
 
 function state(){const s={};FIELDS.forEach(f=>s[f]=$(f).value);TOGS.forEach(t=>s[t]=$(t).checked);return s}
 function setState(s){FIELDS.forEach(f=>$(f).value=s[f]??($(f).tagName==='SELECT'?$(f).options[0].value:''));TOGS.forEach(t=>$(t).checked=!!s[t]);MS.forEach(msSync);page=1;render()}
@@ -487,7 +498,7 @@ const SYN=[['geneve','geneva','genf'],['londres','london'],['stage','stages','in
  ['allemagne','germany','deutschland'],['credit','credit'],['crypto','digital assets'],['marches','markets','global markets'],['alternance','apprenticeship','apprentice','alternant']];
 const SYN_OF={};SYN.forEach(g=>g.forEach(w=>SYN_OF[w]=g));
 function lev(a,b,max){if(Math.abs(a.length-b.length)>max)return max+1;let p=Array.from({length:b.length+1},(_,i)=>i);for(let i=1;i<=a.length;i++){const c=[i];let best=i;for(let j=1;j<=b.length;j++){c[j]=Math.min(p[j]+1,c[j-1]+1,p[j-1]+(a[i-1]===b[j-1]?0:1));best=Math.min(best,c[j])}if(best>max)return max+1;p=c}return p[b.length]}
-function hayOf(o){if(!o._h){o._h=' '+norm([o.title,o.company,o.city,o.division,o.programme,o.year,o.structure,o.role,(o.desks||[]).join(' '),o.zone,o.duration].join(' '))+' ';o._w=[...new Set(o._h.split(/[^a-z0-9&+]+/).filter(w=>w.length>=4))]}return o._h}
+function hayOf(o){if(!o._h){o._h=' '+norm([o.title,o.title_fr,o.company,o.city,o.division,o.programme,o.year,o.structure,o.role,(o.desks||[]).join(' '),o.zone,o.duration].join(' '))+' ';o._w=[...new Set(o._h.split(/[^a-z0-9&+]+/).filter(w=>w.length>=4))]}return o._h}
 function parseQuery(q){q=norm(q).trim();if(!q)return[];const terms=[];
   for(const g of SYN)for(const w of g)if(w.includes(' ')&&q.includes(w)){terms.push(g);q=q.replace(w,' ')}
   q.split(/\s+/).filter(Boolean).forEach(w=>terms.push(SYN_OF[w]||[w]));return terms}
@@ -549,9 +560,9 @@ function render(){
     <article class="card ${selected===o.id?'active':''} ${readSet.has(o.id)?'read':''}" data-id="${o.id}">
       ${logo(o.company)}
       <div style="min-width:0"><div class="co"><span class="cn">${esc(o.company)}</span>${o.city?`<span class="sep"></span><span class="loc"><svg class="ico"><use href="#i-pin"/></svg>${esc(o.city)}</span>`:''}</div>
-        <div class="ti">${readSet.has(o.id)?'':'<span class="unreadDot" title="Pas encore ouverte"></span>'}${esc(o.title)}</div>
+        <div class="ti">${readSet.has(o.id)?'':'<span class="unreadDot" title="Pas encore ouverte"></span>'}${esc(o.title_fr||o.title)}</div>${o.title_fr?`<div class="orig" title="Titre d’origine">${esc(o.title)}</div>`:''}
         <div class="keyline">${keyline(o)}</div>
-        <div class="tags">${o.missing?'<span class="tag gone" title="Absente du site de la société au dernier passage du robot">Plus en ligne</span>':''}${isNew(o)?'<span class="tag new">Nouveau</span>':''}${apps[o.id]&&apps[o.id].st?`<span class="tag stt" style="--sc:${STATUS_COL[apps[o.id].st]||'var(--text2)'}">${esc(apps[o.id].st)}</span>`:''}${tags(o,true)}</div></div>
+        <div class="tags">${isGone(o)?'<span class="tag gone" title="Absente du site de la société au dernier passage du robot">Plus en ligne</span>':''}${isNew(o)?'<span class="tag new">Nouveau</span>':''}${apps[o.id]&&apps[o.id].st?`<span class="tag stt" style="--sc:${STATUS_COL[apps[o.id].st]||'var(--text2)'}">${esc(apps[o.id].st)}</span>`:''}${tags(o,true)}</div></div>
       <div class="right"><div class="rbtns"><button class="btn icon hidebtn" data-hide="${o.id}" title="${isHid(o)?'Remettre dans la liste':'Masquer cette offre (ne m’intéresse pas)'}">${isHid(o)?'↺':'✕'}</button>${star(favs.has(o.id),o.id)}</div><div class="dates"><span class="pubd ${pubClass(o)}" title="${o.published?'Date de publication par la société : '+esc(fdt(o.published)):'La société n’indique pas la date de publication'}">${pubFull(o)}</span><span class="seen" title="Vue pour la première fois par le robot : ${esc(fdt(o.first_seen))}">${o.baseline?'Déjà en ligne au 1er passage':'Repérée '+ago(o.first_seen)}</span></div></div>
     </article>`).join(''):'<div class="empty">Aucune offre avec ces filtres.</div>';
   const pg=[];if(pages>1){if(page>1)pg.push(`<button class="btn" data-page="${page-1}">← Précédent</button>`);if(page<pages)pg.push(`<button class="btn" data-page="${page+1}">Suivant →</button>`)}
@@ -588,6 +599,7 @@ function langOf(o){if(o.id in LANG_CACHE)return LANG_CACHE[o.id];const t=' '+(o.
 const CITY_FIX={'China':'Chine','Switzerland':'Suisse','United States':'États-Unis','US Company':'États-Unis','North Carolina':'Caroline du Nord','Bermuda':'Bermudes','Brazil Client advisory':'Brésil','Brazil Research':'Brésil','Brazil Risk':'Brésil','France Compliance':'France','Poland Compliance':'Pologne','India Information Technology':'Inde','Services bancaires canadiens':'Canada','Vienne (Autriche)':'Vienne','Nijmegen\\':'Nimègue','Nijmegen':'Nimègue','Les ARCS':'Les Arcs','Bedford Country':'Bedford','Becancour State':'Bécancour','Gift City':'Gandhinagar (GIFT City)'};
 const CITY_JUNK=/^(anti financial crime|audit ai|clear students|criterion|digital|financial sanctions|gestion de patrimoine|quality food safety|rendicontazione alm|saint|remote|hybrid|n\/a|-|)$/i;
 function cityClean(o){let c=(o.city||'').trim();if(c in CITY_FIX)c=CITY_FIX[c];else if(CITY_JUNK.test(c))c='';if(!c){const known=cityClean.known||[];const t=' '+(o.title||'')+' ';c=known.find(k=>k.length>3&&new RegExp('[\\s,(/–-]'+k.replace(/[.*+?^${}()|[\]\\]/g,'\\$&')+'[\\s,)/–-]','i').test(t))||'Non précisée'}o.city=c}
+function trUrl(u){try{const x=new URL(u);if(/workday|oraclecloud|taleo|successfactors/.test(x.host))return 'https://translate.google.com/translate?sl=auto&tl=fr&u='+encodeURIComponent(u);return x.protocol+'//'+x.host.replace(/-/g,'--').replace(/\./g,'-')+'.translate.goog'+x.pathname+x.search+(x.search?'&':'?')+'_x_tr_sl=auto&_x_tr_tl=fr&_x_tr_hl=fr'}catch(e){return u}}
 function liUrl(q){return 'https://www.linkedin.com/search/results/people/?keywords='+encodeURIComponent(q)+'&origin=GLOBAL_SEARCH_HEADER'}
 function saveRead(){store.set('read',[...readSet]);syncSoon()}
 let listScroll=0;
@@ -596,28 +608,29 @@ function navOpen(id){listScroll=scrollY;if(location.hash!=='#o='+id){if(history.
 addEventListener('popstate',()=>{const m=location.hash.match(/^#o=([\w-]+)/);if(m&&D.offers){showDetail(m[1])}else{$('detail').classList.remove('open');requestAnimationFrame(()=>scrollTo(0,listScroll))}});
 function showDetail(id,open=true){
   const o=D.offers.find(x=>x.id===id);if(!o)return;selected=id;
-  if(open&&!readSet.has(id)){readSet.add(id);saveRead();const c=document.querySelector(`.card[data-id="${id}"]`);if(c){c.classList.add('read');c.querySelector('.unreadDot')?.remove()}}
+  if(open&&!readSet.has(id)){readSet.add(id);saveRead();const c=document.querySelector(`.card[data-id="${id}"]`);if(c){c.classList.add('read');c.querySelector('.unreadDot')?.remove();c.querySelector('.tag.new')?.remove()}}
   const m=META[o.company]||{}, others=D.offers.filter(x=>x.company===o.company&&x.id!==o.id).slice(0,6);
   const followed=follows.companies.includes(o.company);
   $('detail').innerHTML=`
     <button class="btn close-d" data-closedetail>← Retour</button><button class="btn" data-copylink="${esc(o.id)}" style="float:right">Copier le lien</button>
-    <div class="d-head">${logo(o.company)}<div style="min-width:0"><div class="co"><span class="cn">${esc(o.company)}</span>${o.city?`<span class="sep"></span><span class="loc"><svg class="ico"><use href="#i-pin"/></svg>${esc(o.city)}</span>`:''}</div><div class="d-title">${esc(o.title)}</div></div></div>
-    <div class="d-tags">${fixT[o.id]?'<span class="tag me" title="Tes corrections passent avant celles du robot">✎ Corrigée par toi</span>':''}${o.missing?'<span class="tag gone">Plus en ligne</span>':''}${o.role&&o.role!=='Autre'?`<span class="tag g">${esc(o.role)}</span>`:''}${o.division?`<span class="tag">${esc(o.division)}</span>`:''}<span class="tag">${esc(o.programme)}</span>${o.year?`<span class="tag">${esc(o.year)}</span>`:''}${o.structure?`<span class="tag">${esc(o.structure)}</span>`:''}</div>
+    <div class="d-head">${logo(o.company)}<div style="min-width:0"><div class="co"><span class="cn">${esc(o.company)}</span>${o.city?`<span class="sep"></span><span class="loc"><svg class="ico"><use href="#i-pin"/></svg>${esc(o.city)}</span>`:''}</div><div class="d-title">${esc(o.title_fr||o.title)}</div>${o.title_fr?`<div class="orig">Titre d’origine (${esc(LANG_NAMES[o.title_lang]||'')}) : ${esc(o.title)}</div>`:''}</div></div>
+    <div class="d-tags">${fixT[o.id]?'<span class="tag me" title="Tes corrections passent avant celles du robot">✎ Corrigée par toi</span>':''}${isGone(o)?'<span class="tag gone">Plus en ligne</span>':''}${o.role&&o.role!=='Autre'?`<span class="tag g">${esc(o.role)}</span>`:''}${o.division?`<span class="tag">${esc(o.division)}</span>`:''}<span class="tag">${esc(o.programme)}</span>${o.year?`<span class="tag">${esc(o.year)}</span>`:''}${o.structure?`<span class="tag">${esc(o.structure)}</span>`:''}</div>
     <div class="d-cta">
       <a class="btn primary" href="${esc(o.url)}" target="_blank" rel="noopener">Voir l’offre<svg class="ico"><use href="#i-arrow"/></svg></a>
+      ${o.title_fr||(langOf(o)!=='fr'&&langOf(o)!=='en')?`<a class="btn" href="${esc(trUrl(o.url))}" target="_blank" rel="noopener" title="Page officielle traduite par Google Traduction. Si elle ne s’affiche pas, utilise « Voir l’offre ».">Voir l’annonce traduite</a>`:''}
       <button class="btn icon hidebtn" data-hide="${o.id}" title="${isHid(o)?'Remettre dans la liste':'Masquer cette offre (ne m’intéresse pas)'}">${isHid(o)?'↺':'✕'}</button><button class="btn icon ${favs.has(o.id)?'on':''}" data-fav="${o.id}" title="${favs.has(o.id)?'Retirer des favoris':'Ajouter aux favoris'}"><svg class="ico"><use href="#i-star"/></svg></button>
       <button class="btn icon ${followed?'followed':''}" data-follow="${esc(o.company)}" title="${followed?'Ne plus suivre':'Suivre'} ${esc(o.company)}"><svg class="ico"><use href="#i-bell"/></svg></button>
       <button class="btn perso" id="fixBtn" title="Corriger le début, la durée, la ville ou le côté sales">✎ Corriger</button>
     </div>
     ${SHARED?'':fixForm(o)}
-    ${o.missing?`<div class="alertbar gone">Cette offre n’apparaît plus sur le site de ${esc(o.company)} depuis ${esc(ago(o.gone_since))} : les candidatures sont sans doute closes.</div>`:''}
+    ${isGone(o)?`<div class="alertbar gone">Cette offre n’apparaît plus sur le site de ${esc(o.company)} depuis ${esc(ago(o.gone_since))} : les candidatures sont sans doute closes.</div>`:''}
     ${o.ai&&(o.ai.poste||o.ai.resume)?`<div class="aibox"><h5>En bref</h5><p><b>${esc(o.ai.poste||'')}</b>${o.ai.resume?' — '+esc(o.ai.resume):''}</p>${!SHARED&&(o.ai.atouts||[]).length?`<ul class="atouts">${o.ai.atouts.map(x=>`<li>${esc(x)}</li>`).join('')}</ul>`:''}${!SHARED&&(o.ai.mots_cles||[]).length?`<div class="kw">Mots-clés : ${o.ai.mots_cles.map(esc).join(' · ')}</div>`:''}</div>`:''}
     <div class="facts">
-      <div class="fact"><small>Début</small><div>${o.start?starts(o).map(x=>esc(startLabel(x))).join(' ou '):'<span style="color:var(--muted)">Non précisé</span>'}</div></div>
-      <div class="fact"><small>Durée</small><div>${o.duration?esc(o.duration):'<span style="color:var(--muted)">Non précisée</span>'}</div></div>
+      <div class="fact"><small>Début</small><div>${o.start?starts(o).map(x=>esc(startLabel(x))).join(' ou '):'<span style="color:var(--muted)">Non précisé</span>'}</div><div class="sub">${({title:'d’après le titre',page:'lu dans l’annonce',toi:'corrigé par toi'})[o.start_src]||(o.start?'':'pas écrit dans l’annonce')}${o.start_doubt?' · date douteuse écartée : '+esc(startLabel(o.start_doubt)):''}</div></div>
+      <div class="fact"><small>Durée</small><div>${o.duration?esc(o.duration)+(o.dur_est?'<div class="sub">non écrite dans l’annonce</div>':''):'<span style="color:var(--muted)">Non précisée</span>'}</div></div>
       <div class="fact"><small>Publiée</small><div>${o.pub30?'Il y a plus de 30 jours':o.published?esc(fdt(o.published)):'<span style="color:var(--muted)">Date inconnue</span>'}</div><div class="sub">${o.published?pubText(o):'non indiquée par la société'}</div></div>
       <div class="fact"><small>Repérée</small><div>${esc(fdt(o.first_seen))}</div>${o.baseline?'<div class="sub">déjà en ligne au 1er passage</div>':''}</div>
-      <div class="fact"><small>Date limite</small><div>${o.deadline?esc(new Date(o.deadline+'T12:00:00').toLocaleDateString('fr-FR',{day:'numeric',month:'long',year:'numeric'})):'<span style="color:var(--muted)">Non indiquée</span>'}</div>${o.deadline?`<div class="sub">${dlLeft(o)>=0?'dans '+dlLeft(o)+' j':'passée'}</div>`:''}</div>
+      <div class="fact"><small>Date limite</small><div>${o.deadline?esc(new Date(o.deadline+'T12:00:00').toLocaleDateString('fr-FR',{day:'numeric',month:'long',year:'numeric'})):'<span style="color:var(--muted)">Non indiquée</span>'}</div>${o.deadline?`<div class="sub">${dlLeft(o)>=0?'dans '+dlLeft(o)+' j':'passée'}${o.deadline_src==='site'?' · donnée du site, pas écrite dans l’annonce':''}</div>`:''}</div>
       <div class="fact"><small>Visa / droit de travail</small><div>${o.visa==='visa'?'<span style="color:var(--green)">Sponsoring de visa proposé</span>':o.visa==='droit'?'<span style="color:var(--warn)">Droit de travailler dans le pays exigé</span>':'Non mentionné dans l’annonce'}</div></div>
       <div class="fact"><small>Langue exigée</small><div>${(o.langs||[]).length?`<span style="color:var(--red)">${esc(o.langs.join(', '))}</span>`:'Anglais / français'}</div></div>
       ${o.ai?`<div class="fact"><small>Desk</small><div>${esc(o.ai.desk||'—')}</div></div><div class="fact"><small>Clients</small><div>${esc(o.ai.clients||'—')}</div></div>
@@ -692,7 +705,7 @@ function appBox(id){const a=apps[id]||{};
     ${isDue(a)?'<p class="due" style="margin-top:8px">À relancer / étape à faire</p>':''}
     ${(a.hist||[]).length?`<p style="color:var(--muted);font-size:13px;margin-top:8px">Historique : ${a.hist.map(h=>`${esc(h.st)} (${new Date(h.d).toLocaleDateString('fr-FR',{day:'numeric',month:'short'})})`).join(' → ')}</p>`:''}</div>`}
 let appFilter='';
-function appRows(){return Object.entries(apps).map(([id,a])=>{const o=D.offers.find(x=>x.id===id);return{id,a,o:o||a.snap||{title:'(offre retirée)',company:''},live:!!o,gone:!o||!!o.missing}})}
+function appRows(){return Object.entries(apps).map(([id,a])=>{const o=D.offers.find(x=>x.id===id);return{id,a,o:o||a.snap||{title:'(offre retirée)',company:''},live:!!o,gone:!o||isGone(o)}})}
 function appStatsData(){
   const rows=appRows(),sent=rows.filter(r=>r.a.applied||(r.a.st&&r.a.st!=='À postuler'));
   const reached=(a,st)=>a.st===st||(a.hist||[]).some(h=>h.st===st);
@@ -779,6 +792,9 @@ document.querySelectorAll('.modal').forEach(m=>m.addEventListener('click',e=>{if
 $('bApps').onclick=()=>{renderApps();$('mApps').classList.add('open')};
 $('appExport').onclick=exportApps;
 $('bPlan').onclick=()=>{renderPlan();$('mPlan').classList.add('open')};
+$('bEv').onclick=async()=>{if(!EV)await loadEvents();renderEvents();$('mEv').classList.add('open');store.set('evSeenT',new Date().toISOString());$('evBadge').hidden=true};
+['evCo','evMode','evMe'].forEach(i=>$(i).onchange=renderEvents);
+if(!SHARED)loadEvents();
 $('planFrom').onclick=e=>{e.preventDefault();const v=prompt('Premier mois de ta césure (AAAA-MM) :',PLAN_FROM);if(v&&/^\d{4}-\d{2}$/.test(v)){store.set('cesureFrom',v);location.reload()}};
 $('bDisc').onclick=()=>{renderDisc();$('mDisc').classList.add('open')};
 $('bAlerts').onclick=()=>{renderAlerts();$('mAlerts').classList.add('open')};
@@ -798,7 +814,7 @@ function renderHealth(){
 }
 function renderGone(){
   const by={};D.offers.forEach(o=>by[o.id]=o);
-  const rows=trackedIds().filter(id=>!goneSeen.has(id)).map(id=>{const o=by[id];if(o&&!o.missing)return null;const sn=o||(apps[id]&&apps[id].snap)||favSnap[id];return sn?{id,o:sn,since:o&&o.gone_since}:null}).filter(Boolean);
+  const rows=trackedIds().filter(id=>!goneSeen.has(id)).map(id=>{const o=by[id];if(o&&!isGone(o))return null;const sn=o||(apps[id]&&apps[id].snap)||favSnap[id];return sn?{id,o:sn,since:o&&o.gone_since}:null}).filter(Boolean);
   $('goneBar').innerHTML=rows.length?`<button class="x" id="goneOk">OK, vu</button><b>📭 ${rows.length} offre${rows.length>1?'s':''} que tu suis ${rows.length>1?'ne sont':'n’est'} plus en ligne</b> (candidatures sans doute closes) : `+rows.map(r=>`<a href="${esc(r.o.url||'#')}" target="_blank" rel="noopener">${esc(r.o.company)} — ${esc(r.o.title)}</a>`).join(''):'';
   const b=$('goneOk');if(b)b.onclick=()=>{rows.forEach(r=>goneSeen.add(r.id));store.set('goneSeen',[...goneSeen]);renderGone();syncSoon()};
 }
@@ -956,8 +972,23 @@ function renderDisc(){
    +tbl('Programmes d’une année passée (fermés)',past,o=>row(o,'Programme passé',`<a class="btn" href="${esc(o.url)}" target="_blank" rel="noopener">Lien</a>`))}
 document.addEventListener('click',e=>{const u=e.target.closest('[data-unhide]');if(u){setHidden(u.dataset.unhide,false);render();renderDisc();return}
   const f=e.target.closest('[data-refo]');if(f){const id=f.dataset.refo;fixT[id]={...(fixT[id]||{}),fo:true,t:Date.now()};store.set('fixT',fixT);applyFixes();syncSoon();syncTracked();render();renderDisc();toast('Remise en front office')}});
+// ===== Événements (version perso)
+let EV=null;
+async function loadEvents(){try{const r=await fetch(RAW_BASE()+'events.json?'+Math.floor(Date.now()/60000),{cache:'no-store'});if(r.ok)EV=await r.json()}catch(e){}
+  if(!EV)try{EV=await(await fetch('events.json?'+Date.now())).json()}catch(e){EV={events:[],pages:[]}}
+  const seen=store.get('evSeenT','');const n=(EV.events||[]).filter(e=>!seen||e.first_seen>seen).length;$('evBadge').hidden=!n||SHARED;$('evBadge').textContent=n}
+function RAW_BASE(){return 'https://raw.githubusercontent.com/zyzzlesalesdelem/sync-utils/main/site/'}
+function evDate(d){return d?new Date(d+'T12:00:00').toLocaleDateString('fr-FR',{weekday:'short',day:'numeric',month:'long',year:'numeric'}):'Date à confirmer'}
+function renderEvents(){const E=(EV&&EV.events)||[],seen=store.get('evSeenT','');const today=new Date().toISOString().slice(0,10);
+  const cos=[...new Set(E.map(e=>e.company))].sort((a,b)=>a.localeCompare(b,'fr'));const cur=$('evCo').value;$('evCo').innerHTML='<option value="">Toutes les sociétés</option>'+cos.map(c=>`<option ${c===cur?'selected':''}>${esc(c)}</option>`).join('');
+  const l=E.filter(e=>(!e.date||e.date>=today)&&(!$('evCo').value||e.company===$('evCo').value)&&(!$('evMode').value||($('evMode').value==='on')===!!e.online)&&(!$('evMe').checked||e.profile_ok!==false));
+  $('evBody').innerHTML=(l.length?l.map(e=>`<div class="ev ${!seen||e.first_seen>seen?'nw':''}"><div class="evp">${logo(e.company)} <b>${esc(e.company)}</b>${!seen||e.first_seen>seen?' · <span style="color:var(--green)">nouveau</span>':''}</div>
+    <h4>${esc(e.title)}</h4><div class="meta"><span>📅 ${esc(evDate(e.date))}</span><span>📍 ${esc(e.online?'En ligne':(e.place||'Lieu à confirmer'))}</span><span>⏳ Inscription : ${e.deadline?'jusqu’au '+esc(new Date(e.deadline+'T12:00:00').toLocaleDateString('fr-FR',{day:'numeric',month:'long'})):'date limite non indiquée'}</span></div>
+    <div class="aud">Public : ${esc(e.audience||'non précisé dans l’annonce')}${e.profile_ok===true?' · <span style="color:var(--green)">ouvert à ton profil</span>':e.profile_ok===false?' · <span style="color:var(--red)">pas pour ton profil</span>':' · à vérifier'}</div>
+    <div style="margin-top:8px"><a class="btn" href="${esc(e.url)}" target="_blank" rel="noopener">Page officielle ↗</a></div></div>`).join(''):'<p class="sub">Aucun événement à venir avec ces filtres.</p>')
+  +`<div class="d-sec">Pages événements des banques</div><p class="evp">${((EV&&EV.pages)||[]).map(p=>`<a href="${esc(p.url)}" target="_blank" rel="noopener">${esc(p.company)} ↗</a>${p.ok?'':'<small>(à consulter directement)</small>'}`).join(' ')}</p>`}
 function applyData(){
-  D.discarded=D.offers.filter(o=>o.past_prog);D.offers=D.offers.filter(o=>!o.past_prog);sigCount();applyFixes();
+  D.discarded=D.offers.filter(o=>o.past_prog);D.offers=D.offers.filter(o=>!o.past_prog&&!o.is_event);sigCount();applyFixes();
   for(const k in META)delete META[k];
   D.status.forEach(s=>META[s.company]=s);
   $('maj').textContent=D.updated?'Maj '+ago(D.updated):'—';$('maj').title=D.updated?new Date(D.updated).toLocaleString('fr-FR'):'';
