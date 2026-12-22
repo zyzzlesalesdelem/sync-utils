@@ -88,7 +88,7 @@ ROLES = [
     ("Sales & Trading", r"sales\s*(&|and|et|/)\s*trading|s&t\b|sales[- ]trader"),
     ("Structuration", STRUCT_RX),
     ("Sales", r"\bsales\b|\bvente\b|coverage|client solutions|distribution|relationship manag|business development|origination"),
-    ("Trading", r"trading|trader|market[- ]?mak|execution|\bdesk\b|salle des march"),
+    ("Trading", r"trading|trader|market[- ]?mak|(?:electronic|algo(?:rithmic)?|equity|fx|futures|program|cash) execution|execution (?:trad|desk|services|sales)|\bdesk\b|salle des march"),
     ("Quant / Strats", r"\bquant|\bstrats?\b|quantitative|algorithmic|financial engineering|ing[ée]nierie financi"),
     ("Recherche", r"research|recherche|economist|[ée]conomiste|strategist|analyste? financier|sell[- ]side|equity analyst|analyste actions|midcap|small[- ]?cap"),
     ("M&A / Advisory", r"\bm&a\b|mergers|fusions|corporate finance|financial advisory|restructuring|\bibd\b|investment banking|banque d.affaires|advisory"),
@@ -123,6 +123,9 @@ MARKET_ROLES = {"Sales", "Sales & Trading", "Sales probable", "Trading", "Struct
 IB_TITLE_RE = re.compile(r"investment banking|capital solutions|m&a|mergers|coverage|corporate finance|\becm\b|\bdcm\b|leveraged finance", re.I)
 RETAIL_RE = re.compile(r"client[eè]le (?:des )?(?:particuliers?|professionnels?)|banque de d[ée]tail|retail banking|\bagences?\b|guichet|"
                        r"conseiller (?:bancaire|d.accueil|accueil|client)|charg[ée]e? d.accueil|teller|personal banker|branch", re.I)
+NEVER_FO_RE = re.compile(r"\baml\b|anti[- ]money|money laundering|\bkyc\b|know your customer|\bkyd\b|compliance|conformit[ée]|financial crime|"
+                         r"\bfcc\b|sanctions|\bhr\b|\bhrcs\b|human resources|ressources humaines|\brh\b|talent acquisition|recruit(?:ing|ment)|"
+                         r"payroll|people (?:team|operations)|personalabteilung|personalwesen", re.I)
 NOT_FO_RE = re.compile(RETAIL_RE.pattern + r"|transfer agent|fund servic|fund administration|fund accounting|custody|custodian|"
                        r"settlement|reconciliation|middle[- ]office|back[- ]office|loan servic|kyc|onboarding", re.I)
 FO_ROLES = {"Sales & Trading", "Sales probable", "Structuration", "Sales", "Trading", "Quant / Strats", "Recherche", "M&A / Advisory",
@@ -566,7 +569,8 @@ def fetch_page(url, timeout=15, accept="text/html,application/xhtml+xml"):
 
 
 _DESC_HTML = {}
-_H_MISS = re.compile(r"^(?:your |vos |key |main |the |principales |votre )?(?:missions?|responsibilities|key responsibilities|responsabilit[ée]s|"
+_H_MISS = re.compile(r"^(?:your |vos |key |main |the |principales |votre )?(?:role description|roles? and responsibilities|key accountabilities|"
+                     r"what you(?:'|’)ll be doing|your tasks|deine aufgaben|ihre aufgaben|le tue attivit[àa]|responsabilit[àa]|missions?|responsibilities|key responsibilities|responsabilit[ée]s|"
                      r"what you(?:'|’| wi)ll do|what you will be doing|your role|the role|le poste|role description|t[âa]ches|aufgaben|ihre aufgaben|"
                      r"day[- ]to[- ]day|description du poste|descriptif du poste|in this role|as an? .{0,30}intern.{0,20} you will|"
                      r"what you will (?:learn|work on)|your responsibilities|vos missions principales|job description|the opportunity)\b", re.I)
@@ -590,6 +594,39 @@ def html_lines(h):
     return out
 
 
+SEC_JUNK = re.compile(r"\{\{|\}\}|application limit|recommended jobs|application status|return to |close job|job share|apply now|sign in|"
+                      r"cookie|privacy|share this|save job|back to (?:search|results)|view all jobs|similar jobs|log ?in|create (?:an )?alert", re.I)
+SEC_BLURB = re.compile(r"since (?:18|19|20)\d\d|known as|global leader|leading (?:global|international|provider|investment)|"
+                       r"we(?:'re|’re| are) (?:looking|a |an |one|proud|committed|a global)|driven by|people worldwide|countries (?:around|across)|"
+                       r"founded in|internships? (?:are|is) (?:a|an) (?:great|unique|excellent)|on-the-job training|you will receive|"
+                       r"nous sommes|leader (?:mondial|européen)|depuis (?:18|19)\d\d|equal opportunit|diversity|inclusi|benefits|avantages|"
+                       r"interested in working|not sure where to start|looking for an intern|(?:join|rejoindre) (?:our|notre)|"
+                       r"opportunity to experience|chance to get a feel|about (?:us|the (?:firm|company|division))", re.I)
+SEC_DATE = re.compile(r"\b(?:january|february|march|april|may|june|july|august|september|october|november|december|janvier|février|mars|avril|"
+                      r"mai|juin|juillet|août|septembre|octobre|novembre|décembre)\b.{0,25}\b20\d\d\b|start dates?|date de début|"
+                      r"dates? de (?:démarrage|début)|^durée|^duration", re.I)
+SEC_HEAD = re.compile(r"(?:overview|duration|responsibilities|competencies|requirements|qualifications|profile|description|"
+                      r"education|skills|experience|about you|programme|program)$", re.I)
+
+
+def clean_section(lst):
+    """Garde seulement les vraies tâches / critères (pas la présentation de la société, les intertitres, les dates, les menus).
+    5 lignes au plus ; moins de 2 lignes fiables = rien."""
+    out = []
+    for l in lst or []:
+        l = re.sub(r"\s+", " ", l).strip(" •·-–—*▪●◦:;")
+        words = l.split()
+        if len(l) < 20 or SEC_JUNK.search(l) or SEC_BLURB.search(l) or SEC_DATE.search(l):
+            continue
+        if len(words) <= 5 and not re.search(r"[.,;:!?]", l) and (SEC_HEAD.search(l) or all(w[:1].isupper() for w in words if w.isalpha())):
+            continue  # intertitre
+        if l not in out:
+            out.append(l)
+        if len(out) == 5:
+            break
+    return out if len(out) >= 2 else []
+
+
 def sections(h):
     """Missions et profil demandé, lus sous les intertitres de l'annonce (« Vos missions », « Responsibilities », « Profil »…)."""
     lines = html_lines(h)
@@ -603,10 +640,10 @@ def sections(h):
         if short and (l.endswith("?") or re.match(r"(?i)^(about|à propos|why|pourquoi|our|nos|benefits|avantages|what we offer|we offer|how to apply|"
                                                   r"apply|postuler|location|lieu|contract|type de contrat|salary|rémunération|equal|diversity)\b", l)):
             cur = None; continue
-        if cur and 18 <= len(l) <= 260 and len(res[cur]) < 7:
+        if cur and 18 <= len(l) <= 260 and len(res[cur]) < 12:
             if l not in res[cur]:
                 res[cur].append(l[:220])
-    return res
+    return {k: clean_section(v) for k, v in res.items()}
 
 
 def detail_text(o):
@@ -748,7 +785,7 @@ def find_langs(desc, title=""):
 
 
 START_CHECKS_PER_RUN = 500
-DETAIL_VERSION = 5  # 3 : plusieurs dates de début ; 4 : visa / droit de travail, fin de période ≠ début
+DETAIL_VERSION = 6  # 3 : plusieurs dates de début ; 4 : visa / droit de travail, fin de période ≠ début
 START_VERSION = 5  # 5 : « will commence in January 2027 »
 
 
@@ -1800,7 +1837,7 @@ async def run() -> int:
         for o in (o for v in results.values() for o in v):  # ce qu'on sait déjà de l'offre (date de début, sales…)
             p = old.get(o["id"]) or {}
             for k in ("date_tries", "date_src", "page_checked", "page_role", "page_start", "sales_checked", "sales_page",
-                      "start_v", "start_src", "start_fail", "sales_fail", "detail_v", "duration", "dur_m", "langs", "page_city", "city_checked", "ai", "ai_v", "ai_err", "deadline", "dl_notified", "starts", "skills", "visa", "pub_fixed", "missions", "profil", "fav_dl_notified", "fav30_notified", "title_fr", "title_lang", "tr_v", "deadline_src", "alive_checked", "dur_est", "desk_desc"):
+                      "start_v", "start_src", "start_fail", "sales_fail", "detail_v", "duration", "dur_m", "langs", "page_city", "city_checked", "ai", "ai_v", "ai_err", "deadline", "dl_notified", "starts", "skills", "visa", "pub_fixed", "missions", "profil", "fav_dl_notified", "fav30_notified", "title_fr", "title_lang", "tr_v", "deadline_src", "alive_checked", "dur_est", "missions_fr", "profil_fr", "sec_tr", "desk_desc"):
                 if p.get(k) and not o.get(k):
                     o[k] = p[k]
         await enrich_dates([o for v in results.values() for o in v])
@@ -1885,7 +1922,7 @@ async def run() -> int:
                 o["published"] = p["published"]
             o["published"] = o["published"] or (p or {}).get("published")
             if p:
-                for k in ("date_tries", "date_src", "page_checked", "page_role", "page_start", "sales_checked", "sales_page", "start_v", "start_src", "start_fail", "sales_fail", "detail_v", "duration", "dur_m", "langs", "page_city", "city_checked", "ai", "ai_v", "ai_err", "deadline", "dl_notified", "starts", "skills", "visa", "pub_fixed", "missions", "profil", "fav_dl_notified", "fav30_notified", "title_fr", "title_lang", "tr_v", "deadline_src", "alive_checked", "dur_est"):
+                for k in ("date_tries", "date_src", "page_checked", "page_role", "page_start", "sales_checked", "sales_page", "start_v", "start_src", "start_fail", "sales_fail", "detail_v", "duration", "dur_m", "langs", "page_city", "city_checked", "ai", "ai_v", "ai_err", "deadline", "dl_notified", "starts", "skills", "visa", "pub_fixed", "missions", "profil", "fav_dl_notified", "fav30_notified", "title_fr", "title_lang", "tr_v", "deadline_src", "alive_checked", "dur_est", "missions_fr", "profil_fr", "sec_tr"):
                     if p.get(k):
                         o[k] = p[k]
             # offre déjà en ligne au tout premier passage sur cette société : on ne connaît pas sa vraie date
@@ -1965,6 +2002,15 @@ async def run() -> int:
     fix_roles(offers)
     await ai_enrich(offers, new)
     await asyncio.to_thread(translate_titles, offers, new)
+    for o in offers:  # missions / profil : seulement des tâches et critères fiables
+        for k in ("missions", "profil"):
+            if o.get(k):
+                c = clean_section(o[k])
+                if c:
+                    o[k] = c
+                else:
+                    o.pop(k, None); o.pop(k + "_fr", None)
+    await asyncio.to_thread(translate_sections, offers)
     fixes = user_alerts().get("fixes") or {}
     for o in offers:
         a = o.get("ai") or {}
@@ -2030,9 +2076,10 @@ async def run() -> int:
         o["desks"] = find_desks(" ".join([o.get("title", ""), o.get("division") or ""])) or \
             (o.get("desk_desc") if o.get("role") in MARKET_ROLES and not IB_TITLE_RE.search(o.get("title", "")) else None) or []
         # banque de détail et back-office ne sont pas du front office (ex. SG « Conseiller clientèle particulier », « Transfer Agent »)
-        if NOT_FO_RE.search(o.get("title", "")) and lvl != "sales" and not re.search(r"(?i)entreprises|corporate|institutionn", o.get("title", "")):
+        never_ = NEVER_FO_RE.search(o.get("title", ""))  # AML, KYC, conformité, RH : jamais du front office, même avec « sales » dans le titre
+        if never_ or (NOT_FO_RE.search(o.get("title", "")) and lvl != "sales" and not re.search(r"(?i)entreprises|corporate|institutionn", o.get("title", ""))):
             o["front_office"] = False
-            o["metier"] = "Banque de détail" if RETAIL_RE.search(o.get("title", "")) else "Middle / Back office"
+            o["metier"] = ("Conformité / RH" if never_ else "Banque de détail" if RETAIL_RE.search(o.get("title", "")) else "Middle / Back office")
             if o.get("role") in FO_ROLES:
                 o["role"] = "Autre"
             o.pop("sales_level", None)
@@ -2407,6 +2454,56 @@ def translate_titles(offers, first=()):
         o["tr_v"] = TR_VERSION
         n += 1
     print(f"Titres traduits : {n} (reste {max(0, len(todo) - n)})")
+
+
+FR_WORDS = re.compile(r"\b(?:le|la|les|des|du|vous|votre|vos|et|une|un|pour|dans|avec|au|aux|sur)\b", re.I)
+
+
+def translate_sections(offers, budget=160):
+    """Missions et profil en français (une seule fois par texte, gardé ensuite) ; les offres sales d'abord."""
+    todo = []
+    for o in offers:
+        if o.get("missing"):
+            continue
+        src = json.dumps([o.get("missions") or [], o.get("profil") or []], ensure_ascii=False)
+        key = hashlib.sha1(src.encode()).hexdigest()[:10]
+        if o.get("sec_tr") == key:
+            continue
+        todo.append((o, key))
+    todo.sort(key=lambda x: (x[0].get("sales_level") not in ("sales", "probable"), not x[0].get("front_office")))
+    used = 0
+    for o, key in todo:
+        out = {}
+        ok = True
+        for k in ("missions", "profil"):
+            lines = o.get(k) or []
+            res = []
+            for l in lines:
+                if len(FR_WORDS.findall(l)) >= 2 or re.search(r"[éèàùç]", l):
+                    res.append(l)  # déjà en français
+                    continue
+                if used >= budget:
+                    ok = False
+                    break
+                try:
+                    w, keep = tr_prepare(l[:480])
+                    res.append(tr_finish(mymemory(w, o.get("title_lang") or "en"), keep))
+                    used += 1
+                except Exception as e:
+                    print(f"Traduction missions : arrêt ({str(e)[:60]})")
+                    return
+            if not ok:
+                break
+            out[k] = res
+        if not ok:
+            break
+        for k in ("missions", "profil"):
+            if out.get(k):
+                o[k + "_fr"] = out[k]
+            else:
+                o.pop(k + "_fr", None)
+        o["sec_tr"] = key
+    print(f"Lignes missions/profil traduites : {used}")
 
 
 NO_LONGER_RE = re.compile(r"no longer (?:available|accepting|open)|position has been filled|job (?:is )?(?:not found|expired|closed)|"

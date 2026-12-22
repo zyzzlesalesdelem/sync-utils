@@ -32,7 +32,12 @@ PAGES = [  # pages événements officielles
     ("Citi", "https://jobs.citi.com/early-id"),
 ]
 
-ONLINE_RE = re.compile(r"virtual|online|webinar|webinaire|en ligne|virtuel|zoom|teams|livestream|digital event", re.I)
+ONLINE_RE = re.compile(r"\bvirtual\b|online event|held online|takes place online|\bwebinar|webinaire|en ligne|virtuel|via zoom|via (?:ms |microsoft )?teams|livestream|digital event", re.I)
+INPERSON_RE = re.compile(r"in[- ]person|on[- ]site|onsite|in our .{0,30}office|at our .{0,30}office|sur place|en présentiel|présentiel|face[- ]to[- ]face", re.I)
+# programmes réservés à un public précis (on ne suppose rien sur toi : ils sont marqués « réservé », à toi de voir)
+RESERVED_RE = re.compile(r"\bwomen\b|\bfemale\b|\bfemmes?\b|\bblack\b|hispanic|latin[ox]|\blgbt|\bpride\b|social mobility|mobilité sociale|"
+                         r"lower[- ]income|low[- ]income|socio[- ]?economic|first[- ]generation|disabilit|handicap|neurodiver|veterans?\b|"
+                         r"military|ethnic minorit|under-?represented|\bhbcu\b|indigenous|aboriginal", re.I)
 AUD_RE = re.compile(r"[^.:!?\n]{0,120}\b(?:open to|eligib|graduating|penultimate|undergraduate|students? (?:in|from|of|who)|"
                     r"étudiant|year of study|ouvert aux|destiné aux|for students)[^.\n]{0,200}", re.I)
 NOT_ME_RE = re.compile(r"high school|lycée|year 1[23]\b|a-levels?|sixth form|sophomore|freshm(?:a|e)n|first[- ]year (?:university|undergrad)|"
@@ -70,7 +75,20 @@ def parse_dates(txt):
     return sorted(out)
 
 
-def profile_ok(text):
+def reserved(text):
+    m = RESERVED_RE.search(text or "")
+    return m.group(0) if m else None
+
+
+def is_online(title, txt):
+    if INPERSON_RE.search(title) or INPERSON_RE.search(txt or ""):
+        return bool(ONLINE_RE.search(title)) and not INPERSON_RE.search(title)
+    return bool(ONLINE_RE.search(title) or ONLINE_RE.search(txt or ""))
+
+
+def profile_ok(text, title=""):
+    if reserved(title) or reserved((text or "")[:600]):
+        return False  # réservé à un public précis
     no, yes = NOT_ME_RE.search(text or ""), ME_RE.search(text or "")
     if no and yes:
         return None  # signaux contraires : à vérifier
@@ -107,16 +125,33 @@ def from_offers(offers):
         aud = AUD_RE.search(txt)
         evs.append({
             "id": ev_id(o["company"], o["url"]), "company": o["company"], "title": o.get("title_fr") or o["title"],
-            "date": date, "place": "En ligne" if ONLINE_RE.search(o["title"] + " " + txt[:3000]) else (o.get("city") or "Lieu à confirmer"),
-            "online": bool(ONLINE_RE.search(o["title"] + " " + txt[:3000])), "deadline": o.get("deadline"),
+            "date": date, "place": "En ligne" if is_online(o["title"], txt[:4000]) else (o.get("city") or "Lieu à confirmer"),
+            "online": is_online(o["title"], txt[:4000]), "deadline": o.get("deadline"),
+            "reserved": reserved(o["title"]) or reserved(aud.group(0) if aud else ""),
             "audience": S.clean(aud.group(0))[:240] if aud else None, "url": o["url"], "src": "offre",
-            "profile_ok": profile_ok(o["title"] + " " + (aud.group(0) if aud else "") + " " + txt[:4000]),
+            "profile_ok": profile_ok(o["title"] + " " + (aud.group(0) if aud else "") + " " + txt[:4000], o["title"]),
         })
     return evs
 
 
-def from_page(company, url):
-    html = S.fetch_page(url, timeout=20)
+def rendered_html(url):
+    """Page affichée par JavaScript : on l'ouvre dans un vrai navigateur (Chromium du robot)."""
+    from playwright.sync_api import sync_playwright
+    with sync_playwright() as p:
+        b = p.chromium.launch()
+        pg = b.new_page(user_agent=S.UA, locale="en-GB")
+        pg.goto(url, wait_until="domcontentloaded", timeout=45000)
+        pg.wait_for_timeout(6000)
+        for _ in range(4):  # charge la suite des listes
+            pg.mouse.wheel(0, 4000)
+            pg.wait_for_timeout(800)
+        h = pg.content()
+        b.close()
+    return h
+
+
+def from_page(company, url, render=False):
+    html = rendered_html(url) if render else S.fetch_page(url, timeout=20)
     evs = []
     # 1) données structurées schema.org Event
     for blk in re.findall(r'<script[^>]+application/ld\+json[^>]*>(.*?)</script>', html, re.S | re.I):
@@ -132,7 +167,8 @@ def from_page(company, url):
                 place = "En ligne" if online else (loc.get("name") if isinstance(loc, dict) else str(loc)) or "Lieu à confirmer"
                 evs.append({"id": ev_id(company, it.get("url") or url, it.get("name", "")), "company": company, "title": S.clean(it.get("name", "")),
                             "date": (it.get("startDate") or "")[:10] or None, "place": place, "online": online, "deadline": None,
-                            "audience": None, "url": it.get("url") or url, "src": "page", "profile_ok": profile_ok(S.clean(it.get("description", "")))})
+                            "audience": None, "url": it.get("url") or url, "src": "page", "reserved": reserved(it.get("name", "")),
+                            "profile_ok": profile_ok(S.clean(it.get("description", "")), it.get("name", ""))})
     if evs:
         return evs
     # 2) lignes datées (tableaux d'événements) : titre = ligne précédente
@@ -147,9 +183,12 @@ def from_page(company, url):
         if not title:
             continue
         near = " ".join(lines[i:i + 4])
+        if ds[0][1] < NOW.strftime("%Y-%m-%d"):
+            continue
         evs.append({"id": ev_id(company, title, ds[0][1]), "company": company, "title": title, "date": ds[0][1],
-                    "place": "En ligne" if ONLINE_RE.search(title + " " + near) else "Lieu à confirmer", "online": bool(ONLINE_RE.search(title + " " + near)),
-                    "deadline": None, "audience": None, "url": url, "src": "page", "profile_ok": profile_ok(title + " " + near)})
+                    "place": "En ligne" if is_online(title, near) else "Lieu à confirmer", "online": is_online(title, near),
+                    "deadline": None, "audience": None, "url": url, "src": "page", "reserved": reserved(title),
+                    "profile_ok": profile_ok(title + " " + near, title)})
     return evs
 
 
@@ -165,8 +204,12 @@ def main():
     for company, url in PAGES:
         try:
             got = from_page(company, url)
+            how = "page"
+            if not got:  # affichée par JavaScript : lecture avec le navigateur
+                got = from_page(company, url, render=True)
+                how = "navigateur"
             pages.append({"company": company, "url": url, "ok": bool(got), "n": len(got),
-                          "error": None if got else "page lue mais aucun événement daté (souvent affichés par JavaScript)"})
+                          "how": how, "error": None if got else "page lue (y compris avec le navigateur) mais aucun événement daté à venir"})
             evs += got
         except Exception as e:
             pages.append({"company": company, "url": url, "ok": False, "n": 0, "error": f"page bloquée ou illisible ({str(e)[:60]})"})
