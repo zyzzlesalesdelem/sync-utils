@@ -2,9 +2,13 @@ name: Scraper les offres
 
 on:
   schedule:
-    # toutes les 10 min de 7h à 23h (heure de Paris en hiver).
-    # Passage complet (sites ouverts dans un navigateur) une fois par heure ; sinon passage rapide.
+    # toutes les 10 min de 7h à minuit (heure de Paris en hiver), passage complet toutes les 30 min ;
+    # la nuit, un passage complet par heure (pas de notification la nuit, mais tout est à jour au réveil).
     - cron: "4,14,24,34,44,54 6-22 * * *"
+    - cron: "4 23,0-5 * * *"
+  push:                     # le Mac vient d'envoyer ses offres : on les met en ligne tout de suite (passage rapide)
+    branches: [main]
+    paths: [site/offers_local.json]
   workflow_dispatch:        # bouton "Run workflow" : toujours un passage complet
 
 permissions:
@@ -28,7 +32,9 @@ jobs:
         id: mode
         run: |
           H=$((10#$(date -u +%H))); M=$((10#$(date -u +%M)))
-          if [ "${{ github.event_name }}" != "schedule" ] || [ "$M" -lt 10 ]; then
+          if [ "${{ github.event_name }}" = "push" ]; then
+            echo "full=0" >> "$GITHUB_OUTPUT"
+          elif [ "${{ github.event_name }}" != "schedule" ] || [ "$M" -lt 10 ] || { [ "$M" -ge 30 ] && [ "$M" -lt 40 ]; } || [ "$H" -ge 23 ] || [ "$H" -lt 6 ]; then
             echo "full=1" >> "$GITHUB_OUTPUT"
           else
             echo "full=0" >> "$GITHUB_OUTPUT"
