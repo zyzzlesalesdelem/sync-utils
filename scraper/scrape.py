@@ -117,14 +117,14 @@ START_MONTHS = {"jan": 1, "janv": 1, "january": 1, "janvier": 1, "feb": 2, "fev"
           "septiembre": 9, "octubre": 10, "noviembre": 11, "diciembre": 12}
 _MON = "|".join(sorted(START_MONTHS, key=len, reverse=True))
 _CTX = (r"(?:start(?:ing|s)?(?: date)?|date de d[ée]but|d[ée]but(?: du stage| de stage)?|d[ée]marrage|[àa] partir d[eu]|dès|"
-        r"from|commen[cç]ant|commencing|beginning|begins?|prise de poste|disponibilit[ée]|joining|anticipated start|"
+        r"from|commen[cç]ant|commenc(?:e|es|ed|ing)|commencement|beginning|begins?|kicks? off|intake|prise de poste|disponibilit[ée]|joining|anticipated start|"
         r"\bab\b|beginn|eintritt(?:sdatum)?|starttermin|startdatum|ersten arbeitstages|einstieg|"
         r"inizio|a partire da|fecha de inicio|incorporaci[óo]n|a partir de)")
 START_CTX_RE = re.compile(_CTX + r"[^.\n<]{0,35}?\b(" + _MON + r")\.?(?:\s*[-–/àa]\s*(?:" + _MON + r")\.?)?\s*(?:20)?(2[5-9])\b", re.I)
 START_NUM_RE = re.compile(_CTX + r"[^.\n<]{0,20}?\b(?:\d{1,2}[/.-])?(0?[1-9]|1[0-2])[/.-](20(?:2[5-9]))\b", re.I)
 START_ISO_RE = re.compile(_CTX + r"[^.\n<]{0,20}?\b(20(?:2[5-9]))[/.-](0?[1-9]|1[0-2])(?:[/.-]\d{1,2})?\b", re.I)
 START_NOYEAR_RE = re.compile(r"(?:start(?:ing)? (?:date|in|on|from)|date de d[ée]but|d[ée]but (?:du |de )?stage|[àa] partir d[eu]|dès (?:le mois d[e'] ?)?|"
-                             r"stage (?:de \d+ mois )?(?:en|d[èe]s|à partir de)|\bab\b|beginn(?: im| ab)?|starting)\s*:?\s*(?:le |du |début |early |mid[- ]|fin |end of )?(" + _MON + r")\b(?!\.?\s*(?:20)?\d)", re.I)
+                             r"commenc(?:e|es|ing) (?:in|on)|stage (?:de \d+ mois )?(?:en|d[èe]s|à partir de)|\bab\b|beginn(?: im| ab)?|starting)\s*:?\s*(?:le |du |début |early |mid[- ]|fin |end of )?(" + _MON + r")\b(?!\.?\s*(?:20)?\d)", re.I)
 ASAP_RE = re.compile(r"(?:start|d[ée]but|d[ée]marrage|beginn|disponib)[^.\n<]{0,30}?(as soon as possible|asap|d[èe]s que possible|imm[ée]diat|immediately|ab sofort|au plus t[ôo]t)", re.I)
 MONTH_RANGE_RE = re.compile(r"\b(" + _MON + r")\.?\s*(?:-|–|/|to|à|au|until|bis)\s*(?:" + _MON + r")\.?\s+(20(?:2[5-9]))\b", re.I)
 MONTH_YEAR_RE = re.compile(r"\b(" + _MON + r")\.?\s+(20(?:2[5-9]))\b", re.I)
@@ -474,6 +474,7 @@ def http_json(url, data=None, timeout=40, retries=3):
             raise
 
 
+NO_PUB_DATE = {"Jane Street"}  # sites dont la seule date est une date de mise à jour : on n'invente pas de date de publication
 DATE_KEYS = re.compile(r'"(?:datePosted|datePublished|postedDate|posted_date|publicationDate|publishedDate|PostedDate|postingDate|releasedDate|createdAt|created_at)"\s*:\s*"([^"]{8,30})"')
 META_DATE = re.compile(r'<meta[^>]+(?:property|name|itemprop)="(?:article:published_time|datePosted|date|DC.date.issued)"[^>]+content="([^"]{8,30})"', re.I)
 DATE_CONTEXT = re.compile(r"(?:posted|publi[ée]e?|date de publication|posting date|date publi|mise en ligne|published|ver[öo]ffentlicht)[^\n<]{0,40}", re.I)
@@ -659,7 +660,7 @@ def find_langs(desc, title=""):
 
 START_CHECKS_PER_RUN = 500
 DETAIL_VERSION = 4  # 3 : plusieurs dates de début ; 4 : visa / droit de travail, fin de période ≠ début
-START_VERSION = 4
+START_VERSION = 5  # 5 : « will commence in January 2027 »
 
 
 NON_FO_TITLE_RE = re.compile(r"ing[ée]nieu|engineer|maintenance|g[ée]otech|hydro|juriste|\blegal\b|\bqfs\b|quality|food safety|\behs\b|\bhse\b|"
@@ -863,7 +864,7 @@ async def enrich_dates(offers):
                 if id(o) not in picked:
                     o["page_checked"] = 1
                 return
-            if not o.get("published"):
+            if not o.get("published") and o.get("company") not in NO_PUB_DATE:
                 d = date_from_html(html)
                 if d:
                     o["published"], o["date_src"], found = d, "page", found + 1
@@ -1159,7 +1160,7 @@ async def fetch_links(ctx, src, cfg):
                     card = card.parentElement;
                     if ((card.innerText || '').trim().length > (a.innerText || '').trim().length + 12) break;
                 }
-                return {href: a.href, heading: h ? h.innerText : '', text: a.innerText, around: box.innerText, card: card.innerText};
+                return {href: a.href, heading: h ? h.innerText : (a.getAttribute('title') || ''), text: a.innerText, around: box.innerText, card: card.innerText};
             })""")
             for a in anchors:
                 href = a["href"].split("#")[0]
@@ -1701,6 +1702,10 @@ async def run() -> int:
         if a.get("sales"):
             o["role"] = "Sales"
         o["zone"] = zone_of(o)
+        if o.get("company") in NO_PUB_DATE:
+            o["published"] = None if o.get("baseline") else o.get("first_seen")
+        if o.get("company") == "UBS" and o.get("city") not in ZONE_OF and o.get("city") not in ("Non précisée", "Plusieurs villes"):
+            o["city"] = "Non précisée"  # UBS met souvent un pays ou un métier à la place de la ville
         if is_true_sales(o.get("title", "")) and o.get("role") in (None, "", "Autre", "Recherche", "Structuration", "Trading", "Gestion d'actifs", "Banque privée / Wealth", "Marchés de capitaux"):
             o["role"] = "Sales" if not re.search(r"trad", o.get("title", ""), re.I) else "Sales & Trading"
             o["front_office"], o["metier"] = True, "Front office"
@@ -2091,7 +2096,7 @@ def quiet_headers():
 NOTIFIED_FILE = ROOT / "site" / "notified.json"
 WITNESSES = [  # offres témoins : doivent toujours être dans le tracker tant qu'elles sont en ligne
     {"name": "Nomura – Structured Solution Sales Paris", "company": "Nomura", "pattern": r"structured solution sales.*paris"},
-    {"name": "Morgan Stanley – Sales & Trading Off-Cycle Paris", "company": "Morgan Stanley", "pattern": r"sales (&|and) trading off[- ]?cycle.*paris"},
+    {"name": "Morgan Stanley – IM Off-cycle Global Sales Amsterdam", "company": "Morgan Stanley", "pattern": r"off[- ]?cycle.*global sales.*amsterdam", "url": "https://morganstanley.tal.net/vx/candidate/so/pm/1/pl/1/opp/22242"},
 ]
 
 
