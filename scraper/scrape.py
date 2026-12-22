@@ -604,7 +604,7 @@ NON_FO_TITLE_RE = re.compile(r"ing[ée]nieu|engineer|maintenance|g[ée]otech|hyd
                              r"safety|operator|construction|exploitation|\bcad\b|\bcfd\b|m[ée]canique|[ée]lectri|production|usine|"
                              r"supply chain|logisti|\bachats?\b|procurement|purchas|informatique|d[ée]veloppeu|developer|software|"
                              r"ressources humaines|\bhr\b|marketing|communication|biogaz|thermique|g[ée]nie civil|haute tension", re.I)
-FO_TITLE_RE = re.compile(r"\bsales\b|trading|trader|structur|\bquant|research|recherche|\bm&a\b|portfolio|asset manag|merchandis|origination|\bmarkets?\b", re.I)
+FO_TITLE_RE = re.compile(STRUCT_RX + r"|\bsales\b|trading|trader|\bquant|research|recherche|\bm&a\b|portfolio|asset manag|merchandis|origination|\bmarkets?\b", re.I)
 
 
 def fix_roles(offers):
@@ -623,6 +623,9 @@ def fix_roles(offers):
     for o in offers:
         t = o.get("title", "")
         bad_title = NON_FO_TITLE_RE.search(t) and not FO_TITLE_RE.search(t)
+        from_page = o.get("role_src") == "page" or (o.get("page_role") and o.get("role") == o.get("page_role"))
+        if from_page and o.get("structure") == "Commodities" and not FO_TITLE_RE.search(t):
+            suspect.add(id(o))  # énergéticiens / négociants : la page parle de marchés partout, seul l'intitulé fait foi
         if id(o) in suspect or (bad_title and (o.get("role") in FO_ROLES or o.get("front_office") or o.get("sales_page"))):
             c = classify(t, "", o.get("city", ""))
             o.pop("page_role", None); o.pop("role_src", None)
@@ -645,6 +648,12 @@ async def refine_starts(offers):
             d, m = find_duration(o.get("title", ""))
             if d:
                 o["duration"], o["dur_m"] = d, m
+        if MONTH_RANGE_RE.search(o.get("title", "")):
+            ts = find_start(o.get("title", ""), title_only=True)
+            if ts and o.get("start") != ts:
+                o["start"] = ts
+                if o.get("starts") and ts not in o["starts"]:
+                    o["starts"] = sorted(set(o["starts"]) | {ts})
         tc = first(CITIES_RE, o.get("title", ""))
         if tc and o.get("city") != tc:  # ville écrite dans l'intitulé (ex. Goldman « 2027 | EMEA | Paris | … »)
             o["city"] = tc
