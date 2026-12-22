@@ -417,7 +417,10 @@ const store={get(k,d){try{return JSON.parse(localStorage.getItem('sr_'+k))??d}ca
 const PER_PAGE=25, DAY=864e5;
 let D={offers:[],status:[]}, META={}, page=1, selected=null;
 let hidT=store.get('hidT',{}),hidden=new Set(Object.keys(hidT).filter(k=>hidT[k]>0));
-function setHidden(id,on){hidT[id]=(on?1:-1)*Date.now();on?hidden.add(id):hidden.delete(id);store.set('hidT',hidT);syncSoon()}
+function hsig(o){return 's:'+(o.company+'|'+norm(o.title)+'|'+(o.city||'')).slice(0,160)}
+let SIGN={};function sigCount(){SIGN={};D.offers.forEach(o=>{const k=hsig(o);SIGN[k]=(SIGN[k]||0)+1})}
+function isHid(o){return hidden.has(o.id)||(SIGN[hsig(o)]===1&&hidden.has(hsig(o)))}
+function setHidden(id,on){const o=D.offers.find(x=>x.id===id);const ks=[id];if(o&&SIGN[hsig(o)]===1)ks.push(hsig(o));for(const k of ks){hidT[k]=(on?1:-1)*Date.now();on?hidden.add(k):hidden.delete(k)}store.set('hidT',hidT);syncSoon()}
 let readSet=new Set(store.get('read',[])), favT=store.get('favT',{}), appDel=store.get('appDel',{}), favSnap=store.get('favSnap',{}), goneSeen=new Set(store.get('goneSeen',[])), favs=new Set(store.get('favs',[])), apps=store.get('apps',{}), follows=store.get('follows',{companies:[],filters:[]}), views=store.get('views',[]);
 const lastVisit=store.get('lastVisit',0);
 const STATUSES=['À postuler','Postulé','Tests en ligne','Entretien','Offre reçue','Refusé'];
@@ -492,7 +495,7 @@ function match(o,s){
   if(s.fZone&&(o.zone||'Non précisée')!==s.fZone)return false;
   if(s.fVisa){if(s.fVisa==='nodroit'){if(o.visa==='droit')return false}else if(o.visa!==s.fVisa)return false}
   if(s.tFO&&!o.front_office)return false;
-  if(s.tHid?!hidden.has(o.id):hidden.has(o.id))return false;
+  if(s.tHid?!isHid(o):isHid(o))return false;
   if(s.tFav&&!favs.has(o.id))return false;
   if(s.tNew&&!isNew(o))return false;
   if(s.tUnread&&readSet.has(o.id))return false;
@@ -535,7 +538,7 @@ function render(){
         <div class="ti">${readSet.has(o.id)?'':'<span class="unreadDot" title="Pas encore ouverte"></span>'}${esc(o.title)}</div>
         <div class="keyline">${keyline(o)}</div>
         <div class="tags">${o.missing?'<span class="tag gone" title="Absente du site de la société au dernier passage du robot">Plus en ligne</span>':''}${isNew(o)?'<span class="tag new">Nouveau</span>':''}${apps[o.id]&&apps[o.id].st?`<span class="tag stt" style="--sc:${STATUS_COL[apps[o.id].st]||'var(--text2)'}">${esc(apps[o.id].st)}</span>`:''}${tags(o,true)}</div></div>
-      <div class="right"><div class="rbtns"><button class="btn icon hidebtn" data-hide="${o.id}" title="${hidden.has(o.id)?'Remettre dans la liste':'Masquer cette offre (ne m’intéresse pas)'}">${hidden.has(o.id)?'↺':'✕'}</button>${star(favs.has(o.id),o.id)}</div><div class="dates"><span class="pubd ${pubClass(o)}" title="${o.published?'Date de publication par la société : '+esc(fdt(o.published)):'La société n’indique pas la date de publication'}">${pubFull(o)}</span><span class="seen" title="Vue pour la première fois par le robot : ${esc(fdt(o.first_seen))}">${o.baseline?'Déjà en ligne au 1er passage':'Repérée '+ago(o.first_seen)}</span></div></div>
+      <div class="right"><div class="rbtns"><button class="btn icon hidebtn" data-hide="${o.id}" title="${isHid(o)?'Remettre dans la liste':'Masquer cette offre (ne m’intéresse pas)'}">${isHid(o)?'↺':'✕'}</button>${star(favs.has(o.id),o.id)}</div><div class="dates"><span class="pubd ${pubClass(o)}" title="${o.published?'Date de publication par la société : '+esc(fdt(o.published)):'La société n’indique pas la date de publication'}">${pubFull(o)}</span><span class="seen" title="Vue pour la première fois par le robot : ${esc(fdt(o.first_seen))}">${o.baseline?'Déjà en ligne au 1er passage':'Repérée '+ago(o.first_seen)}</span></div></div>
     </article>`).join(''):'<div class="empty">Aucune offre avec ces filtres.</div>';
   const pg=[];if(pages>1){if(page>1)pg.push(`<button class="btn" data-page="${page-1}">← Précédent</button>`);if(page<pages)pg.push(`<button class="btn" data-page="${page+1}">Suivant →</button>`)}
   $('pager').innerHTML=pg.join('');
@@ -588,7 +591,7 @@ function showDetail(id,open=true){
     <div class="d-tags">${o.missing?'<span class="tag gone">Plus en ligne</span>':''}${o.role&&o.role!=='Autre'?`<span class="tag g">${esc(o.role)}</span>`:''}${o.division?`<span class="tag">${esc(o.division)}</span>`:''}<span class="tag">${esc(o.programme)}</span>${o.year?`<span class="tag">${esc(o.year)}</span>`:''}${o.structure?`<span class="tag">${esc(o.structure)}</span>`:''}</div>
     <div class="d-cta">
       <a class="btn primary" href="${esc(o.url)}" target="_blank" rel="noopener">Voir l’offre<svg class="ico"><use href="#i-arrow"/></svg></a>
-      <button class="btn icon hidebtn" data-hide="${o.id}" title="${hidden.has(o.id)?'Remettre dans la liste':'Masquer cette offre (ne m’intéresse pas)'}">${hidden.has(o.id)?'↺':'✕'}</button><button class="btn icon ${favs.has(o.id)?'on':''}" data-fav="${o.id}" title="${favs.has(o.id)?'Retirer des favoris':'Ajouter aux favoris'}"><svg class="ico"><use href="#i-star"/></svg></button>
+      <button class="btn icon hidebtn" data-hide="${o.id}" title="${isHid(o)?'Remettre dans la liste':'Masquer cette offre (ne m’intéresse pas)'}">${isHid(o)?'↺':'✕'}</button><button class="btn icon ${favs.has(o.id)?'on':''}" data-fav="${o.id}" title="${favs.has(o.id)?'Retirer des favoris':'Ajouter aux favoris'}"><svg class="ico"><use href="#i-star"/></svg></button>
       <button class="btn icon ${followed?'followed':''}" data-follow="${esc(o.company)}" title="${followed?'Ne plus suivre':'Suivre'} ${esc(o.company)}"><svg class="ico"><use href="#i-bell"/></svg></button>
     </div>
     ${o.missing?`<div class="alertbar gone">Cette offre n’apparaît plus sur le site de ${esc(o.company)} depuis ${esc(ago(o.gone_since))} : les candidatures sont sans doute closes.</div>`:''}
@@ -731,7 +734,7 @@ function renderCos(){
 
 document.addEventListener('click',e=>{
   const lt=e.target.closest('[data-letter]');if(lt){showLetter(lt.dataset.letter);return}
-  const hb=e.target.closest('[data-hide]');if(hb){e.stopPropagation();const id=hb.dataset.hide,on=!hidden.has(id);setHidden(id,on);if(on&&selected===id){selected=null;$('detail').classList.remove('open')}render();if(on)toast('Offre masquée',()=>{setHidden(id,false);render()});return}
+  const hb=e.target.closest('[data-hide]');if(hb){e.stopPropagation();const id=hb.dataset.hide,ho=D.offers.find(x=>x.id===id),on=!(ho?isHid(ho):hidden.has(id));setHidden(id,on);if(on&&selected===id){selected=null;$('detail').classList.remove('open')}render();if(on)toast('Offre masquée',()=>{setHidden(id,false);render()});return}
   const t=e.target.closest('[data-fav],[data-follow],[data-page],[data-id],[data-onlyco],[data-applyf],[data-unfollow],[data-close],[data-closedetail]');if(!t)return;
   if(t.dataset.fav){e.stopPropagation();favs.has(t.dataset.fav)?favs.delete(t.dataset.fav):favs.add(t.dataset.fav);favT[t.dataset.fav]=(favs.has(t.dataset.fav)?1:-1)*Date.now();store.set('favT',favT);store.set('favs',[...favs]);snapFavs();syncTracked();syncSoon();render();if(selected)showDetail(selected,false);return}
   if(t.dataset.follow){const n=t.dataset.follow,i=follows.companies.indexOf(n);i<0?follows.companies.push(n):follows.companies.splice(i,1);store.set('follows',follows);syncAlerts();showDetail(selected,false);renderAlerts();return}
@@ -872,7 +875,7 @@ async function loadFresh(){try{const r=await fetch(DATA_URL(),{cache:'no-store'}
 async function cacheGet(){try{const m=await(await caches.open('sr-data')).match('offers');return m?await m.json():null}catch(e){return null}}
 function cachePut(d){try{caches.open('sr-data').then(c=>c.put('offers',new Response(JSON.stringify(d)))).catch(()=>{})}catch(e){}}
 function applyData(){
-  D.offers=D.offers.filter(o=>!o.past_prog);
+  D.offers=D.offers.filter(o=>!o.past_prog);sigCount();
   for(const k in META)delete META[k];
   D.status.forEach(s=>META[s.company]=s);
   $('maj').textContent=D.updated?'Maj '+ago(D.updated):'—';$('maj').title=D.updated?new Date(D.updated).toLocaleString('fr-FR'):'';
