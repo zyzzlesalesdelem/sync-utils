@@ -6,6 +6,7 @@ Lancement :  python scraper/scrape.py                # toutes les sociétés
 from __future__ import annotations
 
 import asyncio
+import base64
 import hashlib
 import json
 import os
@@ -1298,7 +1299,7 @@ def fetch_talentbrew(src, cfg):
         req = urllib.request.Request(url, headers={"User-Agent": UA, "X-Requested-With": "XMLHttpRequest", "Accept": "application/json"})
         with urllib.request.urlopen(req, timeout=40) as r:
             html = json.load(r).get("results", "")
-        for li in re.split(r"<li[ >]", html):
+        for li in re.split(r'(?=<a[^>]+href="/job/)', html):  # Citi : <li>, Barclays : <div> — on découpe sur chaque lien d'offre
             m = re.search(r'href="(/job/[^"]+)"[^>]*>\s*(.*?)\s*</a>', li, re.S)
             if not m:
                 continue
@@ -1645,13 +1646,20 @@ async def run() -> int:
     for o in old.values():
         if not o.get("missing"):
             prev_count[o["company"]] = prev_count.get(o["company"], 0) + 1
-    dropped = []
-    for st in status:  # une source qui perd d'un coup plus de la moitié de ses offres : on garde les anciennes et on prévient
+    dropped, accepted = [], []
+    prev_st = {p["company"]: p for p in prev.get("status", [])}
+    for st in status:  # une source qui perd d'un coup plus de la moitié de ses offres : on garde les anciennes et on prévient (une seule fois)
         n_prev, n_now = prev_count.get(st["company"], 0), len(results.get(st["company"], []))
         if st["company"] in ok_companies and n_prev >= 6 and n_now < 0.5 * n_prev:
+            since = prev_st.get(st["company"], {}).get("drop_since")
+            if since and since < (NOW - timedelta(hours=24)).isoformat():  # baisse confirmée depuis 24 h : c'est réel, on l'accepte
+                accepted.append((st["company"], n_now, n_prev))
+                continue
             ok_companies.discard(st["company"])
             st["drop"] = f"{n_now} offres au lieu de {n_prev}"
-            dropped.append((st["company"], n_now, n_prev))
+            st["drop_since"] = since or now
+            if not since:
+                dropped.append((st["company"], n_now, n_prev))
     if dropped:
         print("Chute brutale (anciennes offres gardées) : " + ", ".join(f"{c} {a}/{b}" for c, a, b in dropped))
     companies_known = {o["company"] for o in old.values()}
@@ -1760,7 +1768,7 @@ async def run() -> int:
         notify_journal(offers)
         notify_gone(gone)
         notify_broken(newly_broken)
-        notify_drops(dropped)
+        notify_drops(dropped, accepted)
         check_witnesses(offers)
     return 0
 
@@ -1954,7 +1962,7 @@ def ntfy(title, body, click=None, tags="warning"):
     if not topic:
         return
     req = urllib.request.Request(f"https://ntfy.sh/{topic}", data=body.encode(), method="POST",
-                                 headers={"Title": title[:120].encode("latin-1", "ignore").decode("latin-1") or "Stage Radar",
+                                 headers={"Title": ntfy_title(title),
                                           "Tags": tags, **({"Click": click} if click else {}), **quiet_headers()})
     try:
         urllib.request.urlopen(req, timeout=20)
@@ -2199,8 +2207,18 @@ def is_cesure_start(o):
     return any(re.match(r"2027-0[789]$", x or "") for x in (o.get("starts") or [o.get("start")]))
 
 
+def ntfy_title(t, default="Stage Radar"):
+    """Titre de notification en UTF-8 (les en-têtes HTTP bruts cassent les accents : « source � vérifier »)."""
+    t = (t or "")[:120] or default
+    try:
+        t.encode("ascii")
+        return t
+    except UnicodeEncodeError:
+        return "=?UTF-8?B?" + base64.b64encode(t.encode("utf-8")).decode() + "?="
+
+
 def ntfy_send(topic, title, body, click=None, priority=None, tags="briefcase"):
-    hdr = {"Title": (title or "")[:120].encode("latin-1", "ignore").decode("latin-1") or "Stage Radar", "Tags": tags, **quiet_headers()}
+    hdr = {"Title": ntfy_title(title), "Tags": tags, **quiet_headers()}
     if click:
         hdr["Click"] = click
     if priority:
@@ -2229,6 +2247,10 @@ def notify_journal(offers):
         if o.get("baseline") or o.get("missing") or (o.get("first_seen") or "") < recent:
             continue
         why = None
+        st_all = [x for x in (o.get("starts") or [o.get("start")]) if x and x != "asap"]
+        if re.search(r"new analyst|full[- ]time|\bcdi\b|permanent", o.get("title", ""), re.I) or \
+                (st_all and max(st_all) < NOW.strftime("%Y-%m")):  # emploi, ou stage qui a déjà commencé : pas de notif
+            continue
         if o.get("sales_level") == "sales":
             a = o.get("ai") or {}
             why = "poste de sales" + (f" · {a.get('desk')}" if a.get("desk") and a.get("desk") != "-" else "")
@@ -2271,13 +2293,14 @@ def notify_journal(offers):
     print(f"Notifications : {sent} envoyées, {failed} en échec, {max(0, len(todo) - 25)} reportées" + (" (livrées à 7 h)" if quiet_headers() else ""))
 
 
-def notify_drops(dropped):
+def notify_drops(dropped, accepted=()):
     topic = os.environ.get("NTFY_TOPIC")
-    if not topic or not dropped:
+    if not topic or not (dropped or accepted):
         return
+    lines = [f"{c} : {a} offres lues au lieu de {b} — anciennes offres gardées 24 h" for c, a, b in dropped]
+    lines += [f"{c} : baisse confirmée ({a} au lieu de {b}), liste mise à jour" for c, a, b in accepted]
     try:
-        ntfy_send(topic, "Stage Radar : source à vérifier",
-                  "\n".join(f"{c} : {a} offres lues au lieu de {b} — anciennes offres gardées" for c, a, b in dropped), click=SITE_URL or None, tags="warning")
+        ntfy_send(topic, "Stage Radar : source à vérifier", "\n".join(lines), click=SITE_URL or None, tags="warning")
     except Exception as e:
         print(f"ntfy : {e}")
 
@@ -2345,7 +2368,7 @@ def notify(new):
         when = "publiée le " + datetime.fromisoformat(pub).strftime("%d/%m") if pub else "date de publication inconnue"
         body = f"{o['company']} · {o.get('city') or ''}\n{when} · repérée à {NOW.astimezone(ZoneInfo('Europe/Paris')).strftime('%H:%M')}\nAlerte : {why}"
         req = urllib.request.Request(f"https://ntfy.sh/{topic}", data=body.encode(), method="POST",
-                                     headers={"Title": o["title"][:120].encode("latin-1", "ignore").decode("latin-1") or "Nouvelle offre",
+                                     headers={"Title": ntfy_title(o["title"], "Nouvelle offre"),
                                               "Click": o["url"], "Tags": "briefcase", **quiet_headers()})
         try:
             urllib.request.urlopen(req, timeout=20)
