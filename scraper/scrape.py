@@ -103,7 +103,7 @@ ROLES = [
     ("RH / Communication", r"\bhr\b|human resources|ressources humaines|recruit|talent|marketing|communication"),
 ]
 ROLES_RE = [(n, re.compile(rx, re.I)) for n, rx in ROLES]
-FO_ROLES = {"Sales & Trading", "Structuration", "Sales", "Trading", "Quant / Strats", "Recherche", "M&A / Advisory",
+FO_ROLES = {"Sales & Trading", "Sales probable", "Structuration", "Sales", "Trading", "Quant / Strats", "Recherche", "M&A / Advisory",
             "Marchés de capitaux", "Private equity / Dette privée", "Gestion d'actifs", "Banque privée / Wealth", "Financement / Crédit"}
 
 START_MONTHS = {"jan": 1, "janv": 1, "january": 1, "janvier": 1, "feb": 2, "fev": 2, "fév": 2, "february": 2, "février": 2, "fevrier": 2,
@@ -778,6 +778,11 @@ async def refine_starts(offers):
                 found += 1
             if desc:  # compétences demandées dans l'annonce (pour savoir quoi travailler / mettre en avant)
                 o["skills"] = [n for n, rx in SKILLS_RE if rx.search(desc)]
+                dd = find_desks(desc)
+                if dd and len(dd) <= 3:
+                    o["desk_desc"] = dd
+                else:
+                    o.pop("desk_desc", None)
                 v = visa_status(desc)
                 if v:
                     o["visa"] = v
@@ -1617,7 +1622,7 @@ async def run() -> int:
         for o in (o for v in results.values() for o in v):  # ce qu'on sait déjà de l'offre (date de début, sales…)
             p = old.get(o["id"]) or {}
             for k in ("date_tries", "date_src", "page_checked", "page_role", "page_start", "sales_checked", "sales_page",
-                      "start_v", "start_src", "start_fail", "sales_fail", "detail_v", "duration", "dur_m", "langs", "page_city", "city_checked", "ai", "ai_v", "ai_err", "deadline", "dl_notified", "starts", "skills", "visa", "pub_fixed"):
+                      "start_v", "start_src", "start_fail", "sales_fail", "detail_v", "duration", "dur_m", "langs", "page_city", "city_checked", "ai", "ai_v", "ai_err", "deadline", "dl_notified", "starts", "skills", "visa", "pub_fixed", "desk_desc"):
                 if p.get(k) and not o.get(k):
                     o[k] = p[k]
         await enrich_dates([o for v in results.values() for o in v])
@@ -1709,6 +1714,17 @@ async def run() -> int:
         if is_true_sales(o.get("title", "")) and o.get("role") in (None, "", "Autre", "Recherche", "Structuration", "Trading", "Gestion d'actifs", "Banque privée / Wealth", "Marchés de capitaux"):
             o["role"] = "Sales" if not re.search(r"trad", o.get("title", ""), re.I) else "Sales & Trading"
             o["front_office"], o["metier"] = True, "Front office"
+        lvl = sales_level(o)
+        o["sales_level"] = lvl
+        if lvl == "sales":
+            o["role"] = "Sales & Trading" if re.search(r"trad", o.get("title", ""), re.I) else "Sales"
+            o["front_office"], o["metier"] = True, "Front office"
+        elif lvl == "probable":
+            o["role"] = "Sales probable"
+            o["front_office"], o["metier"] = True, "Front office"
+        elif o.get("role") in ("Sales", "Sales & Trading", "Sales probable"):
+            o["role"] = fallback_role(o.get("title", ""))
+        o["desks"] = find_desks(" ".join([o.get("title", ""), o.get("division") or ""])) or o.get("desk_desc") or []
         if o.get("published") and o.get("first_seen") and o["published"] > o["first_seen"] and not o.get("baseline"):
             o["published"] = o["first_seen"]  # une offre ne peut pas être publiée après qu'on l'a repérée
     offers.sort(key=lambda o: o.get("published") or "", reverse=True)
@@ -1973,6 +1989,8 @@ def alert_match(o, f):
     hay = " ".join(str(o.get(k) or "") for k in ("title", "company", "city", "division", "programme", "year", "structure", "role")).lower()
     if any(w not in hay for w in q):
         return False
+    if f.get("fDesk") and f["fDesk"] not in (o.get("desks") or []):
+        return False
     co = f.get("fCo") or ""
     if co and o["company"] != co and co.lower() not in o["company"].lower():
         return False
@@ -2040,6 +2058,79 @@ def sales_from_text(txt):
     weak = len(SALES_WEAK.findall(txt or ""))
     neg = len(NOT_SALES_DESC.findall(txt or ""))
     return strong >= 1 and strong + weak >= 2 and neg <= strong // 2
+
+
+# --- deux niveaux : « Sales » (vrai poste de vente en marchés / gestion d'actifs) et « Sales probable » (à confirmer)
+SALES_EXCL_RE = re.compile(
+    r"research|recherche|equity analyst|sell[- ]side analyst|\bm&a\b|mergers|advisory|corporate finance|investment banking|banque d.affaires|"
+    r"\bibd\b|\becm\b|\bdcm\b|leveraged|coverage team|(?:healthcare|tmt|industrials?|fig|financial institutions|consumer|energy|power|infra\w*|"
+    r"real estate|dutch|french|german|nordic|benelux|italian|spanish|uk|sector|industry|country|corporate|banking|sponsor|technology|media|telecom)\s+coverage|"
+    r"marketing|communication|retail|banque de d[ée]tail|r[ée]seau|agences?\b|particuliers|conseill\w* (client|bancaire|en patrimoine)|"
+    r"private equity|capital markets origination|commercial banking|corporate banking|real estate banking|\bcoo\b|transformation|"
+    r"global capital markets|global banking|corporate bank|\bstrats?\b|quantitative strat|tech coverage|attach[ée]\w* commercia|assistant\w* commercia|d[ée]veloppement commercial|financial planner|client advisor|branch", re.I)
+SALES_STRICT_RE = re.compile(
+    r"\bsales\b|sales-?trad|\bsalesperson\b|\bventes?\b|\bvendeu(?:r|se)s?\b|client solutions?|institutional (?:client|sales|distribution|investors?)|"
+    r"(?:fx|rates|fixed income|equit\w*|global markets|markets|derivatives|commodit\w*|investor|client|institutional)\s+coverage|"
+    r"third[- ]party (?:wealth|distribution)|capital formation|\bclient group\b|fund distribution|wholesale distribution|"
+    r"charg[ée] d.affaires (?:institutionnels|investisseurs)", re.I)
+SALES_PROBABLE_RE = re.compile(
+    r"global markets?|\bbroker|brokerage|courtier|courtage|relationship manag|client relationship|business development|"
+    r"\bcoverage\b|\bdistribution\b|client service|\bs&t\b", re.I)
+
+
+def sales_level(o):
+    t = o.get("title", "") or ""
+    if NOT_SALES_RE.search(t) and not re.search(r"sales (?:assistant|trader|& trading|and trading)", t, re.I):
+        return None
+    if SALES_EXCL_RE.search(t):  # recherche, M&A, marketing, banque de détail… sauf « Assistant Sales – Marketing produits structurés »
+        return "probable" if re.search(r"\bsales\b", t, re.I) and re.search(r"marketing", t, re.I) and not re.search(r"research|recherche|coverage|m&a|advisory", t, re.I) else None
+    if SALES_STRICT_RE.search(t):
+        return "probable" if SALES_LIKE_EXCLUDE.search(t) else "sales"
+    if re.search(r"\bdistribution\b", t, re.I) and o.get("structure") == "Asset manager" and not SALES_LIKE_EXCLUDE.search(t):
+        return "sales"
+    a = o.get("ai") or {}
+    if (SALES_PROBABLE_RE.search(t) and not SALES_LIKE_EXCLUDE.search(t)) or o.get("sales_page") or a.get("sales"):
+        return "probable"
+    return None
+
+
+def fallback_role(t):
+    if re.search(r"research|recherche|analyst.*equit|sell[- ]side", t, re.I):
+        return "Recherche"
+    if re.search(r"\bm&a\b|mergers|advisory|corporate finance|coverage|investment banking|banque d.affaires|\becm\b|\bdcm\b|leveraged", t, re.I):
+        return "M&A / Advisory"
+    if re.search(r"marketing|communication", t, re.I):
+        return "RH / Communication"
+    for n, rx in ROLES_RE:
+        if n not in ("Sales", "Sales & Trading") and rx.search(t):
+            return n
+    return "Autre"
+
+
+DESKS = [
+    ("Dérivés actions", r"equity derivatives|d[ée]riv[ée]s (?:sur )?actions|\beqd\b|equity (?:exotics|flow derivatives)"),
+    ("Actions", r"cash equit|\bequit(?:y|ies)\b(?! research| capital| derivatives)|\bactions\b(?! de )|\bdelta one\b"),
+    ("Taux", r"\brates\b|\btaux\b|fixed income|\bficc?\b|obligat|\bbonds?\b|govies|interest rates?|\bsovereign"),
+    ("Crédit", r"\bcredit\b(?! analys| risk)|\bcr[ée]dit\b(?! agricole| mutuel| risk)|high yield|investment grade|\bcds\b|\babs\b|securiti[sz]ation"),
+    ("Change (FX)", r"\bfx\b|forex|foreign exchange|march[ée] des changes|desk de change|\bdevises\b"),
+    ("Matières premières", r"commodit|mati[èe]res premi|energy trading|power trading|\boil\b|\bgas\b|\bmetals?\b|\bagri\w*|\blng\b|\bcarbon\b"),
+    ("Produits structurés", r"structured (?:products|solutions?|notes|investment)|produits structur|solutions structur|\bsps\b"),
+    ("Cross-asset / multi-actifs", r"cross[- ]asset|multi[- ]asset|multi[- ]actifs"),
+    ("Monétaire / repo", r"\brepo\b|money markets?|march[ée] mon[ée]taire|short[- ]term interest"),
+    ("Financement de titres / prime", r"prime (?:brokerage|services|finance)|securities (?:lending|financing)|financement de titres"),
+    ("Crypto / actifs numériques", r"crypto|digital assets?|actifs num[ée]riques|bitcoin|blockchain"),
+    ("Dérivés (autres)", r"\bderivatives\b|d[ée]riv[ée]s|\boptions\b|\bswaps?\b|\bfutures\b"),
+]
+DESKS_RE = [(n, re.compile(rx, re.I)) for n, rx in DESKS]
+
+
+def find_desks(text):
+    found = [n for n, rx in DESKS_RE if rx.search(text or "")]
+    if "Dérivés actions" in found and "Actions" in found:
+        found.remove("Actions")
+    if len(found) > 1 and "Dérivés (autres)" in found:
+        found.remove("Dérivés (autres)")
+    return found
 
 
 def is_sales_offer(o):
@@ -2135,7 +2226,7 @@ def notify_journal(offers):
         if o.get("baseline") or o.get("missing") or (o.get("first_seen") or "") < recent:
             continue
         why = None
-        if is_sales_offer(o) or is_true_sales(o.get("title", "")):
+        if o.get("sales_level") == "sales":
             a = o.get("ai") or {}
             why = "poste de sales" + (f" · {a.get('desk')}" if a.get("desk") and a.get("desk") != "-" else "")
         elif not al.get("sales_only", True):
