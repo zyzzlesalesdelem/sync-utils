@@ -345,6 +345,7 @@ code{background:var(--bg2);border:1px solid var(--line2);border-radius:5px;paddi
         <label class="f">Division<div class="sel"><select id="fDiv"><option value="">Toutes</option></select></div></label>
         <label class="f">Programme<div class="sel"><select id="fProg"><option value="">Tous</option></select></div></label>
         <label class="f">Année<div class="sel"><select id="fYear"><option value="">Toutes</option></select></div></label>
+        <label class="f">Desk<div class="sel"><select id="fDesk"><option value="">Tous</option></select></div></label>
         <label class="f">Zone<div class="sel"><select id="fZone"><option value="">Monde entier</option></select></div></label>
         <label class="f">Visa / droit de travail<div class="sel"><select id="fVisa"><option value="">Peu importe</option><option value="visa">Sponsoring de visa proposé</option><option value="nodroit">Pas de droit de travail exigé</option><option value="droit">Droit de travail exigé</option></select></div></label>
       </div>
@@ -417,7 +418,7 @@ const lastVisit=store.get('lastVisit',0);
 const STATUSES=['À postuler','Postulé','Tests en ligne','Entretien','Offre reçue','Refusé'];
 const STATUS_COL={'À postuler':'#9aa3b2','Postulé':'#6ea8fe','Tests en ligne':'#b48cf2','Entretien':'#e3b341','Offre reçue':'#3fb27f','Refusé':'#e5534b'};
 function keyline(o){const st=starts(o);const a=[`<span class="kl"><svg class="ico"><use href="#i-cal"/></svg>${st.length?st.map(x=>esc(startLabel(x))).join(' ou '):'<i>Début non précisé</i>'}</span>`,`<span class="kl"><svg class="ico"><use href="#i-clock"/></svg>${o.duration?esc(o.duration):'<i>Durée non précisée</i>'}</span>`];return a.join('')}
-const FIELDS=['q','fCo','fMetier','fStruct','fRole','fLang','fDur','fStart','fCity','fDiv','fProg','fYear','fZone','fVisa','fSort'];
+const FIELDS=['q','fCo','fMetier','fStruct','fRole','fLang','fDur','fStart','fCity','fDiv','fProg','fYear','fZone','fVisa','fDesk','fSort'];
 const TOGS=['tFO','tFav','tNew','tUnread','tSales','tNoLang','tCesure'];
 
 function ago(iso){if(!iso)return'';const m=(Date.now()-new Date(iso))/6e4;if(m<60)return`il y a ${Math.max(1,Math.round(m))} min`;const h=m/60;if(h<24)return`il y a ${Math.round(h)} h`;const d=h/24;if(d<30)return`il y a ${Math.round(d)} j`;return`il y a ${Math.round(d/30)} mois`}
@@ -447,7 +448,7 @@ function logoFail(img){const d=img.parentNode;if(!d)return;d.classList.add('mono
 function logo(name){const m=META[name]||{};const ini=esc(initials(name||'?'));const st=`style="--hue:${hue(name||'')}"`;return m.domain?`<div class="logo" ${st} data-ini="${ini}"><img loading="lazy" data-d="${esc(m.domain)}" src="${esc(logoSrcs(m.domain)[0])}" alt="" onerror="logoNext(this)" onload="logoChk(this)"></div>`:`<div class="logo mono" ${st}>${ini}</div>`}
 function abbr(n){const w=n.replace(/[^\w\s&.]/g,'').split(/\s+/).filter(Boolean);return w.length>1?w.map(x=>x[0]).join('').toUpperCase().slice(0,3):n.slice(0,10)}
 function star(on,id){return`<button class="star ${on?'on':''}" data-fav="${id}" title="Favori"><svg class="ico"><use href="#i-star"/></svg></button>`}
-function tags(o,card){const r=o.role&&o.role!=='Autre'?o.role:'';return[card?'':o.start?`<span class="tag st" title="Début du stage${starts(o).length>1?' : plusieurs sessions':''}">${starts(o).map(x=>esc(startLabel(x))).join(' ou ')}</span>`:'',!card&&o.duration?`<span class="tag du" title="Durée">${esc(o.duration)}</span>`:'',o.visa==='visa'?'<span class="tag vz">Visa sponsorisé</span>':'',dlLeft(o)!==null&&dlLeft(o)>=0?`<span class="tag dl">Clôture ${esc(fd(o.deadline))}</span>`:'',(o.langs||[]).length?`<span class="tag lg" title="Langue exigée dans l’annonce">${esc(o.langs.join(', '))} requis</span>`:'',r?`<span class="tag g">${esc(r)}</span>`:(o.division&&`<span class="tag">${esc(o.division)}</span>`),`<span class="tag">${esc(o.programme)}</span>`,o.start?'':(o.year&&`<span class="tag">${esc(o.year)}</span>`),o.start||!$('tCesure').checked?'':`<span class="tag" style="color:var(--warn)">Début à vérifier</span>`].filter(Boolean).join('')}
+function tags(o,card){const r=o.role&&o.role!=='Autre'?o.role:'';return[card?'':o.start?`<span class="tag st" title="Début du stage${starts(o).length>1?' : plusieurs sessions':''}">${starts(o).map(x=>esc(startLabel(x))).join(' ou ')}</span>`:'',!card&&o.duration?`<span class="tag du" title="Durée">${esc(o.duration)}</span>`:'',o.visa==='visa'?'<span class="tag vz">Visa sponsorisé</span>':'',...(o.desks||[]).slice(0,2).map(d=>`<span class="tag" title="Desk">${esc(d)}</span>`),dlLeft(o)!==null&&dlLeft(o)>=0?`<span class="tag dl">Clôture ${esc(fd(o.deadline))}</span>`:'',(o.langs||[]).length?`<span class="tag lg" title="Langue exigée dans l’annonce">${esc(o.langs.join(', '))} requis</span>`:'',r?`<span class="tag g">${esc(r)}</span>`:(o.division&&`<span class="tag">${esc(o.division)}</span>`),`<span class="tag">${esc(o.programme)}</span>`,o.start?'':(o.year&&`<span class="tag">${esc(o.year)}</span>`),o.start||!$('tCesure').checked?'':`<span class="tag" style="color:var(--warn)">Début à vérifier</span>`].filter(Boolean).join('')}
 
 function state(){const s={};FIELDS.forEach(f=>s[f]=$(f).value);TOGS.forEach(t=>s[t]=$(t).checked);return s}
 function setState(s){FIELDS.forEach(f=>$(f).value=s[f]??($(f).tagName==='SELECT'?$(f).options[0].value:''));TOGS.forEach(t=>$(t).checked=!!s[t]);MS.forEach(msSync);page=1;render()}
@@ -463,6 +464,7 @@ function match(o,s){
   if(s.fDiv&&o.division!==s.fDiv)return false;
   if(s.fProg&&o.programme!==s.fProg)return false;
   if(s.fYear&&o.year!==s.fYear)return false;
+  if(s.fDesk&&!(o.desks||[]).includes(s.fDesk))return false;
   if(s.fZone&&(o.zone||'Non précisée')!==s.fZone)return false;
   if(s.fVisa){if(s.fVisa==='nodroit'){if(o.visa==='droit')return false}else if(o.visa!==s.fVisa)return false}
   if(s.tFO&&!o.front_office)return false;
@@ -530,7 +532,7 @@ async function showLetter(id){const box=$('letterBox');if(!box)return;box.hidden
   <button class="btn" data-copy="message">Copier le message</button>`;
   box.querySelectorAll('[data-copy]').forEach((b,i)=>b.onclick=()=>copyTxt(box.querySelectorAll('textarea')[i].value,b))}
 const SALES_LIKE_RE=/client solutions|client service|institutional client|(?<!corporate )coverage|\bdistribution\b|relationship manag|third[- ]party wealth|capital formation|global markets.{0,40}(long|off[- ]?cycle|summer)|(long|off[- ]?cycle|summer).{0,40}global markets|\bbroker\b/i;
-function isSales(o){if(o.ai&&'sales' in o.ai)return !!o.ai.sales;const t=o.title||'';return !!o.sales_page||o.role==='Sales'||o.role==='Sales & Trading'||((SALES_RE.test(t)||SALES_LIKE_RE.test(t))&&!NOT_SALES_RE.test(t))}
+function isSales(o){if('sales_level' in o)return o.sales_level==='sales';if(o.ai&&'sales' in o.ai)return !!o.ai.sales;const t=o.title||'';return !!o.sales_page||o.role==='Sales'||o.role==='Sales & Trading'||((SALES_RE.test(t)||SALES_LIKE_RE.test(t))&&!NOT_SALES_RE.test(t))}
 const LANG_CACHE={};
 const LANG_RX=[['de',/praktik|werkstud|m\/w\/d|w\/m\/d|\bim bereich\b|\bfür\b|\bund\b|abschluss|studierende|wirtschaft|bereich|mitarbeit/],['es',/becari|prácticas|practicas|\bpara\b|\bbecas?\b|\bdel área\b|\bgestión\b|españa/],['it',/tirocin|stagista|stage curriculare|\bper il\b|\bdella\b|\bnell'|\bdi supporto\b|gestione/],['nl',/\bstagiair\b|\bstagiair (bij|voor)|\(m\/v\)|\bafstudeer|\bmeewerk|werkstudent|\bvoor\b|\bmet\b|\bbij\b/],['pt',/estágio|estagi[aá]ri|\bpara o\b|\bda área\b|\bgestão\b/],['pl',/praktyk|staż|stażyst/],['zh',/[\u4e00-\u9fff]/],['ja',/[\u3040-\u30ff]/],['ko',/[\uac00-\ud7af]/]];
 const LANG_NAMES={fr:'Français',en:'Anglais',de:'Allemand',it:'Italien',es:'Espagnol',nl:'Néerlandais',pt:'Portugais',pl:'Polonais',zh:'Chinois',ja:'Japonais',ko:'Coréen'};
@@ -845,7 +847,7 @@ function applyData(){
   {const lc={};D.offers.forEach(o=>{const l=langOf(o);lc[l]=(lc[l]||0)+1});const cur=$('fLang').value;$('fLang').innerHTML='<option value="">Toutes</option>'+Object.keys(lc).sort((a,b)=>lc[b]-lc[a]).map(l=>`<option value="${l}">${LANG_NAMES[l]||l} (${lc[l]})</option>`).join('');$('fLang').value=cur}
   fill('fRole',D.offers.map(o=>o.role!=='Autre'?o.role:''));
   {const nowM=new Date().toISOString().slice(0,7);fill('fStart',D.offers.flatMap(o=>starts(o)).filter(v=>v==='asap'||v>=nowM),(a,b)=>a==='asap'?-1:b==='asap'?1:a.localeCompare(b))}[...$('fStart').options].forEach(op=>{if(op.value)op.text=op.text.replace(op.value,startLabel(op.value))});
-  fill('fDiv',D.offers.map(o=>o.division));fill('fProg',D.offers.map(o=>o.programme));fill('fZone',D.offers.map(o=>o.zone||'Non précisée'),(a,b)=>(a==='Non précisée')-(b==='Non précisée')||a.localeCompare(b,'fr'));fill('fYear',D.offers.map(o=>o.year),(a,b)=>a.replace(/\D/g,'').localeCompare(b.replace(/\D/g,'')));
+  fill('fDiv',D.offers.map(o=>o.division));fill('fProg',D.offers.map(o=>o.programme));fill('fDesk',D.offers.flatMap(o=>o.desks||[]),(a,b)=>a.localeCompare(b,'fr'));fill('fZone',D.offers.map(o=>o.zone||'Non précisée'),(a,b)=>(a==='Non précisée')-(b==='Non précisée')||a.localeCompare(b,'fr'));fill('fYear',D.offers.map(o=>o.year),(a,b)=>a.replace(/\D/g,'').localeCompare(b.replace(/\D/g,'')));
   const blocked=D.status.filter(s=>/protégé|ferm/i.test(s.error||'')&&s.careers&&!(s.last_ok&&Date.now()-new Date(s.last_ok)<48*36e5));
   $('manual').innerHTML='';if(blocked.length)$('manual').innerHTML='<b>À consulter directement</b> (ces sites bloquent les robots) : '+blocked.map(s=>`<a href="${esc(s.careers)}" target="_blank" rel="noopener">${esc(s.company)} ↗</a>`).join(' ');
   normApps();store.set('apps',apps);updAppBadge();snapFavs();renderHealth();renderGone();
