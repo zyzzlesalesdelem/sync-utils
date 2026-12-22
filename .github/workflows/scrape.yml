@@ -60,12 +60,15 @@ jobs:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           FULL: ${{ steps.mode.outputs.full }}
         run: python -u scraper/scrape.py
+      - name: Tableaux du Drive
+        run: python scraper/drive_export.py
 
       - name: Enregistrer les nouvelles offres
         run: |
           git config user.name "bot"
           git config user.email "actions@users.noreply.github.com"
           git add site/offers.json
+          [ -d site/drive ] && git add site/drive
           [ -f site/letters.json ] && git add site/letters.json
           [ -f site/notified.json ] && git add site/notified.json
           git diff --cached --quiet && exit 0
