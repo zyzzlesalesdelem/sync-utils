@@ -143,6 +143,7 @@ aside{border-left:1px solid var(--line);padding:22px 22px 40px;position:sticky;t
 .tag.g{color:var(--accent2);background:var(--accent-d);border-color:rgba(201,164,92,.25)}
 .keyline{display:flex;flex-wrap:wrap;gap:4px 16px;margin:6px 0 8px;font-size:14px;font-weight:600;color:var(--text)}.kl{display:inline-flex;align-items:center;gap:6px}.kl .ico{width:14px;height:14px;color:var(--accent)}.kl i{font-style:normal;font-weight:400;color:var(--muted)}.tag.stt{color:var(--sc);border-color:color-mix(in srgb,var(--sc) 50%,transparent);background:color-mix(in srgb,var(--sc) 12%,transparent);font-weight:600}.tag.vz{color:var(--green);border-color:color-mix(in srgb,var(--green) 40%,transparent)}
 .kl.past{color:var(--warn);border:1px solid color-mix(in srgb,var(--warn) 45%,transparent);border-radius:6px;padding:1px 8px;font-size:13px}
+.hidebtn{opacity:.55}.card:hover .hidebtn{opacity:1}.toast{position:fixed;left:50%;bottom:24px;transform:translate(-50%,120px);background:var(--panel2,#1a1f27);border:1px solid var(--line);color:var(--text);padding:10px 14px;border-radius:12px;font-size:14px;display:flex;gap:10px;align-items:center;transition:transform .25s;z-index:99;box-shadow:0 8px 30px rgba(0,0,0,.4)}.toast.show{transform:translate(-50%,0)}
 .manualbox:empty{display:none}.manualbox{margin:0 0 14px;padding:10px 12px;border:1px dashed var(--line);border-radius:10px;color:var(--text2);font-size:13px}.manualbox a{color:var(--accent);margin-right:10px}
 .tag.new{color:var(--green);background:transparent;border-color:color-mix(in srgb,var(--green) 45%,transparent);font-weight:500}.tag.new::before{content:'';width:6px;height:6px;border-radius:50%;background:var(--green)}
 .tag.st{color:var(--blue);background:var(--blue-d);border-color:rgba(143,178,255,.22)}
@@ -353,6 +354,7 @@ code{background:var(--bg2);border:1px solid var(--line2);border-radius:5px;paddi
       <div class="frow"><div class="chipset">
         <label class="tog"><input type="checkbox" id="tFO" checked><span></span>Front office</label>
         <label class="tog"><input type="checkbox" id="tFav"><span></span>Favoris</label>
+        <label class="tog"><input type="checkbox" id="tHid"><span></span>Masquées</label>
         <label class="tog"><input type="checkbox" id="tNew"><span></span>Nouvelles</label>
         <label class="tog"><input type="checkbox" id="tUnread"><span></span>Non lues</label>
         <label class="tog"><input type="checkbox" id="tSales"><span></span>Sales uniquement</label>
@@ -414,6 +416,8 @@ const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&
 const store={get(k,d){try{return JSON.parse(localStorage.getItem('sr_'+k))??d}catch(e){return d}},set(k,v){try{localStorage.setItem('sr_'+k,JSON.stringify(v))}catch(e){}}};
 const PER_PAGE=25, DAY=864e5;
 let D={offers:[],status:[]}, META={}, page=1, selected=null;
+let hidT=store.get('hidT',{}),hidden=new Set(Object.keys(hidT).filter(k=>hidT[k]>0));
+function setHidden(id,on){hidT[id]=(on?1:-1)*Date.now();on?hidden.add(id):hidden.delete(id);store.set('hidT',hidT);syncSoon()}
 let readSet=new Set(store.get('read',[])), favT=store.get('favT',{}), appDel=store.get('appDel',{}), favSnap=store.get('favSnap',{}), goneSeen=new Set(store.get('goneSeen',[])), favs=new Set(store.get('favs',[])), apps=store.get('apps',{}), follows=store.get('follows',{companies:[],filters:[]}), views=store.get('views',[]);
 const lastVisit=store.get('lastVisit',0);
 const STATUSES=['À postuler','Postulé','Tests en ligne','Entretien','Offre reçue','Refusé'];
@@ -421,7 +425,7 @@ const STATUS_COL={'À postuler':'#9aa3b2','Postulé':'#6ea8fe','Tests en ligne':
 function pastStart(o){const st=starts(o).filter(x=>x&&x!=='asap');return st.length>0&&st.every(x=>x<new Date().toISOString().slice(0,7))}
 function keyline(o){const st=starts(o);const a=[`<span class="kl"><svg class="ico"><use href="#i-cal"/></svg>${st.length?st.map(x=>esc(startLabel(x))).join(' ou '):'<i>Début non précisé</i>'}</span>`,`<span class="kl"><svg class="ico"><use href="#i-clock"/></svg>${o.duration?esc(o.duration):'<i>Durée non précisée</i>'}</span>`];if(pastStart(o))a.unshift('<span class="kl past">Début passé</span>');return a.join('')}
 const FIELDS=['q','fCo','fMetier','fStruct','fRole','fLang','fDur','fStart','fCity','fDiv','fProg','fYear','fZone','fVisa','fDesk','fSort'];
-const TOGS=['tFO','tFav','tNew','tUnread','tSales','tNoLang','tCesure'];
+const TOGS=['tFO','tFav','tHid','tNew','tUnread','tSales','tNoLang','tCesure'];
 
 function ago(iso){if(!iso)return'';const m=(Date.now()-new Date(iso))/6e4;if(m<60)return`il y a ${Math.max(1,Math.round(m))} min`;const h=m/60;if(h<24)return`il y a ${Math.round(h)} h`;const d=h/24;if(d<30)return`il y a ${Math.round(d)} j`;return`il y a ${Math.round(d/30)} mois`}
 function fdate(iso){return iso?new Date(iso).toLocaleDateString('fr-FR',{day:'numeric',month:'short'}):''}
@@ -486,6 +490,7 @@ function match(o,s){
   if(s.fZone&&(o.zone||'Non précisée')!==s.fZone)return false;
   if(s.fVisa){if(s.fVisa==='nodroit'){if(o.visa==='droit')return false}else if(o.visa!==s.fVisa)return false}
   if(s.tFO&&!o.front_office)return false;
+  if(s.tHid?!hidden.has(o.id):hidden.has(o.id))return false;
   if(s.tFav&&!favs.has(o.id))return false;
   if(s.tNew&&!isNew(o))return false;
   if(s.tUnread&&readSet.has(o.id))return false;
@@ -581,7 +586,7 @@ function showDetail(id,open=true){
     <div class="d-tags">${o.missing?'<span class="tag gone">Plus en ligne</span>':''}${o.role&&o.role!=='Autre'?`<span class="tag g">${esc(o.role)}</span>`:''}${o.division?`<span class="tag">${esc(o.division)}</span>`:''}<span class="tag">${esc(o.programme)}</span>${o.year?`<span class="tag">${esc(o.year)}</span>`:''}${o.structure?`<span class="tag">${esc(o.structure)}</span>`:''}</div>
     <div class="d-cta">
       <a class="btn primary" href="${esc(o.url)}" target="_blank" rel="noopener">Voir l’offre<svg class="ico"><use href="#i-arrow"/></svg></a>
-      <button class="btn icon ${favs.has(o.id)?'on':''}" data-fav="${o.id}" title="${favs.has(o.id)?'Retirer des favoris':'Ajouter aux favoris'}"><svg class="ico"><use href="#i-star"/></svg></button>
+      <button class="btn icon hidebtn" data-hide="${o.id}" title="${hidden.has(o.id)?'Remettre dans la liste':'Masquer cette offre (ne m’intéresse pas)'}">${hidden.has(o.id)?'↺':'✕'}</button><button class="btn icon ${favs.has(o.id)?'on':''}" data-fav="${o.id}" title="${favs.has(o.id)?'Retirer des favoris':'Ajouter aux favoris'}"><svg class="ico"><use href="#i-star"/></svg></button>
       <button class="btn icon ${followed?'followed':''}" data-follow="${esc(o.company)}" title="${followed?'Ne plus suivre':'Suivre'} ${esc(o.company)}"><svg class="ico"><use href="#i-bell"/></svg></button>
     </div>
     ${o.missing?`<div class="alertbar gone">Cette offre n’apparaît plus sur le site de ${esc(o.company)} depuis ${esc(ago(o.gone_since))} : les candidatures sont sans doute closes.</div>`:''}
@@ -724,6 +729,7 @@ function renderCos(){
 
 document.addEventListener('click',e=>{
   const lt=e.target.closest('[data-letter]');if(lt){showLetter(lt.dataset.letter);return}
+  const hb=e.target.closest('[data-hide]');if(hb){e.stopPropagation();const id=hb.dataset.hide,on=!hidden.has(id);setHidden(id,on);if(on&&selected===id){selected=null;$('detail').classList.remove('open')}render();if(on)toast('Offre masquée',()=>{setHidden(id,false);render()});return}
   const t=e.target.closest('[data-fav],[data-follow],[data-page],[data-id],[data-onlyco],[data-applyf],[data-unfollow],[data-close],[data-closedetail]');if(!t)return;
   if(t.dataset.fav){e.stopPropagation();favs.has(t.dataset.fav)?favs.delete(t.dataset.fav):favs.add(t.dataset.fav);favT[t.dataset.fav]=(favs.has(t.dataset.fav)?1:-1)*Date.now();store.set('favT',favT);store.set('favs',[...favs]);snapFavs();syncTracked();syncSoon();render();if(selected)showDetail(selected,false);return}
   if(t.dataset.follow){const n=t.dataset.follow,i=follows.companies.indexOf(n);i<0?follows.companies.push(n):follows.companies.splice(i,1);store.set('follows',follows);syncAlerts();showDetail(selected,false);renderAlerts();return}
@@ -772,9 +778,11 @@ async function syncKey(tok){const base=await crypto.subtle.importKey('raw',new T
   return crypto.subtle.deriveKey({name:'PBKDF2',salt:new TextEncoder().encode('stage-radar-sync-v1'),iterations:150000,hash:'SHA-256'},base,{name:'AES-GCM',length:256},false,['encrypt','decrypt'])}
 async function encState(obj,tok){const iv=crypto.getRandomValues(new Uint8Array(12));const ct=new Uint8Array(await crypto.subtle.encrypt({name:'AES-GCM',iv},await syncKey(tok),new TextEncoder().encode(JSON.stringify(obj))));return JSON.stringify({v:1,iv:b64e(iv),ct:b64e(ct)})}
 async function decState(txt,tok){const j=JSON.parse(txt);const pt=await crypto.subtle.decrypt({name:'AES-GCM',iv:b64d(j.iv)},await syncKey(tok),b64d(j.ct));return JSON.parse(new TextDecoder().decode(pt))}
-function localState(){for(const id of favs)if(!(id in favT))favT[id]=1;return{favT,apps,appDel,read:[...readSet],goneSeen:[...goneSeen],favSnap,views,viewsT:store.get('viewsT',0)}}
+function toast(msg,undo){let t=$('toast');if(!t){t=document.createElement('div');t.id='toast';t.className='toast';document.body.appendChild(t)}t.innerHTML=esc(msg)+(undo?' <button class="btn" id="toastUndo">Annuler</button>':'');t.classList.add('show');if(undo)$('toastUndo').onclick=()=>{undo();t.classList.remove('show')};clearTimeout(toast._t);toast._t=setTimeout(()=>t.classList.remove('show'),5000)}
+function localState(){for(const id of favs)if(!(id in favT))favT[id]=1;return{favT,hidT,apps,appDel,read:[...readSet],goneSeen:[...goneSeen],favSnap,views,viewsT:store.get('viewsT',0)}}
 function mergeState(L,R){
-  const M={favT:{...R.favT},apps:{},appDel:{},read:[...new Set([...(R.read||[]),...L.read])],goneSeen:[...new Set([...(R.goneSeen||[]),...L.goneSeen])],favSnap:{...(R.favSnap||{}),...L.favSnap}};
+  const M={hidT:{...(R.hidT||{})},favT:{...R.favT},apps:{},appDel:{},read:[...new Set([...(R.read||[]),...L.read])],goneSeen:[...new Set([...(R.goneSeen||[]),...L.goneSeen])],favSnap:{...(R.favSnap||{}),...L.favSnap}};
+  for(const id in (L.hidT||{}))if(!(id in M.hidT)||Math.abs(L.hidT[id])>=Math.abs(M.hidT[id]))M.hidT[id]=L.hidT[id];
   for(const id in L.favT)if(!(id in M.favT)||Math.abs(L.favT[id])>=Math.abs(M.favT[id]))M.favT[id]=L.favT[id];
   const ids=new Set([...Object.keys(L.apps),...Object.keys(R.apps||{}),...Object.keys(L.appDel),...Object.keys(R.appDel||{})]);
   for(const id of ids){const c=[L.apps[id],(R.apps||{})[id]].filter(Boolean).sort((x,y)=>(y.t||0)-(x.t||0))[0];const del=Math.max(L.appDel[id]||0,(R.appDel||{})[id]||0);
@@ -782,7 +790,7 @@ function mergeState(L,R){
   const lv=L.viewsT||0,rv=R.viewsT||0;M.views=rv>lv?(R.views||[]):L.views;M.viewsT=Math.max(lv,rv);
   if(M.read.length>6000)M.read=M.read.slice(-6000);
   return M}
-function applyState(M){favT=M.favT;favs=new Set(Object.keys(favT).filter(k=>favT[k]>0));apps=M.apps;appDel=M.appDel;readSet=new Set(M.read);goneSeen=new Set(M.goneSeen);favSnap=M.favSnap;views=M.views;
+function applyState(M){hidT=M.hidT||{};hidden=new Set(Object.keys(hidT).filter(k=>hidT[k]>0));store.set('hidT',hidT);favT=M.favT;favs=new Set(Object.keys(favT).filter(k=>favT[k]>0));apps=M.apps;appDel=M.appDel;readSet=new Set(M.read);goneSeen=new Set(M.goneSeen);favSnap=M.favSnap;views=M.views;
   store.set('favT',favT);store.set('favs',[...favs]);store.set('apps',apps);store.set('appDel',appDel);store.set('read',[...readSet]);store.set('goneSeen',[...goneSeen]);store.set('favSnap',favSnap);store.set('views',views);store.set('viewsT',M.viewsT)}
 let syncBusy=false,syncAgain=false,syncTm;
 function syncSoon(){clearTimeout(syncTm);syncTm=setTimeout(syncNow,3000)}
