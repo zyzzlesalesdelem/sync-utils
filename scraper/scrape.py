@@ -718,6 +718,12 @@ async def refine_starts(offers):
                 o["start"] = ts
                 if o.get("starts") and ts not in o["starts"]:
                     o["starts"] = sorted(set(o["starts"]) | {ts})
+        if not o.get("start"):  # « 2027 | … | Off Cycle Internship, July - December » : mois sans année dans l'intitulé + année du titre
+            t_ = o.get("title", "")
+            ym = re.search(r"\b(20[2-3]\d)\b", t_)
+            mm = re.search(r"\b(" + _MON + r")\b(?!\.?\s*(?:20)?\d)", t_, re.I) if ym else None
+            if mm and mm.group(1).lower() not in ("mar", "may", "mai", "jun", "sept", "dec", "oct", "nov", "aug", "apr", "jan", "feb", "jul", "sep") or (mm and len(mm.group(1)) <= 4 and re.search(r"\b" + mm.group(1) + r"\b\s*(?:[-–/]|to|à)", t_, re.I)):
+                o["start"], o["start_src"] = f"{ym.group(1)}-{START_MONTHS[mm.group(1).lower()]:02d}", "title"
         tc = first(CITIES_RE, o.get("title", ""))
         if tc and o.get("city") != tc:  # ville écrite dans l'intitulé (ex. Goldman « 2027 | EMEA | Paris | … »)
             o["city"] = tc
