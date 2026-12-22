@@ -141,7 +141,8 @@ def from_page(company, url):
         ds = parse_dates(l)
         if not ds or len(l) > 160:
             continue
-        title = next((lines[j] for j in range(i - 1, max(-1, i - 4), -1) if 8 <= len(lines[j]) <= 120 and not parse_dates(lines[j])
+        rest = l.replace(ds[0][2], "").strip(" ,.-–:|")
+        title = l if len(rest) >= 25 else next((lines[j] for j in range(i - 1, max(-1, i - 4), -1) if 8 <= len(lines[j]) <= 120 and not parse_dates(lines[j])
                       and not re.match(r"(?i)^(date|time|title|description|event link|sign up|register)", lines[j])), None)
         if not title:
             continue
