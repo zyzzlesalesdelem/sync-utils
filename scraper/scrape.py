@@ -1293,7 +1293,14 @@ async def settle(page, name):
     if "community.workday.com" in page.url:
         raise RuntimeError("adresse Workday introuvable (à corriger dans sources.yaml)")
     if re.search(r"maintenance|page d.attente|fermeture", title, re.I):
-        raise Blocked("site de recrutement fermé temporairement : à consulter directement")
+        txt = ""
+        try:
+            txt = re.sub(r"\s+", " ", await page.inner_text("body"))
+        except Exception:
+            pass
+        m = re.search(r"(?:jusqu.au|au)\s+(\d{1,2}(?:er)?\s+\w+\s+20\d\d)", txt, re.I) or re.search(r"dès le\s+(\d{1,2}(?:er)?\s+\w+\s+20\d\d)", txt, re.I)
+        when = f" (réouverture annoncée : {m.group(1)})" if m else " (maintenance annoncée par la banque)"
+        raise Blocked("site de recrutement fermé par la société" + when + " : rien à scraper pour l'instant")
     if DENIED.search(title) or CHALLENGE.search(title.strip()):
         raise Blocked(f"site protégé contre les robots ({title.strip()[:40]}) : à consulter directement")
 
@@ -1762,8 +1769,8 @@ async def run() -> int:
                              "published": r.get("published") or find_date(r.get("extra", "")), **c,
                              **({"pub30": True} if r.get("pub30") else {}), **({"pub_rel": True} if r.get("pub_rel") else {})})
             results[name] = kept
-            st_ = {"company": name, "ok": len(raw) > 0, "found": len(raw), "kept": len(kept)}
-            if not raw:
+            st_ = {"company": name, "ok": len(raw) > 0 or bool(src.get("allow_empty")), "found": len(raw), "kept": len(kept)}
+            if not raw and not src.get("allow_empty"):
                 st_["error"] = "le site n'a renvoyé aucune offre (page vide, bloquée ou changée)"
             status.append(st_)
             print(f"[OK]     {name:28} {len(raw):4} offres, {len(kept):3} stages  ({time.monotonic()-t1:.0f}s)")
@@ -2339,7 +2346,7 @@ def track_health(status, prev_status, now):
             s.setdefault("ko_since", now)
         ref = s.get("ko_since")
         down_h = (NOW - datetime.fromisoformat(ref)).total_seconds() / 3600 if ref else 0
-        s["broken"] = bool(ref) and down_h >= BROKEN_AFTER_H and not re.search(r"fermé temporairement", s.get("error") or "")
+        s["broken"] = bool(ref) and down_h >= BROKEN_AFTER_H and not re.search(r"fermé temporairement|fermé par la société", s.get("error") or "")
         if s["broken"] and not s.get("broken_notified"):
             s["broken_notified"] = now
             newly.append(s)
