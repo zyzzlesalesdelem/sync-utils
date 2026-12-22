@@ -454,9 +454,25 @@ function tags(o,card){const r=o.role&&o.role!=='Autre'?o.role:'';return[card?'':
 
 function state(){const s={};FIELDS.forEach(f=>s[f]=$(f).value);TOGS.forEach(t=>s[t]=$(t).checked);return s}
 function setState(s){FIELDS.forEach(f=>$(f).value=s[f]??($(f).tagName==='SELECT'?$(f).options[0].value:''));TOGS.forEach(t=>$(t).checked=!!s[t]);MS.forEach(msSync);page=1;render()}
+const norm=t=>String(t||'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase().replace(/[’'`]/g,' ');
+const SYN=[['geneve','geneva','genf'],['londres','london'],['stage','stages','internship','internships','intern','interns','stagiaire','praktikum','praktikant','tirocinio','placement','off-cycle','off cycle'],
+ ['actions','equities','equity','aktien'],['taux','rates','fixed income','obligataire','bonds'],['change','fx','forex','foreign exchange','devises'],['matieres premieres','commodities','commodity','energie','energy'],
+ ['derives','derivatives','derivate'],['vente','ventes','sales','vendeur'],['structuration','structuring','structured'],['recherche','research'],['gestion d actifs','asset management','investment management'],
+ ['banque privee','private banking','private bank','wealth','gestion de fortune'],['munich','munchen','muenchen'],['milan','milano'],['bruxelles','brussels','brussel'],['new york','nyc','new-york'],
+ ['hong kong','hk'],['singapour','singapore'],['francfort','frankfurt'],['vienne','vienna','wien'],['lisbonne','lisbon','lisboa'],['varsovie','warsaw','warszawa'],['pekin','beijing'],
+ ['zurich','zuerich'],['dusseldorf','duesseldorf'],['copenhague','copenhagen'],['etats-unis','etats unis','usa','united states'],['royaume-uni','uk','united kingdom'],['suisse','switzerland','schweiz'],
+ ['allemagne','germany','deutschland'],['credit','credit'],['crypto','digital assets'],['marches','markets','global markets'],['alternance','apprenticeship','apprentice','alternant']];
+const SYN_OF={};SYN.forEach(g=>g.forEach(w=>SYN_OF[w]=g));
+function lev(a,b,max){if(Math.abs(a.length-b.length)>max)return max+1;let p=Array.from({length:b.length+1},(_,i)=>i);for(let i=1;i<=a.length;i++){const c=[i];let best=i;for(let j=1;j<=b.length;j++){c[j]=Math.min(p[j]+1,c[j-1]+1,p[j-1]+(a[i-1]===b[j-1]?0:1));best=Math.min(best,c[j])}if(best>max)return max+1;p=c}return p[b.length]}
+function hayOf(o){if(!o._h){o._h=' '+norm([o.title,o.company,o.city,o.division,o.programme,o.year,o.structure,o.role,(o.desks||[]).join(' '),o.zone,o.duration].join(' '))+' ';o._w=[...new Set(o._h.split(/[^a-z0-9&+]+/).filter(w=>w.length>=4))]}return o._h}
+function parseQuery(q){q=norm(q).trim();if(!q)return[];const terms=[];
+  for(const g of SYN)for(const w of g)if(w.includes(' ')&&q.includes(w)){terms.push(g);q=q.replace(w,' ')}
+  q.split(/\s+/).filter(Boolean).forEach(w=>terms.push(SYN_OF[w]||[w]));return terms}
+function termOk(o,alts){const h=hayOf(o);for(const a of alts){if(h.includes(a))return true}
+  for(const a of alts){if(a.length<5||a.includes(' '))continue;const max=a.length>=8?2:1;if(o._w.some(w=>lev(a,w.slice(0,a.length+max),max)<=max||lev(a,w,max)<=max))return true}return false}
+let _qCache={q:null,t:[]};
 function match(o,s){
-  const q=(s.q||'').toLowerCase().trim();
-  if(q&&!q.split(/\s+/).every(w=>[o.title,o.company,o.city,o.division,o.programme,o.year,o.structure,o.role].join(' ').toLowerCase().includes(w)))return false;
+  if(s.q){if(_qCache.q!==s.q)_qCache={q:s.q,t:parseQuery(s.q)};if(!_qCache.t.every(alts=>termOk(o,alts)))return false}
   if(s.fCo&&o.company!==s.fCo&&!o.company.toLowerCase().includes(s.fCo.toLowerCase()))return false;
   if(s.fMetier&&o.metier!==s.fMetier)return false;
   if(s.fStruct&&o.structure!==s.fStruct)return false;
@@ -550,13 +566,16 @@ const CITY_JUNK=/^(anti financial crime|audit ai|clear students|criterion|digita
 function cityClean(o){let c=(o.city||'').trim();if(c in CITY_FIX)c=CITY_FIX[c];else if(CITY_JUNK.test(c))c='';if(!c){const known=cityClean.known||[];const t=' '+(o.title||'')+' ';c=known.find(k=>k.length>3&&new RegExp('[\\s,(/–-]'+k.replace(/[.*+?^${}()|[\]\\]/g,'\\$&')+'[\\s,)/–-]','i').test(t))||'Non précisée'}o.city=c}
 function liUrl(q){return 'https://www.linkedin.com/search/results/people/?keywords='+encodeURIComponent(q)+'&origin=GLOBAL_SEARCH_HEADER'}
 function saveRead(){store.set('read',[...readSet]);syncSoon()}
+let listScroll=0;
+function navOpen(id){listScroll=scrollY;if(location.hash!=='#o='+id){if(history.state&&history.state.o)history.replaceState({o:id},'','#o='+id);else history.pushState({o:id},'','#o='+id)}showDetail(id)}
+addEventListener('popstate',()=>{const m=location.hash.match(/^#o=([\w-]+)/);if(m&&D.offers){showDetail(m[1])}else{$('detail').classList.remove('open');requestAnimationFrame(()=>scrollTo(0,listScroll))}});
 function showDetail(id,open=true){
   const o=D.offers.find(x=>x.id===id);if(!o)return;selected=id;
   if(open&&!readSet.has(id)){readSet.add(id);saveRead();const c=document.querySelector(`.card[data-id="${id}"]`);if(c){c.classList.add('read');c.querySelector('.unreadDot')?.remove()}}
   const m=META[o.company]||{}, others=D.offers.filter(x=>x.company===o.company&&x.id!==o.id).slice(0,6);
   const followed=follows.companies.includes(o.company);
   $('detail').innerHTML=`
-    <button class="btn close-d" data-closedetail>← Retour</button>
+    <button class="btn close-d" data-closedetail>← Retour</button><button class="btn" data-copylink="${esc(o.id)}" style="float:right">Copier le lien</button>
     <div class="d-head">${logo(o.company)}<div style="min-width:0"><div class="co"><span class="cn">${esc(o.company)}</span>${o.city?`<span class="sep"></span><span class="loc"><svg class="ico"><use href="#i-pin"/></svg>${esc(o.city)}</span>`:''}</div><div class="d-title">${esc(o.title)}</div></div></div>
     <div class="d-tags">${o.missing?'<span class="tag gone">Plus en ligne</span>':''}${o.role&&o.role!=='Autre'?`<span class="tag g">${esc(o.role)}</span>`:''}${o.division?`<span class="tag">${esc(o.division)}</span>`:''}<span class="tag">${esc(o.programme)}</span>${o.year?`<span class="tag">${esc(o.year)}</span>`:''}${o.structure?`<span class="tag">${esc(o.structure)}</span>`:''}</div>
     <div class="d-cta">
@@ -711,8 +730,9 @@ document.addEventListener('click',e=>{
   if(t.dataset.onlyco){setState({fCo:t.dataset.onlyco,tFO:true});closeModals();return}
   if(t.dataset.applyf){setState(follows.filters[+t.dataset.applyf].s);closeModals();return}
   if(t.dataset.unfollow){const[ty,k]=t.dataset.unfollow.split(/:(.*)/);if(ty==='co')follows.companies=follows.companies.filter(x=>x!==k);else follows.filters.splice(+k,1);store.set('follows',follows);syncAlerts();renderAlerts();return}
-  if(t.dataset.closedetail!==undefined){$('detail').classList.remove('open');return}
-  if(t.dataset.id){showDetail(t.dataset.id);if(t.dataset.close!==undefined)closeModals();return}
+  if(t.dataset.closedetail!==undefined){if(history.state&&history.state.o)history.back();else{$('detail').classList.remove('open');history.replaceState(null,'',location.pathname+location.search)}return}
+  if(t.dataset.copylink){const u=location.origin+location.pathname+'#o='+t.dataset.copylink;(navigator.clipboard?navigator.clipboard.writeText(u):Promise.reject()).then(()=>{t.textContent='Lien copié ✓'},()=>prompt('Lien de l’offre :',u));return}
+  if(t.dataset.id){navOpen(t.dataset.id);if(t.dataset.close!==undefined)closeModals();return}
   if(t.dataset.close!==undefined)closeModals();
 });
 document.addEventListener('change',e=>{const id=e.target.dataset.appid,f=e.target.dataset.appf;if(!id||!f)return;
@@ -867,6 +887,7 @@ document.addEventListener('visibilitychange',()=>{if(!document.hidden)refreshDat
   if(!cached)cachePut(D);
   if(!SHARED&&!follows.companies.length&&!follows.filters.length){try{const A=await(await fetch('https://raw.githubusercontent.com/zyzzlesalesdelem/sync-utils/main/site/alerts.json?'+Date.now())).json();follows={companies:A.companies||[],filters:A.filters||[]};settings.allFO=!!A.all_fo;store.set('follows',follows);store.set('settings',settings)}catch(e){}}
   applyData();
+  {const m=location.hash.match(/^#o=([\w-]+)/);if(m&&D.offers.some(o=>o.id===m[1])){history.replaceState({o:m[1]},'',location.hash);showDetail(m[1])}}
   store.set('lastVisit',Date.now());
   if(cached)setTimeout(refreshData,50);
   syncNow();
