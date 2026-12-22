@@ -109,6 +109,16 @@ EVENT_RE = re.compile(r"insight (?:day|days|week|evening|event|programme|program
                       r"open (?:day|house)|journ[ée]e (?:d[ée]couverte|portes ouvertes)|webinar|webinaire|\bforum\b|info(?:rmation)? session|"
                       r"masterclass|career (?:catalyst|connects?|insights?)|early insights?|possibilities (?:series|summit)|opportunity summit|"
                       r"\bbootcamp\b|women in finance day|meet [a-z]+ (?:day|event)|recruitment event|networking event|coffee chat", re.I)
+EVENT_JOB_RE = re.compile(r"\b(?:associate|analyst|manager|officer|coordinator|specialist|engineer|developer|assistant|administrator|"
+                          r"executive|director|lead|stagiaire|intern(?!ship insight))\b(?!.*\b(?:insight|discovery|spring week|open day)\b)", re.I)
+
+
+def is_event_title(t):
+    """Événement (journée découverte, webinaire…) et non un poste qui s'occupe d'événements (« Event Webinars Associate »)."""
+    return bool(EVENT_RE.search(t or "")) and not (EVENT_JOB_RE.search(t or "") and not re.search(
+        r"(?i)insight|discovery|spring week|open day|journ[ée]e|possibilities|summit|coffee chat|networking event", t or ""))
+
+
 MARKET_ROLES = {"Sales", "Sales & Trading", "Sales probable", "Trading", "Structuration", "Quant / Strats", "Recherche"}
 IB_TITLE_RE = re.compile(r"investment banking|capital solutions|m&a|mergers|coverage|corporate finance|\becm\b|\bdcm\b|leveraged finance", re.I)
 RETAIL_RE = re.compile(r"client[eè]le (?:des )?(?:particuliers?|professionnels?)|banque de d[ée]tail|retail banking|\bagences?\b|guichet|"
@@ -1704,7 +1714,7 @@ async def run() -> int:
             kept = []
             for r in raw:
                 title = clean(r["title"])
-                if not title or not (is_internship(title, r.get("extra", ""), src.get("all_internships", False)) or EVENT_RE.search(title)):
+                if not title or not (is_internship(title, r.get("extra", ""), src.get("all_internships", False)) or is_event_title(title)):
                     continue
                 c = classify(title, r.get("extra", ""), r.get("location", ""))
                 if r.get("city"):
@@ -2030,7 +2040,7 @@ async def run() -> int:
         else:
             o.pop("excluded", None)
         apply_user_fix(o, fixes.get(o["id"]))
-        if EVENT_RE.search(o.get("title", "")):
+        if is_event_title(o.get("title", "")):
             o["is_event"] = True  # journée découverte, webinaire… : montré dans l'onglet Événements, pas dans les offres
         else:
             o.pop("is_event", None)

@@ -25,7 +25,7 @@ NOW = datetime.now(timezone.utc)
 
 PAGES = [  # pages événements officielles
     ("J.P. Morgan", "https://www.jpmorganchase.com/careers/events"),
-    ("Goldman Sachs", "https://www.goldmansachs.com/careers/events"),
+    ("Goldman Sachs", "https://www.goldmansachs.com/careers/students/prepare"),
     ("Morgan Stanley", "https://www.morganstanley.com/careers/events-aggregate"),
     ("Barclays", "https://search.jobs.barclays/insight-days"),
     ("UBS", "https://www.ubs.com/global/en/careers/early-careers/events.html"),
@@ -85,7 +85,7 @@ def ev_id(*parts):
 def from_offers(offers):
     evs = []
     for o in offers:
-        if o.get("missing") or not S.EVENT_RE.search(o.get("title", "")):
+        if o.get("missing") or not S.is_event_title(o.get("title", "")):
             continue
         try:
             desc, full = S.detail_text(o)
