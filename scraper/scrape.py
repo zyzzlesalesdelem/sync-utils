@@ -166,6 +166,43 @@ def find_start(text: str, title_only=False, ref=None) -> str:
     return ""
 
 
+RANGE_ANY_RE = re.compile(r"\b(" + _MON + r")\.?\s*(?:-|–|/|à|au|to|until|bis|through)\s*(?:" + _MON + r")\.?(?:\s+(20(?:2[5-9])))?", re.I)
+YEAR_AHEAD_RE = re.compile(r"\b20(2[5-9])\b")
+
+
+SKILLS = [
+    ("Excel", r"\bexcel\b"), ("VBA", r"\bvba\b"), ("Python", r"\bpython\b"), ("SQL", r"\bsql\b"), ("PowerPoint", r"powerpoint"),
+    ("Bloomberg", r"bloomberg"), ("Refinitiv / Reuters", r"refinitiv|reuters|eikon"), ("Programmation (autre)", r"\bc\+\+|\bjava\b|\bmatlab\b|\bc#"),
+    ("Produits dérivés", r"d[ée]riv[ée]s|derivatives|options\b|swaps?\b|futures\b"), ("Produits structurés", r"structured products|produits structur"),
+    ("Taux / Fixed income", r"fixed income|\brates\b|\btaux\b|obligat|\bbonds?\b"), ("Change (FX)", r"\bfx\b|forex|foreign exchange|\bchange\b"),
+    ("Crédit", r"\bcredit\b|\bcr[ée]dit\b"), ("Actions", r"\bequit(?:y|ies)\b|\bactions\b"), ("Matières premières", r"commodit|mati[èe]res premi[èe]res|energy trading"),
+    ("Pricing / valorisation", r"pricing|valuation|valorisation"), ("Modélisation financière", r"financial model|mod[ée]lisation financi"),
+    ("CFA", r"\bcfa\b"), ("AMF", r"\bamf\b"),
+    ("Anglais", r"english|anglais"), ("Allemand", r"german|allemand|deutsch"), ("Italien", r"italian|italien"), ("Espagnol", r"spanish|espagnol"),
+    ("Arabe", r"arabic|arabe"), ("Chinois", r"chinese|mandarin|chinois"), ("Japonais", r"japanese|japonais"), ("Néerlandais", r"dutch|n[ée]erlandais"),
+    ("Relation client", r"client[- ]facing|relation client|relationnel|interpersonal|client relationship"),
+    ("Communication / pitch", r"communication skills|communication|pitch|pr[ée]sentation"), ("Négociation", r"n[ée]gociation|negotiat"),
+    ("Résistance au stress", r"pressure|stress|fast[- ]paced|r[ée]activit"), ("Rigueur / précision", r"rigueur|rigoureu|attention to detail|detail[- ]oriented"),
+    ("Esprit d'équipe", r"team ?player|teamwork|esprit d.[ée]quipe|travail en [ée]quipe"), ("Proactivité / autonomie", r"proactiv|autonom|self[- ]starter|initiative"),
+    ("Analyse / chiffres", r"analytical|analytique|numerical|quantitative skills|esprit d.analyse"),
+]
+SKILLS_RE = [(n, re.compile(rx, re.I)) for n, rx in SKILLS]
+
+
+def all_starts(text: str) -> list:
+    """Toutes les périodes proposées (« janvier-juin ET juillet-décembre 2027 ») : le premier mois de chaque intervalle."""
+    out = []
+    for m in RANGE_ANY_RE.finditer(text or ""):
+        y = m.group(2)
+        if not y:
+            ya = YEAR_AHEAD_RE.search(text, m.end(), m.end() + 80)
+            if not ya:
+                continue
+            y = "20" + ya.group(1)
+        out.append(f"{y}-{START_MONTHS[m.group(1).lower().rstrip('.')]:02d}")
+    return sorted(set(out))
+
+
 def find_role(*texts) -> str:
     for t in texts:
         r = first(ROLES_RE, t or "")
@@ -556,7 +593,7 @@ def find_langs(desc, title=""):
 
 
 START_CHECKS_PER_RUN = 500
-DETAIL_VERSION = 2
+DETAIL_VERSION = 3  # 3 : plusieurs dates de début possibles par offre
 START_VERSION = 4
 
 
@@ -664,6 +701,13 @@ async def refine_starts(offers):
             if st:
                 o["start"], o["start_src"], o["page_start"] = st, "page", st
                 found += 1
+            if desc:  # compétences demandées dans l'annonce (pour savoir quoi travailler / mettre en avant)
+                o["skills"] = [n for n, rx in SKILLS_RE if rx.search(desc)]
+            ss = all_starts(f"{o.get('title', '')} . {desc or ''}")  # plusieurs sessions possibles dans l'annonce
+            if o.get("start") and o["start"] != "asap" and len(set(ss) | {o["start"]}) >= 2:
+                o["starts"] = sorted(set(ss) | {o["start"]})
+            else:
+                o.pop("starts", None)
             if desc and not o.get("sales_checked") and not is_true_sales(o.get("title", "")) \
                     and SALES_CANDIDATE_TITLE.search(o.get("title", "")) and not SALES_EXCLUDE_TITLE.search(o.get("title", "")):
                 o["sales_checked"] = 1
@@ -1468,7 +1512,7 @@ async def run() -> int:
         for o in (o for v in results.values() for o in v):  # ce qu'on sait déjà de l'offre (date de début, sales…)
             p = old.get(o["id"]) or {}
             for k in ("date_tries", "date_src", "page_checked", "page_role", "page_start", "sales_checked", "sales_page",
-                      "start_v", "start_src", "start_fail", "sales_fail", "detail_v", "duration", "dur_m", "langs", "page_city", "city_checked", "ai", "ai_v", "ai_err", "deadline", "dl_notified"):
+                      "start_v", "start_src", "start_fail", "sales_fail", "detail_v", "duration", "dur_m", "langs", "page_city", "city_checked", "ai", "ai_v", "ai_err", "deadline", "dl_notified", "starts", "skills"):
                 if p.get(k) and not o.get(k):
                     o[k] = p[k]
         await enrich_dates([o for v in results.values() for o in v])
@@ -1499,7 +1543,7 @@ async def run() -> int:
                 o["published"] = p["published"]
             o["published"] = o["published"] or (p or {}).get("published")
             if p:
-                for k in ("date_tries", "date_src", "page_checked", "page_role", "page_start", "sales_checked", "sales_page", "start_v", "start_src", "start_fail", "sales_fail", "detail_v", "duration", "dur_m", "langs", "page_city", "city_checked", "ai", "ai_v", "ai_err", "deadline", "dl_notified"):
+                for k in ("date_tries", "date_src", "page_checked", "page_role", "page_start", "sales_checked", "sales_page", "start_v", "start_src", "start_fail", "sales_fail", "detail_v", "duration", "dur_m", "langs", "page_city", "city_checked", "ai", "ai_v", "ai_err", "deadline", "dl_notified", "starts", "skills"):
                     if p.get(k):
                         o[k] = p[k]
             # offre déjà en ligne au tout premier passage sur cette société : on ne connaît pas sa vraie date
@@ -1806,7 +1850,8 @@ def alert_match(o, f):
         return False
     for key, field in (("fMetier", "metier"), ("fStruct", "structure"), ("fCity", "city"), ("fDiv", "division"),
                        ("fProg", "programme"), ("fYear", "year"), ("fRole", "role"), ("fStart", "start")):
-        if f.get(key) and str(o.get(field) or "") not in str(f[key]).split("|"):  # plusieurs choix possibles (« Paris|Londres »)
+        vals = (o.get("starts") or [o.get("start") or ""]) if key == "fStart" else [str(o.get(field) or "")]
+        if f.get(key) and not set(vals) & set(str(f[key]).split("|")):  # plusieurs choix possibles (« Paris|Londres »)
             return False
     return not (f.get("tFO") and not o.get("front_office"))
 
