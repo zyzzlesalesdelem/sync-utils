@@ -1,11 +1,7 @@
 name: Scraper les offres
 
 on:
-  schedule:
-    # toutes les 10 min de 7h à minuit (heure de Paris en hiver), passage complet toutes les 30 min ;
-    # la nuit, un passage complet par heure (pas de notification la nuit, mais tout est à jour au réveil).
-    - cron: "4,14,24,34,44,54 6-22 * * *"
-    - cron: "4 23,0-5 * * *"
+  # les passages réguliers sont faits par « Robot en continu » (loop.yml) ; celui-ci sert aux offres du Mac et au bouton
   push:                     # le Mac vient d'envoyer ses offres : on les met en ligne tout de suite (passage rapide)
     branches: [main]
     paths: [site/offers_local.json]
