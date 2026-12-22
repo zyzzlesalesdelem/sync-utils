@@ -573,9 +573,9 @@ _H_MISS = re.compile(r"^(?:your |vos |key |main |the |principales |votre )?(?:ro
                      r"what you(?:'|’)ll be doing|your tasks|deine aufgaben|ihre aufgaben|le tue attivit[àa]|responsabilit[àa]|missions?|responsibilities|key responsibilities|responsabilit[ée]s|"
                      r"what you(?:'|’| wi)ll do|what you will be doing|your role|the role|le poste|role description|t[âa]ches|aufgaben|ihre aufgaben|"
                      r"day[- ]to[- ]day|description du poste|descriptif du poste|in this role|as an? .{0,30}intern.{0,20} you will|"
-                     r"what you will (?:learn|work on)|your responsibilities|vos missions principales|job description|the opportunity)\b", re.I)
+                     r"what you will (?:learn|work on)|your responsibilities|the chance to make an impact|vos missions principales|job description|the opportunity)\b", re.I)
 _H_PROF = re.compile(r"^(?:votre |your |candidate |ideal |le |the |required |basic |preferred |minimum )?(?:profil(?:e)?(?: recherch[ée])?|"
-                     r"qualifications?|requirements|what we(?:'|’)re looking for|what we look for|skills(?: and experience)?|comp[ée]tences|"
+                     r"qualifications?|requirements|what we(?:'|’)re looking for|who we(?:'|’)re looking for|what we look for|skills(?: and experience)?|comp[ée]tences|"
                      r"ihr profil|who you are|about you|what you(?:'|’)ll need|what you bring|you have|experience|education|"
                      r"skills required|qualit[ée]s requises|ce que nous recherchons|vous [êe]tes)\b", re.I)
 
@@ -601,7 +601,8 @@ SEC_BLURB = re.compile(r"since (?:18|19|20)\d\d|known as|global leader|leading (
                        r"founded in|internships? (?:are|is) (?:a|an) (?:great|unique|excellent)|on-the-job training|you will receive|"
                        r"nous sommes|leader (?:mondial|européen)|depuis (?:18|19)\d\d|equal opportunit|diversity|inclusi|benefits|avantages|"
                        r"interested in working|not sure where to start|looking for an intern|(?:join|rejoindre) (?:our|notre)|"
-                       r"opportunity to experience|chance to get a feel|about (?:us|the (?:firm|company|division))", re.I)
+                       r"opportunity to experience|chance to get a feel|about (?:us|the (?:firm|company|division))|provides? coverage across|"
+                       r"(?:are|is) organi[sz]ed (?:geographically|by|around)|receive training|real responsibilities alongside|all figures are sourced", re.I)
 SEC_DATE = re.compile(r"\b(?:january|february|march|april|may|june|july|august|september|october|november|december|janvier|février|mars|avril|"
                       r"mai|juin|juillet|août|septembre|octobre|novembre|décembre)\b.{0,25}\b20\d\d\b|start dates?|date de début|"
                       r"dates? de (?:démarrage|début)|^durée|^duration", re.I)
@@ -627,15 +628,35 @@ def clean_section(lst):
     return out if len(out) >= 2 else []
 
 
+_K_MISS = re.compile(r"responsibilit|accountabilit|\bmissions?\b|\btasks?\b|t[âa]ches|aufgaben|attivit[àa]|what you(?:'|’|\s?wi)ll (?:do|be doing)|"
+                     r"what you will do|day[- ]to[- ]day|your role|the role|role overview|job purpose|make an impact|vos activit|le poste|"
+                     r"in this (?:role|position)|as an? .{0,30}(?:intern|analyst|trainee).{0,20}you will|you will:|ce que vous ferez", re.I)
+_K_PROF = re.compile(r"qualification|requirement|competenc|comp[ée]tences|\bprofil|\bskills\b|looking for|recherchons|about you|who you are|"
+                     r"you(?:'|’)ll need|you bring|you have|\bessential\b|\bdesired\b|nice to have|education|experience required|"
+                     r"qualit[ée]s|ihr profil|dein profil|il tuo profilo|requisiti|what we need|ideal candidate|candidat id[ée]al", re.I)
+
+
+def _head(l, strict, loose):
+    if len(l) > 70:
+        return False
+    if strict.match(l):
+        return True
+    w = l.split()
+    if len(w) > 7 or re.search(r"[.!;]$", l) or not loose.search(l):
+        return False
+    caps = sum(1 for x in w if x[:1].isupper()) >= max(2, len(w) * 0.6)
+    return l.endswith(":") or caps or l.isupper() or (len(w) <= 5 and loose.search(l).start() <= 12 and not loose.search(l).start() > 0 and len(w) <= 2)
+
+
 def sections(h):
     """Missions et profil demandé, lus sous les intertitres de l'annonce (« Vos missions », « Responsibilities », « Profil »…)."""
     lines = html_lines(h)
     res, cur = {"missions": [], "profil": []}, None
     for l in lines:
         short = len(l) <= 70
-        if short and _H_MISS.match(l):
+        if _head(l, _H_MISS, _K_MISS) and not (cur == "profil" and _K_PROF.search(l)):
             cur = "missions"; continue
-        if short and _H_PROF.match(l):
+        if _head(l, _H_PROF, _K_PROF):
             cur = "profil"; continue
         if short and (l.endswith("?") or re.match(r"(?i)^(about|à propos|why|pourquoi|our|nos|benefits|avantages|what we offer|we offer|how to apply|"
                                                   r"apply|postuler|location|lieu|contract|type de contrat|salary|rémunération|equal|diversity)\b", l)):
@@ -785,7 +806,7 @@ def find_langs(desc, title=""):
 
 
 START_CHECKS_PER_RUN = 500
-DETAIL_VERSION = 6  # 3 : plusieurs dates de début ; 4 : visa / droit de travail, fin de période ≠ début
+DETAIL_VERSION = 7  # 3 : plusieurs dates de début ; 4 : visa / droit de travail, fin de période ≠ début
 START_VERSION = 5  # 5 : « will commence in January 2027 »
 
 

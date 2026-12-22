@@ -26,7 +26,6 @@ NOW = datetime.now(timezone.utc)
 PAGES = [  # pages événements officielles
     ("J.P. Morgan", "https://www.jpmorganchase.com/careers/events"),
     ("Goldman Sachs", "https://www.goldmansachs.com/careers/students/prepare"),
-    ("Morgan Stanley", "https://www.morganstanley.com/careers/events-aggregate"),
     ("Barclays", "https://search.jobs.barclays/insight-days"),
     ("UBS", "https://www.ubs.com/global/en/careers/early-careers/events.html"),
     ("Citi", "https://jobs.citi.com/early-id"),
@@ -171,11 +170,41 @@ def from_page(company, url, render=False):
                             "profile_ok": profile_ok(S.clean(it.get("description", "")), it.get("name", ""))})
     if evs:
         return evs
-    # 2) lignes datées (tableaux d'événements) : titre = ligne précédente
     lines = S.html_lines(html)
+    # 2) date empilée (« FEBRUARY » / « 4 » / « 2027 ») puis titre, horaire, lieu, date limite (J.P. Morgan…)
+    MON = r"(?i)^(january|february|march|april|may|june|july|august|september|october|november|december|jan|feb|mar|apr|jun|jul|aug|sep|sept|oct|nov|dec)$"
+    stacked = []
+    for i in range(len(lines) - 3):
+        if re.match(MON, lines[i]) and re.fullmatch(r"\d{1,2}", lines[i + 1]) and re.fullmatch(r"20\d\d", lines[i + 2]):
+            ds = parse_dates(f"{lines[i + 1]} {lines[i]} {lines[i + 2]}")
+            if not ds:
+                continue
+            title = lines[i + 3]
+            nxt = lines[i + 4:i + 9]
+            place = next((x for x in nxt if not re.search(r"\d{1,2}(:\d\d)?\s*(am|pm)|deadline|learn more|^\d", x, re.I) and len(x) > 3), None)
+            dl = None
+            for x in nxt:
+                m = re.search(r"(?i)(?:registration|application)?\s*deadline\s*:?\s*(.+)", x)
+                if m:
+                    dd = parse_dates(m.group(1) + " " + lines[i + 2]) or parse_dates(m.group(1))
+                    if dd:
+                        dl = dd[0][1]
+                        if dl > ds[0][1]:  # « Jan 15th » avant un événement de février 2027
+                            dl = None
+                    break
+            near = " ".join(nxt)
+            if ds[0][1] < NOW.strftime("%Y-%m-%d"):
+                continue
+            stacked.append({"id": ev_id(company, title, ds[0][1]), "company": company, "title": title, "date": ds[0][1],
+                            "place": "En ligne" if is_online(title, near) else (place or "Lieu à confirmer"), "online": is_online(title, near),
+                            "deadline": dl, "audience": None, "url": url, "src": "page", "reserved": reserved(title),
+                            "profile_ok": profile_ok(title + " " + near, title)})
+    if stacked:
+        return stacked
+    # 3) lignes datées (tableaux d'événements) : titre = ligne précédente
     for i, l in enumerate(lines):
         ds = parse_dates(l)
-        if not ds or len(l) > 160:
+        if not ds or len(l) > 160 or re.search(r"(?i)\bwe found \d+|deadline|^\d+ (?:results|events)", l):
             continue
         rest = l.replace(ds[0][2], "").strip(" ,.-–:|")
         title = l if len(rest) >= 25 else next((lines[j] for j in range(i - 1, max(-1, i - 4), -1) if 8 <= len(lines[j]) <= 120 and not parse_dates(lines[j])
@@ -192,6 +221,37 @@ def from_page(company, url, render=False):
     return evs
 
 
+def from_morgan_stanley():
+    """Morgan Stanley publie ses événements étudiants en JSON (la page elle-même refuse le navigateur sans tête)."""
+    url = "https://www.morganstanley.com/web/career_services/webapp/service/careerservice/eventdetails.json?category=sg&lang=en"
+    d = json.loads(S.fetch_page(url, timeout=25, accept="application/json"))
+    out = []
+    for x in d.get("eventResults", []):
+        title = S.clean(x.get("eventTitle", ""))
+        ds = parse_dates(x.get("eventStartDate", ""))
+        if not title or not ds:
+            continue
+        dl = parse_dates(x.get("eventEndDate", ""))
+        dl = dl[0][1] if dl and dl[0][1] <= ds[0][1] else None
+        fmt = x.get("eventFormat", "") or ""
+        online = bool(re.search(r"(?i)virtual", fmt)) and not re.search(r"(?i)in-person", fmt)
+        aud = x.get("eventAudience") or None
+        desc = S.clean(re.sub(r"<[^>]+>", " ", x.get("eventHtmlDescription") or x.get("eventDescription") or ""))
+        ok = profile_ok(desc, title)
+        if aud and re.search(r"(?i)pre-university|school|apprentice", aud + " " + title):
+            ok = False
+        elif ok and aud and re.search(r"(?i)undergraduate", aud) and not re.search(r"(?i)postgraduate|master", aud):
+            ok = None  # réservé aux étudiants de licence/bachelor : à vérifier pour un étudiant en Grande École
+        place = "En ligne" if online else ((x.get("eventAddress") or "").strip() or x.get("eventCountry") or "Lieu à confirmer")
+        if re.search(r"(?i)in-person and virtual", fmt):
+            place = (x.get("eventCountry") or "") + " + en ligne"
+        out.append({"id": ev_id("Morgan Stanley", title, ds[0][1]), "company": "Morgan Stanley", "title": title, "date": ds[0][1],
+                    "place": place, "online": online, "deadline": dl, "audience": aud,
+                    "url": x.get("eventDetailUrl") or "https://www.morganstanley.com/careers/events-aggregate",
+                    "src": "page", "reserved": reserved(title) or reserved(desc[:600]), "profile_ok": ok})
+    return out
+
+
 def main():
     prev = {}
     try:
@@ -201,6 +261,14 @@ def main():
     offers = json.loads((ROOT / "site" / "offers.json").read_text(encoding="utf-8"))["offers"]
     evs = from_offers(offers)
     pages = []
+    try:
+        got = from_morgan_stanley()
+        pages.append({"company": "Morgan Stanley", "url": "https://www.morganstanley.com/careers/events-aggregate", "ok": bool(got), "n": len(got),
+                      "how": "données du site", "error": None if got else "aucun événement à venir"})
+        evs += got
+    except Exception as e:
+        pages.append({"company": "Morgan Stanley", "url": "https://www.morganstanley.com/careers/events-aggregate", "ok": False, "n": 0,
+                      "error": f"page bloquée ou illisible ({str(e)[:60]})"})
     for company, url in PAGES:
         try:
             got = from_page(company, url)
