@@ -88,7 +88,7 @@ ROLES = [
     ("Sales", r"\bsales\b|\bvente\b|coverage|client solutions|distribution|relationship manag|business development|origination"),
     ("Trading", r"trading|trader|market[- ]?mak|execution|\bdesk\b|salle des march"),
     ("Quant / Strats", r"\bquant|\bstrats?\b|quantitative|algorithmic|financial engineering|ing[ée]nierie financi"),
-    ("Recherche", r"research|recherche|economist|[ée]conomiste|strategist|analyste? financier"),
+    ("Recherche", r"research|recherche|economist|[ée]conomiste|strategist|analyste? financier|sell[- ]side|equity analyst|analyste actions|midcap|small[- ]?cap"),
     ("M&A / Advisory", r"\bm&a\b|mergers|fusions|corporate finance|financial advisory|restructuring|\bibd\b|investment banking|banque d.affaires|advisory"),
     ("Marchés de capitaux", r"capital markets|\becm\b|\bdcm\b|syndicat|leveraged finance|acquisition finance|debt capital|equity capital"),
     ("Private equity / Dette privée", r"private equity|capital[- ]investissement|venture|\blbo\b|growth equity|private (debt|credit|markets)|buyout|infrastructure invest"),
@@ -189,6 +189,14 @@ SKILLS = [
 SKILLS_RE = [(n, re.compile(rx, re.I)) for n, rx in SKILLS]
 
 
+RANGE_END_RE = re.compile(r"\b(?:" + _MON + r")\.?\s*(?:-|–|/|to|à|au|until|bis|through)\s*(" + _MON + r")\.?\s+(20(?:2[5-9]))\b", re.I)
+
+
+def range_ends(text: str) -> set:
+    """Mois de FIN des périodes (« January to June 2027 » → juin), qui ne doivent jamais être pris pour un début."""
+    return {f"{m.group(2)}-{START_MONTHS[m.group(1).lower().rstrip('.')]:02d}" for m in RANGE_END_RE.finditer(text or "")}
+
+
 def all_starts(text: str) -> list:
     """Toutes les périodes proposées (« janvier-juin ET juillet-décembre 2027 ») : le premier mois de chaque intervalle."""
     out = []
@@ -268,7 +276,7 @@ CITIES.update({
 })
 NOT_PLACE_RE = re.compile(r"\(m/w/d\)|\(w/m/d\)|\bintern|stage|stagiaire|praktik|werkstudent|trainee|summer|program|analyst|"
                           r"published|offre du|locations?\b|expand_more|internship|engineer|operations|human resources|banking|"
-                          r"mandatory|full-|hybrid|on-site|referendar|\bcdi\b|\bcdd\b|\d{4}|business|equity|derivat|global|marketing|office|werks|corp\b|governance|team|domaine|activit|wealth|velocity|\bgbm\b|management|investment|human|branch|^off$", re.I)
+                          r"criterion|\brisk\b|compliance|controlling|\baudit\b|treasury|mandatory|full-|hybrid|on-site|referendar|\bcdi\b|\bcdd\b|\d{4}|business|equity|derivat|global|marketing|office|werks|corp\b|governance|team|domaine|activit|wealth|velocity|\bgbm\b|management|investment|human|branch|^off$", re.I)
 COUNTRY_RE = re.compile(r"\s+(germany|united kingdom|uk|usa|united states|france|switzerland|china|czech republic|bulgaria|poland|"
                         r"italy|spain|india|japan|canada|belgium|netherlands|ireland|luxembourg|singapore|brazil)\s*$", re.I)
 
@@ -288,6 +296,60 @@ def norm_city(location, title):
         return "Non précisée"
     return part.title() if part.isupper() or part.islower() else part
 CITIES_RE = [(n, re.compile(rx, re.I)) for n, rx in CITIES.items()]
+_Z = {
+    "Europe": "Paris Londres Genève Zurich Francfort Milan Madrid Luxembourg Bruxelles Amsterdam Lyon Monaco Lisbonne Dublin Stockholm Munich "
+              "Montpellier Marseille Nice Lille Toulouse Bordeaux Nantes Strasbourg Rennes Rouen Grenoble Metz Nancy Caen Tours Orléans Dijon "
+              "Saint-Étienne Reims Clermont-Ferrand Berlin Hambourg Düsseldorf Cologne Stuttgart Mayence Bonn Wiesbaden Wuppertal Nuremberg "
+              "Varsovie Cracovie Poznań Prague Bratislava Budapest Bucarest Sofia Kiev Rome Turin Bologne Florence Barcelone Porto Bilbao "
+              "Copenhague Oslo Helsinki Anvers Rotterdam Utrecht Édimbourg Manchester Birmingham Glasgow Chester Leeds",
+    "Amérique du Nord": "New York Chicago Boston Toronto Houston Miami Austin Montréal Vancouver Calgary Ottawa Washington Dallas Atlanta Charlotte "
+                        "Philadelphie Denver Seattle Princeton Columbus Nashville Minneapolis Pittsburgh",
+    "Asie-Pacifique": "Singapour Tokyo Sydney Mumbai Shanghai Bangalore Chennai Pune Séoul Taipei Pékin Shenzhen Hangzhou Tianjin Manille Jakarta "
+                      "Bangkok Melbourne Colombo",
+    "Moyen-Orient et Afrique": "Dubaï Doha Riyad Tel Aviv Abidjan Casablanca Alger Johannesburg",
+    "Amérique latine": "Sao Paulo Mexico Santiago Bogota",
+}
+ZONE_OF = {c: z for z, cs in _Z.items() for c in cs.split()}
+ZONE_OF.update({"Hong Kong": "Asie-Pacifique", "San Francisco": "Amérique du Nord", "Los Angeles": "Amérique du Nord",
+                "New Delhi": "Asie-Pacifique", "Kuala Lumpur": "Asie-Pacifique", "Abou Dhabi": "Moyen-Orient et Afrique",
+                "Le Caire": "Moyen-Orient et Afrique", "Buenos Aires": "Amérique latine", "Salt Lake City": "Amérique du Nord",
+                "Greenwich / Stamford": "Amérique du Nord", "Baie de San Francisco": "Amérique du Nord", "Jersey (îles)": "Europe",
+                "La Haye": "Europe", "Vienne (Autriche)": "Europe", "Vienne": "Europe", "New York": "Amérique du Nord", "Sao Paulo": "Amérique latine",
+                "Mexico": "Amérique latine", "Tel Aviv": "Moyen-Orient et Afrique", "Saint-Étienne": "Europe", "Clermont-Ferrand": "Europe"})
+COUNTRY_ZONE = [(re.compile(rx, re.I), z) for rx, z in (
+    (r"france|germany|deutschland|united kingdom|\buk\b|england|ireland|spain|españa|italy|italia|switzerland|suisse|netherlands|belgium|"
+     r"luxembourg|portugal|poland|austria|sweden|norway|denmark|finland|czech|hungary|romania|greece|slovakia|bulgaria|ukraine|monaco", "Europe"),
+    (r"united states|\busa?\b|canada|\b(ny|nj|ma|ca|tx|il|fl|ct|nc|ga|wa|co|pa|oh)\b", "Amérique du Nord"),
+    (r"china|japan|india|singapore|hong kong|australia|korea|taiwan|malaysia|indonesia|philippines|thailand|vietnam|new zealand", "Asie-Pacifique"),
+    (r"united arab emirates|\buae\b|qatar|saudi|israel|bahrain|kuwait|egypt|south africa|morocco|nigeria|kenya", "Moyen-Orient et Afrique"),
+    (r"brazil|brasil|mexico|argentina|chile|colombia|peru", "Amérique latine"))]
+
+
+def zone_of(o):
+    """Zone géographique de l'offre (filtre « Zone » du site ; par défaut le site montre le monde entier)."""
+    z = ZONE_OF.get(o.get("city") or "")
+    if z:
+        return z
+    txt = f"{o.get('city', '')} {o.get('loc_raw', '')} {o.get('title', '')}"
+    return next((z for rx, z in COUNTRY_ZONE if rx.search(txt)), "Non précisée")
+
+
+VISA_YES = re.compile(r"visa sponsorship (is )?(available|provided|offered)|(we|will|can) (will |can )?sponsor (your |a )?(work )?visa|"
+                      r"sponsorship (is )?available|relocation and visa|prise en charge (du|de votre) visa|visa (support|assistance)", re.I)
+VISA_NO = re.compile(r"(must|need to|required to|should) (already )?(have|hold|possess|obtain) (the |a |full |valid )?(legal )?(right|authori[sz]ation|eligibility) to work|"
+                     r"valid (work|resident|residence) permit|right to work in|without (the need for )?(visa |employer )?sponsorship|"
+                     r"(not|unable to|cannot|won't|will not) (be able to )?(offer|provide|support)? ?(visa )?sponsor|no visa sponsorship|"
+                     r"autoris[ée]s? [àa] travailler|autorisation de travail|titre de s[ée]jour|permis de travail|arbeitserlaubnis|"
+                     r"(eu|eea) (citizen|national|work permit)", re.I)
+
+
+def visa_status(desc):
+    """« visa » si l'annonce dit prendre en charge le visa, « droit » si elle exige déjà le droit de travailler dans le pays."""
+    if VISA_YES.search(desc or ""):
+        return "visa"
+    if VISA_NO.search(desc or ""):
+        return "droit"
+    return ""
 YEAR_RE = re.compile(r"\b(202[5-9]|2030)\b")
 
 
@@ -596,7 +658,7 @@ def find_langs(desc, title=""):
 
 
 START_CHECKS_PER_RUN = 500
-DETAIL_VERSION = 3  # 3 : plusieurs dates de début possibles par offre
+DETAIL_VERSION = 4  # 3 : plusieurs dates de début ; 4 : visa / droit de travail, fin de période ≠ début
 START_VERSION = 4
 
 
@@ -715,7 +777,15 @@ async def refine_starts(offers):
                 found += 1
             if desc:  # compétences demandées dans l'annonce (pour savoir quoi travailler / mettre en avant)
                 o["skills"] = [n for n, rx in SKILLS_RE if rx.search(desc)]
-            ss = all_starts(f"{o.get('title', '')} . {desc or ''}")  # plusieurs sessions possibles dans l'annonce
+                v = visa_status(desc)
+                if v:
+                    o["visa"] = v
+                else:
+                    o.pop("visa", None)
+            txt = f"{o.get('title', '')} . {desc or ''}"
+            ss, ends = all_starts(txt), range_ends(txt) - set(all_starts(txt))
+            if o.get("start") in ends and ss:  # « January to June 2027 » : juin est la fin, le début est janvier
+                o["start"] = ss[0]
             if o.get("start") and o["start"] != "asap" and len(set(ss) | {o["start"]}) >= 2:
                 o["starts"] = sorted(set(ss) | {o["start"]})
             else:
@@ -984,7 +1054,7 @@ def fetch_workday(src, cfg):
                 url = f"https://{u.netloc}/en-US/{site}{j['externalPath']}"
                 out[url] = {"title": j["title"], "url": url, "location": j.get("locationsText", ""),
                             "extra": "", "published": workday_posted(j.get("postedOn")),
-                            "pub30": "30+" in (j.get("postedOn") or "")}
+                            "pub30": "30+" in (j.get("postedOn") or ""), "pub_rel": True}
             offset += 20
             if len(posts) < 20 or offset >= data.get("total", 0):
                 break
@@ -1209,6 +1279,27 @@ def fetch_json_get(src, cfg):
     return list(out.values())
 
 
+def fetch_talentbrew(src, cfg):
+    """Sites carrière « TalentBrew » (Citi, Barclays…) : la recherche renvoie toutes les offres d'un coup en JSON."""
+    out = {}
+    for kw in src.get("keywords", ["internship", "intern", "off-cycle", "summer", "placement", "trainee"]):
+        url = (src["host"] + "/search-jobs/results?ActiveFacetID=0&CurrentPage=1&RecordsPerPage=1000&Distance=50&RadiusUnitType=0"
+               "&Keywords=" + urllib.parse.quote(kw) + "&Location=&ShowRadius=False&IsPagination=False&FacetType=0"
+               "&SearchResultsModuleName=Search+Results&SearchFiltersModuleName=Search+Filters&SortCriteria=0&SortDirection=0&SearchType=5&ResultsType=0")
+        req = urllib.request.Request(url, headers={"User-Agent": UA, "X-Requested-With": "XMLHttpRequest", "Accept": "application/json"})
+        with urllib.request.urlopen(req, timeout=40) as r:
+            html = json.load(r).get("results", "")
+        for li in re.split(r"<li[ >]", html):
+            m = re.search(r'href="(/job/[^"]+)"[^>]*>\s*(.*?)\s*</a>', li, re.S)
+            if not m:
+                continue
+            loc = re.search(r'job-location[^>]*>(.*?)<', li, re.S)
+            link = urllib.parse.urljoin(src["host"], m.group(1))
+            out[link] = {"title": clean(re.sub(r"<[^>]+>", " ", m.group(2))), "url": link,
+                         "location": clean(loc.group(1)) if loc else "", "extra": "", "published": None}
+    return list(out.values())
+
+
 def fetch_json_post(src, cfg):
     """Liste d'offres renvoyée par l'API de recherche du site (requête POST), ex. Commerzbank, BPCE."""
     data = http_json(src["api"], src["body"])
@@ -1287,7 +1378,7 @@ def fetch_successfactors(src, cfg):
     return list(out.values())
 
 
-API = {"rss": fetch_rss, "json_post": fetch_json_post, "phenom": fetch_phenom, "successfactors": fetch_successfactors, "json_get": fetch_json_get, "eightfold": fetch_eightfold, "greenhouse": fetch_greenhouse, "lever": fetch_lever, "workday": fetch_workday, "oracle_hcm": fetch_oracle_hcm,
+API = {"talentbrew": fetch_talentbrew, "rss": fetch_rss, "json_post": fetch_json_post, "phenom": fetch_phenom, "successfactors": fetch_successfactors, "json_get": fetch_json_get, "eightfold": fetch_eightfold, "greenhouse": fetch_greenhouse, "lever": fetch_lever, "workday": fetch_workday, "oracle_hcm": fetch_oracle_hcm,
        "smartrecruiters": fetch_smartrecruiters, "ashby": fetch_ashby, "atom": fetch_atom, "html": fetch_html}
 async def fetch_workday_browser(ctx, src, cfg):
     """Workday refuse les appels directs depuis GitHub (erreur 429) : on ouvre la page carrière comme
@@ -1318,7 +1409,7 @@ async def fetch_workday_browser(ctx, src, cfg):
                 url = f"https://{u.netloc}/en-US/{site}{j.get('externalPath', '')}"
                 out[url] = {"title": j.get("title", ""), "url": url, "location": j.get("locationsText", ""),
                             "extra": "", "published": workday_posted(j.get("postedOn")),
-                            "pub30": "30+" in (j.get("postedOn") or "")}
+                            "pub30": "30+" in (j.get("postedOn") or ""), "pub_rel": True}
 
     for kw in src.get("browser_keywords", ["intern"]):
         page = await ctx.new_page()
@@ -1451,7 +1542,7 @@ async def run() -> int:
                 kept.append({"id": hashlib.sha1(r["url"].encode()).hexdigest()[:12], "title": title, "url": r["url"],
                              "company": name, "structure": src["structure"],
                              "published": r.get("published") or find_date(r.get("extra", "")), **c,
-                             **({"pub30": True} if r.get("pub30") else {})})
+                             **({"pub30": True} if r.get("pub30") else {}), **({"pub_rel": True} if r.get("pub_rel") else {})})
             results[name] = kept
             status.append({"company": name, "ok": len(raw) > 0, "found": len(raw), "kept": len(kept)})
             print(f"[OK]     {name:28} {len(raw):4} offres, {len(kept):3} stages  ({time.monotonic()-t1:.0f}s)")
@@ -1525,7 +1616,7 @@ async def run() -> int:
         for o in (o for v in results.values() for o in v):  # ce qu'on sait déjà de l'offre (date de début, sales…)
             p = old.get(o["id"]) or {}
             for k in ("date_tries", "date_src", "page_checked", "page_role", "page_start", "sales_checked", "sales_page",
-                      "start_v", "start_src", "start_fail", "sales_fail", "detail_v", "duration", "dur_m", "langs", "page_city", "city_checked", "ai", "ai_v", "ai_err", "deadline", "dl_notified", "starts", "skills"):
+                      "start_v", "start_src", "start_fail", "sales_fail", "detail_v", "duration", "dur_m", "langs", "page_city", "city_checked", "ai", "ai_v", "ai_err", "deadline", "dl_notified", "starts", "skills", "visa", "pub_fixed"):
                 if p.get(k) and not o.get(k):
                     o[k] = p[k]
         await enrich_dates([o for v in results.values() for o in v])
@@ -1541,6 +1632,19 @@ async def run() -> int:
     # 3) fusion avec l'historique
     offers, seen, new = [], set(), []
     ok_companies = {s["company"] for s in status if s["ok"] and not s.get("carried")}
+    prev_count = {}
+    for o in old.values():
+        if not o.get("missing"):
+            prev_count[o["company"]] = prev_count.get(o["company"], 0) + 1
+    dropped = []
+    for st in status:  # une source qui perd d'un coup plus de la moitié de ses offres : on garde les anciennes et on prévient
+        n_prev, n_now = prev_count.get(st["company"], 0), len(results.get(st["company"], []))
+        if st["company"] in ok_companies and n_prev >= 6 and n_now < 0.5 * n_prev:
+            ok_companies.discard(st["company"])
+            st["drop"] = f"{n_now} offres au lieu de {n_prev}"
+            dropped.append((st["company"], n_now, n_prev))
+    if dropped:
+        print("Chute brutale (anciennes offres gardées) : " + ", ".join(f"{c} {a}/{b}" for c, a, b in dropped))
     companies_known = {o["company"] for o in old.values()}
     for o in old.values():  # anciennes versions : date inventée = date de repérage
         if o.get("published") == o.get("first_seen") and "baseline" not in o:
@@ -1552,11 +1656,11 @@ async def run() -> int:
             seen.add(o["id"])
             p = old.get(o["id"])
             o["first_seen"] = p["first_seen"] if p else now
-            if o.get("pub30") and p and p.get("published"):  # « 30+ jours » : on garde la date déjà connue (sinon elle glisse chaque jour)
+            if p and p.get("published") and (o.get("pub30") or o.get("pub_rel")):  # dates relatives (« Posted Today », « 30+ jours ») : la 1re date reste
                 o["published"] = p["published"]
             o["published"] = o["published"] or (p or {}).get("published")
             if p:
-                for k in ("date_tries", "date_src", "page_checked", "page_role", "page_start", "sales_checked", "sales_page", "start_v", "start_src", "start_fail", "sales_fail", "detail_v", "duration", "dur_m", "langs", "page_city", "city_checked", "ai", "ai_v", "ai_err", "deadline", "dl_notified", "starts", "skills"):
+                for k in ("date_tries", "date_src", "page_checked", "page_role", "page_start", "sales_checked", "sales_page", "start_v", "start_src", "start_fail", "sales_fail", "detail_v", "duration", "dur_m", "langs", "page_city", "city_checked", "ai", "ai_v", "ai_err", "deadline", "dl_notified", "starts", "skills", "visa", "pub_fixed"):
                     if p.get(k):
                         o[k] = p[k]
             # offre déjà en ligne au tout premier passage sur cette société : on ne connaît pas sa vraie date
@@ -1596,6 +1700,10 @@ async def run() -> int:
         a = o.get("ai") or {}
         if a.get("sales"):
             o["role"] = "Sales"
+        o["zone"] = zone_of(o)
+        if is_true_sales(o.get("title", "")) and o.get("role") in (None, "", "Autre", "Recherche", "Structuration", "Trading"):
+            o["role"] = "Sales" if not re.search(r"trad", o.get("title", ""), re.I) else "Sales & Trading"
+            o["front_office"], o["metier"] = True, "Front office"
         if o.get("published") and o.get("first_seen") and o["published"] > o["first_seen"] and not o.get("baseline"):
             o["published"] = o["first_seen"]  # une offre ne peut pas être publiée après qu'on l'a repérée
     offers.sort(key=lambda o: o.get("published") or "", reverse=True)
@@ -1625,9 +1733,11 @@ async def run() -> int:
                                       ensure_ascii=False, separators=(",", ":")), encoding="utf-8")
     print(f"\n{len(offers)} offres, dont {sum(bool(o.get('front_office')) for o in offers)} front office, {len(new)} nouvelles.")
     if old:
-        notify(new)
+        notify_journal(offers)
         notify_gone(gone)
         notify_broken(newly_broken)
+        notify_drops(dropped)
+        check_witnesses(offers)
     return 0
 
 
@@ -1876,9 +1986,23 @@ NOT_SALES_RE = re.compile(r"salesforce|pre-?sales|presales|sales tax|sales opera
                           r"administration des ventes|\badv\b|force de vente|sales analytics|avant-vente|\bquant|\bstrats\b", re.I)
 
 
+# postes de sales qui ne s'appellent pas « sales » (relation client, coverage, distribution, programmes Global Markets…)
+SALES_LIKE_TITLE_RE = re.compile(
+    r"client solutions?|client service|institutional (client|sales|distribution)|client coverage|investor coverage|\bcoverage\b|"
+    r"\bdistribution\b|relationship manag|client relationship|third[- ]party (wealth|distribution)|capital formation|"
+    r"global markets?\b.*\b(off[- ]?cycle|long|internship|intern|summer|programme|program)|\b(off[- ]?cycle|long|summer)\b.*\bglobal markets?\b|\bmarkets?\b.*off[- ]?cycle|"
+    r"\bbroker\b|brokerage|courtier|charg[ée] d.affaires (institutionnels|investisseurs)", re.I)
+SALES_LIKE_EXCLUDE = re.compile(r"\bquant|\bstrats?\b|engineer|developer|technolog|operations|op[ée]rations|middle|back[- ]office|"
+                                r"risk|risque|complian|audit|legal|juridique|\bhr\b|data|cyber|corporate coverage|banking coverage|"
+                                r"coverage (banking|team)|\bm&a\b|advisory|investment banking", re.I)
+
+
 def is_true_sales(title):
     """Vrai poste de sales (sales, assistant sales, sales-trader, vente/vendeur en salle…), quel que soit le desk."""
-    return bool(SALES_TITLE_RE.search(title or "")) and not NOT_SALES_RE.search(title or "")
+    t = title or ""
+    if NOT_SALES_RE.search(t):
+        return False
+    return bool(SALES_TITLE_RE.search(t)) or (bool(SALES_LIKE_TITLE_RE.search(t)) and not SALES_LIKE_EXCLUDE.search(t))
 
 
 # --- postes de sales repérés dans le texte de l'offre (quand l'intitulé ne dit pas « sales »)
@@ -1962,6 +2086,128 @@ def quiet_headers():
     if paris.hour >= QUIET_START:
         wake += timedelta(days=1)
     return {"At": str(int(wake.timestamp()))}
+
+
+NOTIFIED_FILE = ROOT / "site" / "notified.json"
+WITNESSES = [  # offres témoins : doivent toujours être dans le tracker tant qu'elles sont en ligne
+    {"name": "Nomura – Structured Solution Sales Paris", "company": "Nomura", "pattern": r"structured solution sales.*paris"},
+    {"name": "Morgan Stanley – Sales & Trading Off-Cycle Paris", "company": "Morgan Stanley", "pattern": r"sales (&|and) trading off[- ]?cycle.*paris"},
+]
+
+
+def is_cesure_start(o):
+    """Peut débuter entre juillet et septembre 2027 (une des sessions suffit), quel que soit le pays."""
+    return any(re.match(r"2027-0[789]$", x or "") for x in (o.get("starts") or [o.get("start")]))
+
+
+def ntfy_send(topic, title, body, click=None, priority=None, tags="briefcase"):
+    hdr = {"Title": (title or "")[:120].encode("latin-1", "ignore").decode("latin-1") or "Stage Radar", "Tags": tags, **quiet_headers()}
+    if click:
+        hdr["Click"] = click
+    if priority:
+        hdr["Priority"] = str(priority)
+    req = urllib.request.Request(f"https://ntfy.sh/{topic}", data=body.encode(), method="POST", headers=hdr)
+    with urllib.request.urlopen(req, timeout=20) as r:
+        return 200 <= r.status < 300
+
+
+def notify_journal(offers):
+    """Notifie après l'enregistrement, d'après un journal (site/notified.json) : une seule notif par offre,
+    réessai au passage suivant si l'envoi échoue. Les sales qui peuvent débuter en juillet-septembre 2027 passent en priorité haute."""
+    from zoneinfo import ZoneInfo
+    topic = os.environ.get("NTFY_TOPIC")
+    try:
+        journal = json.loads(NOTIFIED_FILE.read_text(encoding="utf-8"))
+    except Exception:
+        journal = None
+    try:
+        al = json.loads((OFFERS_FILE.parent / "alerts.json").read_text(encoding="utf-8"))
+    except Exception:
+        al = {}
+    recent = (NOW - timedelta(days=4)).isoformat()
+    cand = []
+    for o in offers:
+        if o.get("baseline") or o.get("missing") or (o.get("first_seen") or "") < recent:
+            continue
+        why = None
+        if is_sales_offer(o) or is_true_sales(o.get("title", "")):
+            a = o.get("ai") or {}
+            why = "poste de sales" + (f" · {a.get('desk')}" if a.get("desk") and a.get("desk") != "-" else "")
+        elif not al.get("sales_only", True):
+            if o["company"] in al.get("companies", []):
+                why = o["company"]
+            else:
+                why = next((f.get("name", "alerte") for f in al.get("filters", []) if alert_match(o, f.get("s", {}))), None)
+            if not why and al.get("all_fo") and o.get("front_office"):
+                why = "front office"
+        if why:
+            cand.append((o, why))
+    if journal is None:  # premier passage avec le journal : on considère comme déjà envoyées les offres déjà notifiées par l'ancien système
+        journal = {o["id"]: iso(NOW) for o, _ in cand}
+        cand = []
+    todo = [(o, w) for o, w in cand if o["id"] not in journal]
+    todo.sort(key=lambda x: not (is_cesure_start(x[0]) and "sales" in x[1]))
+    sent = failed = 0
+    for o, why in todo[:25]:
+        if not topic:
+            break
+        prio = is_cesure_start(o) and "sales" in why
+        pub = o.get("published")
+        when = "publiée le " + datetime.fromisoformat(pub).strftime("%d/%m") if pub else "date de publication inconnue"
+        start = " / ".join(o.get("starts") or ([o["start"]] if o.get("start") else []))
+        body = (f"{o['company']} · {o.get('city') or ''}" + (f" · début {start}" if start else "") +
+                f"\n{when} · repérée à {NOW.astimezone(ZoneInfo('Europe/Paris')).strftime('%H:%M')}\nAlerte : {why}" +
+                ("\n★ Peut débuter entre juillet et septembre 2027" if prio else ""))
+        try:
+            ntfy_send(topic, ("★ " if prio else "") + o["title"], body, click=o["url"],
+                      priority=5 if prio else None, tags="rotating_light,moneybag" if prio else "briefcase")
+            journal[o["id"]] = iso(NOW)
+            sent += 1
+        except Exception as e:
+            failed += 1
+            print(f"ntfy : {e} (réessai au prochain passage)")
+    cutoff = (NOW - timedelta(days=90)).isoformat()
+    journal = {k: v for k, v in journal.items() if v >= cutoff}
+    NOTIFIED_FILE.write_text(json.dumps(journal, separators=(",", ":")), encoding="utf-8")
+    print(f"Notifications : {sent} envoyées, {failed} en échec, {max(0, len(todo) - 25)} reportées" + (" (livrées à 7 h)" if quiet_headers() else ""))
+
+
+def notify_drops(dropped):
+    topic = os.environ.get("NTFY_TOPIC")
+    if not topic or not dropped:
+        return
+    try:
+        ntfy_send(topic, "Stage Radar : source à vérifier",
+                  "\n".join(f"{c} : {a} offres lues au lieu de {b} — anciennes offres gardées" for c, a, b in dropped), click=SITE_URL or None, tags="warning")
+    except Exception as e:
+        print(f"ntfy : {e}")
+
+
+def check_witnesses(offers):
+    """Offres témoins : alerte si l'une manque au tracker alors que sa page est encore en ligne."""
+    topic = os.environ.get("NTFY_TOPIC")
+    for w in WITNESSES:
+        rx = re.compile(w["pattern"], re.I)
+        hits = [o for o in offers if o["company"] == w["company"] and rx.search(o.get("title", ""))]
+        live = [o for o in hits if not o.get("missing")]
+        if live:
+            print(f"Témoin présent : {w['name']}")
+            continue
+        url = (hits[0]["url"] if hits else w.get("url"))
+        online = False
+        if url:
+            try:
+                html = fetch_page(url) or ""
+                online = bool(html) and not re.search(r"no longer (available|accepting)|job not found|position (has been )?filled|closed|expired", html, re.I)
+            except Exception:
+                online = False
+        print(f"Témoin absent : {w['name']} — page {'encore en ligne' if online else 'fermée ou inconnue'}")
+        if online and topic:
+            try:
+                ntfy_send(topic, "Offre témoin absente du tracker", f"{w['name']} n'est plus dans le tracker alors que l'annonce est en ligne.",
+                          click=url, priority=4, tags="warning")
+            except Exception as e:
+                print(f"ntfy : {e}")
 
 
 def notify(new):
