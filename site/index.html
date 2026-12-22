@@ -142,6 +142,7 @@ aside{border-left:1px solid var(--line);padding:22px 22px 40px;position:sticky;t
 .tag .k{color:var(--faint)}
 .tag.g{color:var(--accent2);background:var(--accent-d);border-color:rgba(201,164,92,.25)}
 .keyline{display:flex;flex-wrap:wrap;gap:4px 16px;margin:6px 0 8px;font-size:14px;font-weight:600;color:var(--text)}.kl{display:inline-flex;align-items:center;gap:6px}.kl .ico{width:14px;height:14px;color:var(--accent)}.kl i{font-style:normal;font-weight:400;color:var(--muted)}.tag.stt{color:var(--sc);border-color:color-mix(in srgb,var(--sc) 50%,transparent);background:color-mix(in srgb,var(--sc) 12%,transparent);font-weight:600}.tag.vz{color:var(--green);border-color:color-mix(in srgb,var(--green) 40%,transparent)}
+.manualbox:empty{display:none}.manualbox{margin:0 0 14px;padding:10px 12px;border:1px dashed var(--line);border-radius:10px;color:var(--text2);font-size:13px}.manualbox a{color:var(--accent);margin-right:10px}
 .tag.new{color:var(--green);background:transparent;border-color:color-mix(in srgb,var(--green) 45%,transparent);font-weight:500}.tag.new::before{content:'';width:6px;height:6px;border-radius:50%;background:var(--green)}
 .tag.st{color:var(--blue);background:var(--blue-d);border-color:rgba(143,178,255,.22)}
 .tag.du{color:var(--text);border-color:var(--line3)}
@@ -365,16 +366,10 @@ code{background:var(--bg2);border:1px solid var(--line2);border-radius:5px;paddi
       </div>
     </section>
 
-    <section class="stats">
-      <div class="stat"><div><small>Offres</small><b id="sAll">–</b></div><div class="ic"><svg class="ico"><use href="#i-bag"/></svg></div></div>
-      <div class="stat"><div><small>Front office</small><b id="sFO">–</b></div><div class="ic"><svg class="ico"><use href="#i-chart"/></svg></div></div>
-      <div class="stat"><div><small>Favoris</small><b id="sFav">0</b></div><div class="ic"><svg class="ico"><use href="#i-star"/></svg></div></div>
-    </section>
 
     <div class="count" id="count"></div>
     <div id="health" class="alertbar bug"></div>
     <div id="goneBar" class="alertbar gone"></div>
-    <div id="manual"></div>
     <div id="list"></div>
     <div class="pager" id="pager"></div>
   </div>
@@ -405,7 +400,7 @@ code{background:var(--bg2);border:1px solid var(--line2);border-radius:5px;paddi
   <p>Une copie reste aussi sur cet appareil.</p>
   <div class="rowb"><button class="btn" id="sExport">Exporter</button><button class="btn" id="sImport">Importer</button><button class="btn" id="sReset">Tout effacer</button></div>
 </div></div>
-<div class="modal" id="mCos"><div class="box" style="width:min(980px,100%)"><button class="btn icon x" data-close>✕</button><h2 id="cosTitle">Sociétés suivies</h2><p class="sub" id="cosSub"></p>
+<div class="modal" id="mCos"><div class="box" style="width:min(980px,100%)"><button class="btn icon x" data-close>✕</button><h2 id="cosTitle">Sociétés suivies</h2><p class="sub" id="cosSub"></p><div id="manual" class="manualbox"></div>
   <table><thead><tr><th>Société</th><th>Offres</th><th>Principales divisions</th><th>Source</th></tr></thead><tbody id="cosBody"></tbody></table></div></div>
 
 <script>
@@ -499,7 +494,7 @@ function filtered(s=state()){
 function render(){
   const s=state(), rows=filtered(s), pages=Math.max(1,Math.ceil(rows.length/PER_PAGE));
   page=Math.min(page,pages);
-  $('sFav').textContent=favs.size;
+  if($('sFav'))$('sFav').textContent=favs.size;
   const unread=rows.filter(o=>!readSet.has(o.id)).length;
   $('count').innerHTML=`${rows.length} offre${rows.length>1?'s':''} · ${unread} non lue${unread>1?'s':''} · page ${page}/${pages}`+(unread?` · <a href="#" id="markAll" style="color:var(--accent)">Tout marquer comme lu</a>`:'');
   const ma=$('markAll');if(ma)ma.onclick=ev=>{ev.preventDefault();if(!confirm(`Marquer les ${unread} offres affichées comme lues ?`))return;rows.forEach(o=>readSet.add(o.id));saveRead();render()};
@@ -844,8 +839,6 @@ function applyData(){
   for(const k in META)delete META[k];
   D.status.forEach(s=>META[s.company]=s);
   $('maj').textContent=D.updated?'Maj '+ago(D.updated):'—';$('maj').title=D.updated?new Date(D.updated).toLocaleString('fr-FR'):'';
-  $('sAll').textContent=D.offers.length.toLocaleString('fr-FR');
-  $('sFO').textContent=D.offers.filter(o=>o.front_office).length.toLocaleString('fr-FR');
   const cos=[...new Set(D.offers.map(o=>o.company))].sort((a,b)=>a.localeCompare(b,'fr'));
   cityClean.known=[...new Set(D.offers.map(o=>o.city).filter(c=>c&&!(c in CITY_FIX)&&!CITY_JUNK.test(c)&&!/^(Non précisée|Plusieurs villes)$/.test(c)))];D.offers.forEach(cityClean);var cityCount={};D.offers.forEach(o=>cityCount[o.city]=(cityCount[o.city]||0)+1);
   fill('fMetier',D.offers.map(o=>o.metier));fill('fStruct',D.offers.map(o=>o.structure));fill('fCity',D.offers.map(o=>o.city),(a,b)=>{const z=x=>/^(Non précisée|Plusieurs villes)$/.test(x)?1:0;return z(a)-z(b)||cityCount[b]-cityCount[a]||a.localeCompare(b,'fr')});
