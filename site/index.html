@@ -423,7 +423,9 @@ const lastVisit=store.get('lastVisit',0);
 const STATUSES=['À postuler','Postulé','Tests en ligne','Entretien','Offre reçue','Refusé'];
 const STATUS_COL={'À postuler':'#9aa3b2','Postulé':'#6ea8fe','Tests en ligne':'#b48cf2','Entretien':'#e3b341','Offre reçue':'#3fb27f','Refusé':'#e5534b'};
 function pastStart(o){const st=starts(o).filter(x=>x&&x!=='asap');return st.length>0&&st.every(x=>x<new Date().toISOString().slice(0,7))}
-function keyline(o){const st=starts(o);const a=[`<span class="kl"><svg class="ico"><use href="#i-cal"/></svg>${st.length?st.map(x=>esc(startLabel(x))).join(' ou '):'<i>Début non précisé</i>'}</span>`,`<span class="kl"><svg class="ico"><use href="#i-clock"/></svg>${o.duration?esc(o.duration):'<i>Durée non précisée</i>'}</span>`];if(pastStart(o))a.unshift('<span class="kl past">Début passé</span>');return a.join('')}
+function checkedLabel(o){const m=META[o.company];if(!m||m.via!=='mac'||!m.checked)return '';const d=new Date(m.checked),n=new Date();const hm=d.getHours()+' h '+String(d.getMinutes()).padStart(2,'0');const y=new Date(n);y.setDate(n.getDate()-1);
+  const day=d.toDateString()===n.toDateString()?'':d.toDateString()===y.toDateString()?'hier ':'le '+d.toLocaleDateString('fr-FR',{day:'numeric',month:'short'})+' ';return 'Vérifié '+day+'à '+hm}
+function keyline(o){const st=starts(o);const a=[`<span class="kl"><svg class="ico"><use href="#i-cal"/></svg>${st.length?st.map(x=>esc(startLabel(x))).join(' ou '):'<i>Début non précisé</i>'}</span>`,`<span class="kl"><svg class="ico"><use href="#i-clock"/></svg>${o.duration?esc(o.duration):'<i>Durée non précisée</i>'}</span>`];if(pastStart(o))a.unshift('<span class="kl past">Début passé</span>');const ck=checkedLabel(o);if(ck)a.push(`<span class="kl" title="Ce site est lu par ton Mac : dernière lecture réussie"><i>${esc(ck)}</i></span>`);return a.join('')}
 const FIELDS=['q','fCo','fMetier','fStruct','fRole','fLang','fDur','fStart','fCity','fDiv','fProg','fYear','fZone','fVisa','fDesk','fSort'];
 const TOGS=['tFO','tFav','tHid','tNew','tUnread','tSales','tNoLang','tCesure'];
 
@@ -537,7 +539,7 @@ function render(){
     </article>`).join(''):'<div class="empty">Aucune offre avec ces filtres.</div>';
   const pg=[];if(pages>1){if(page>1)pg.push(`<button class="btn" data-page="${page-1}">← Précédent</button>`);if(page<pages)pg.push(`<button class="btn" data-page="${page+1}">Suivant →</button>`)}
   $('pager').innerHTML=pg.join('');
-  if(!selected&&rows[0]&&innerWidth>1150)showDetail(rows[0].id,false);
+  if(rows[0]&&matchMedia('(min-width:1101px)').matches&&(!selected||!rows.some(o=>o.id===selected)))showDetail(rows[0].id,false);
 }
 
 const SALES_RE=/\bsales\b|\bsalesperson\b|\bsales-?trad|\bventes?\b|\bvendeu(?:r|se)s?\b/i;
@@ -870,6 +872,7 @@ async function loadFresh(){try{const r=await fetch(DATA_URL(),{cache:'no-store'}
 async function cacheGet(){try{const m=await(await caches.open('sr-data')).match('offers');return m?await m.json():null}catch(e){return null}}
 function cachePut(d){try{caches.open('sr-data').then(c=>c.put('offers',new Response(JSON.stringify(d)))).catch(()=>{})}catch(e){}}
 function applyData(){
+  D.offers=D.offers.filter(o=>!o.past_prog);
   for(const k in META)delete META[k];
   D.status.forEach(s=>META[s.company]=s);
   $('maj').textContent=D.updated?'Maj '+ago(D.updated):'—';$('maj').title=D.updated?new Date(D.updated).toLocaleString('fr-FR'):'';
