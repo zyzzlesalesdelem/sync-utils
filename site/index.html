@@ -182,7 +182,7 @@ aside{border-left:1px solid var(--line);padding:22px 22px 40px;position:sticky;t
 .d-head .co{font-size:13px}
 .d-title{font-size:19px;font-weight:600;line-height:1.28;margin-top:3px;letter-spacing:-.015em}
 .d-tags{display:flex;flex-wrap:wrap;gap:6px;margin:14px 0 16px}
-.d-cta{display:grid;grid-template-columns:1fr var(--h) var(--h);gap:8px;margin-bottom:16px}
+.d-cta{display:flex;gap:8px;margin-bottom:16px;align-items:center}.d-cta .btn.primary{flex:1 1 auto;min-width:0}.d-cta .btn.icon{flex:0 0 auto}
 .d-cta .btn.primary{height:42px;font-size:14px}.d-cta .btn.icon{height:42px;width:42px}
 .d-cta .btn.on{color:var(--warn);border-color:rgba(242,193,91,.35)}.d-cta .btn.on .ico{fill:var(--warn)}
 .d-cta .btn.followed{color:var(--accent2);border-color:var(--accent-l)}
@@ -307,6 +307,11 @@ code{background:var(--bg2);border:1px solid var(--line2);border-radius:5px;paddi
 .moremenu button{display:flex;align-items:center;gap:10px;width:100%;padding:11px 12px;border:0;background:none;color:var(--text);font:inherit;font-size:15px;border-radius:8px;text-align:left}.moremenu button:hover{background:var(--line)}
 .d-fix{margin:10px 0 0}.d-fix .btn{width:auto;padding:0 14px}
 @media (max-width:640px){nav [data-more]{display:none!important}#bMore{display:inline-flex}header nav{position:relative}
+ header .brand{font-size:0;gap:0}header .brand small{display:none}header{height:62px}
+ nav .btn:not([data-more]):not(#bMore){width:auto;min-width:60px;height:50px;padding:2px 6px;flex-direction:column;gap:2px;font-size:10.5px;line-height:1.1;position:relative}
+ nav .btn:not([data-more]):not(#bMore) span{display:block}
+ nav .btn .badge{position:absolute;top:1px;right:2px;font-size:9px;min-width:15px;height:15px;padding:0 3px}
+ #bMore{width:44px;height:50px}.moremenu{top:60px}
  .chipset{flex-wrap:nowrap!important;overflow-x:auto;-webkit-overflow-scrolling:touch;scrollbar-width:none;padding-bottom:4px}.chipset::-webkit-scrollbar{display:none}.chipset .tog{flex:0 0 auto;white-space:nowrap}}
 </style>
 </head>
@@ -971,9 +976,9 @@ function renderPlan(){const by={};D.offers.forEach(o=>by[o.id]=o);
   const gaps=PLAN_M.filter(m=>!cov[m]);
   const WIN=PLAN_M.slice(0,7);  // stages qui commencent entre le 1er mois de césure et janvier
   const st0=o=>starts(o).filter(x=>x!=='asap')[0];
-  const durOf=o=>o.dur_m||(+((/(\d+)\s*(?:mois|months?)/i.exec(o.duration||'')||[])[1])||6);
+  const durOf=o=>o.dur_m||(+((/(\d+)\s*(?:mois|months?)/i.exec(o.duration||'')||[])[1])||(/summer|seasonal|august|septemb|été/i.test(o.title||'')?2:6));
   const addM=(m,n)=>{const[y,mm]=m.split('-').map(Number);return new Date(Date.UTC(y,mm-1+Math.round(n),1)).toISOString().slice(0,7)};
-  const cand=D.offers.filter(o=>!isGone(o)&&isSales(o)&&!isHid(o)&&WIN.includes(st0(o)));
+  const cand=D.offers.filter(o=>!isGone(o)&&(isSales(o)||o.sales_level==='probable')&&!isHid(o)&&!o.is_event&&WIN.includes(st0(o)));
   const sugg=cand.filter(o=>!ids.includes(o.id)).sort((a,b)=>st0(a).localeCompare(st0(b))||(b.first_seen||'').localeCompare(a.first_seen||'')).slice(0,10);
   const pairs=[];const fav=o=>favs.has(o.id)?0:1;
   for(const a of cand){const s0=st0(a);if(s0>WIN[3])continue;const end=addM(s0,durOf(a));
@@ -981,7 +986,8 @@ function renderPlan(){const by={};D.offers.forEach(o=>by[o.id]=o);
       pairs.push({a,b,score:fav(a)+fav(b)+(s1===end?0:0.5)+(a.sales_level==='sales'?0:0.3)+(b.sales_level==='sales'?0:0.3)})}}
   pairs.sort((x,y)=>x.score-y.score);const used=new Set();const best=[];
   for(const p of pairs){if(used.has(p.a.id)||used.has(p.b.id))continue;best.push(p);used.add(p.a.id);used.add(p.b.id);if(best.length>=6)break}
-  const per=o=>{const s0=st0(o);return lab(s0)+' → '+lab(addM(s0,durOf(o)-1))};
+  const durKnown=o=>!!(o.dur_m||/(\d+)\s*(?:mois|months?)/i.test(o.duration||''));
+  const per=o=>{const s0=st0(o);return (durKnown(o)?lab(s0)+' → '+lab(addM(s0,durOf(o)-1)):lab(s0)+' · durée non précisée')+(isSales(o)?'':' · sales probable')};
   $('planBody').innerHTML=`<div class="plan"><table><thead><tr><th></th>${PLAN_M.map(m=>`<th>${lab(m)}</th>`).join('')}</tr></thead><tbody>
   ${rows.map(r=>`<tr><td class="lab"><a data-id="${r.o.id}" data-close>${esc(r.o.company)} — ${esc(r.o.title)}</a><br><small style="color:var(--muted)">${esc(r.st)}${r.ms?'':' · début inconnu'}</small></td>${PLAN_M.map(m=>`<td><div class="cell ${(r.ms||[]).includes(m)?'on '+(APPLIED.includes(r.st)?'ok':(r.o.start_src==='title'||!r.o.start)?'maybe':''):''}"></div></td>`).join('')}</tr>`).join('')||`<tr><td colspan="13" class="sub">Ajoute des offres en favori pour les voir ici.</td></tr>`}
   <tr class="cov"><td class="lab">Mois couverts (candidatures envoyées)</td>${PLAN_M.map(m=>`<td class="${cov[m]?'':'gap'}">${cov[m]||'—'}</td>`).join('')}</tr></tbody></table></div>
