@@ -523,12 +523,17 @@ async function showLetter(id){const box=$('letterBox');if(!box)return;box.hidden
   box.querySelectorAll('[data-copy]').forEach((b,i)=>b.onclick=()=>copyTxt(box.querySelectorAll('textarea')[i].value,b))}
 function isSales(o){if(o.ai&&'sales' in o.ai)return !!o.ai.sales;return !!o.sales_page||(SALES_RE.test(o.title||'')&&!NOT_SALES_RE.test(o.title||''))}
 const LANG_CACHE={};
+const LANG_RX=[['de',/praktik|werkstud|m\/w\/d|w\/m\/d|\bim bereich\b|\bfür\b|\bund\b|abschluss|studierende|wirtschaft|bereich|mitarbeit/],['es',/becari|prácticas|practicas|\bpara\b|\bbecas?\b|\bdel área\b|\bgestión\b|españa/],['it',/tirocin|stagista|stage curriculare|\bper il\b|\bdella\b|\bnell'|\bdi supporto\b|gestione/],['nl',/\bstagiair\b|\bstagiair (bij|voor)|\(m\/v\)|\bafstudeer|\bmeewerk|werkstudent|\bvoor\b|\bmet\b|\bbij\b/],['pt',/estágio|estagi[aá]ri|\bpara o\b|\bda área\b|\bgestão\b/],['pl',/praktyk|staż|stażyst/],['zh',/[\u4e00-\u9fff]/],['ja',/[\u3040-\u30ff]/],['ko',/[\uac00-\ud7af]/]];
+const LANG_NAMES={fr:'Français',en:'Anglais',de:'Allemand',it:'Italien',es:'Espagnol',nl:'Néerlandais',pt:'Portugais',pl:'Polonais',zh:'Chinois',ja:'Japonais',ko:'Coréen'};
 function langOf(o){if(o.id in LANG_CACHE)return LANG_CACHE[o.id];const t=' '+(o.title||'').toLowerCase()+' ';let l;
-  if(/praktik|werkstud|m\/w\/d|w\/m\/d|\bim bereich\b|\bfür\b|becari|prácticas|tirocin|stagista|\bstagiair\b|\(m\/v\)/.test(t))l='autre';
-  else{const fr=(t.match(/[éèêàùçô]|\bstage\b|\bstagiaire|alternan|\bh\/f\b|\bf\/h\b|\bchargée?\b|\bassistante?\b|\banalyste\b|\bgestion\b|\bmarchés\b|\bvente|\bconseill|\bd'|\bde la\b|\bdes\b|\bdu\b|\bau sein\b|\bet\b|\ben\b|\bmois\b/g)||[]).length;
+  for(const[c,rx]of LANG_RX){if(rx.test(t)){l=c;break}}
+  if(!l){const fr=(t.match(/[éèêàùçô]|\bstage\b|\bstagiaire|alternan|\bh\/f\b|\bf\/h\b|\bchargée?\b|\bassistante?\b|\banalyste\b|\bgestion\b|\bmarchés\b|\bvente|\bconseill|\bd'|\bde la\b|\bdes\b|\bdu\b|\bau sein\b|\bet\b|\ben\b|\bmois\b/g)||[]).length;
     const en=(t.match(/\bintern\b|\binternship|\banalyst\b|\bsummer\b|\bprogram|\bthe\b|\band\b|\bof\b|\bfor\b|\bwith\b|\bteam\b|\bassociate\b|\bgraduate\b|\bmonths\b|\boff-cycle\b|\bspring\b/g)||[]).length;
     l=fr>en?'fr':'en'}
   return LANG_CACHE[o.id]=l}
+const CITY_FIX={'China':'Chine','Switzerland':'Suisse','United States':'États-Unis','US Company':'États-Unis','North Carolina':'Caroline du Nord','Bermuda':'Bermudes','Brazil Client advisory':'Brésil','Brazil Research':'Brésil','Brazil Risk':'Brésil','France Compliance':'France','Poland Compliance':'Pologne','India Information Technology':'Inde','Services bancaires canadiens':'Canada','Vienne (Autriche)':'Vienne','Nijmegen\\':'Nimègue','Nijmegen':'Nimègue','Les ARCS':'Les Arcs','Bedford Country':'Bedford','Becancour State':'Bécancour','Gift City':'Gandhinagar (GIFT City)'};
+const CITY_JUNK=/^(anti financial crime|audit ai|clear students|criterion|digital|financial sanctions|gestion de patrimoine|quality food safety|rendicontazione alm|saint|remote|hybrid|n\/a|-|)$/i;
+function cityClean(o){let c=(o.city||'').trim();if(c in CITY_FIX)c=CITY_FIX[c];else if(CITY_JUNK.test(c))c='';if(!c){const known=cityClean.known||[];const t=' '+(o.title||'')+' ';c=known.find(k=>k.length>3&&new RegExp('[\\s,(/–-]'+k.replace(/[.*+?^${}()|[\]\\]/g,'\\$&')+'[\\s,)/–-]','i').test(t))||'Non précisée'}o.city=c}
 function liUrl(q){return 'https://www.linkedin.com/search/results/people/?keywords='+encodeURIComponent(q)+'&origin=GLOBAL_SEARCH_HEADER'}
 function saveRead(){store.set('read',[...readSet]);syncSoon()}
 function showDetail(id,open=true){
@@ -827,9 +832,11 @@ function applyData(){
   $('sAll').textContent=D.offers.length.toLocaleString('fr-FR');
   $('sFO').textContent=D.offers.filter(o=>o.front_office).length.toLocaleString('fr-FR');
   const cos=[...new Set(D.offers.map(o=>o.company))].sort((a,b)=>a.localeCompare(b,'fr'));
-  fill('fMetier',D.offers.map(o=>o.metier));fill('fStruct',D.offers.map(o=>o.structure));fill('fCity',D.offers.map(o=>o.city));
+  cityClean.known=[...new Set(D.offers.map(o=>o.city).filter(c=>c&&!(c in CITY_FIX)&&!CITY_JUNK.test(c)&&!/^(Non précisée|Plusieurs villes)$/.test(c)))];D.offers.forEach(cityClean);var cityCount={};D.offers.forEach(o=>cityCount[o.city]=(cityCount[o.city]||0)+1);
+  fill('fMetier',D.offers.map(o=>o.metier));fill('fStruct',D.offers.map(o=>o.structure));fill('fCity',D.offers.map(o=>o.city),(a,b)=>{const z=x=>/^(Non précisée|Plusieurs villes)$/.test(x)?1:0;return z(a)-z(b)||cityCount[b]-cityCount[a]||a.localeCompare(b,'fr')});
+  {const lc={};D.offers.forEach(o=>{const l=langOf(o);lc[l]=(lc[l]||0)+1});const cur=$('fLang').value;$('fLang').innerHTML='<option value="">Toutes</option>'+Object.keys(lc).sort((a,b)=>lc[b]-lc[a]).map(l=>`<option value="${l}">${LANG_NAMES[l]||l} (${lc[l]})</option>`).join('');$('fLang').value=cur}
   fill('fRole',D.offers.map(o=>o.role!=='Autre'?o.role:''));
-  fill('fStart',D.offers.flatMap(o=>starts(o)),(a,b)=>a.localeCompare(b));[...$('fStart').options].forEach(op=>{if(op.value)op.text=op.text.replace(op.value,startLabel(op.value))});
+  {const nowM=new Date().toISOString().slice(0,7);fill('fStart',D.offers.flatMap(o=>starts(o)).filter(v=>v==='asap'||v>=nowM),(a,b)=>a==='asap'?-1:b==='asap'?1:a.localeCompare(b))}[...$('fStart').options].forEach(op=>{if(op.value)op.text=op.text.replace(op.value,startLabel(op.value))});
   fill('fDiv',D.offers.map(o=>o.division));fill('fProg',D.offers.map(o=>o.programme));fill('fYear',D.offers.map(o=>o.year),(a,b)=>a.replace(/\D/g,'').localeCompare(b.replace(/\D/g,'')));
   const blocked=D.status.filter(s=>/protégé|ferm/i.test(s.error||'')&&s.careers&&!(s.last_ok&&Date.now()-new Date(s.last_ok)<48*36e5));
   $('manual').innerHTML='';if(blocked.length)$('manual').innerHTML='<b>À consulter directement</b> (ces sites bloquent les robots) : '+blocked.map(s=>`<a href="${esc(s.careers)}" target="_blank" rel="noopener">${esc(s.company)} ↗</a>`).join(' ');
