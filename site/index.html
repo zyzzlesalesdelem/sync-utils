@@ -567,7 +567,7 @@ function cityClean(o){let c=(o.city||'').trim();if(c in CITY_FIX)c=CITY_FIX[c];e
 function liUrl(q){return 'https://www.linkedin.com/search/results/people/?keywords='+encodeURIComponent(q)+'&origin=GLOBAL_SEARCH_HEADER'}
 function saveRead(){store.set('read',[...readSet]);syncSoon()}
 let listScroll=0;
-const HERE=()=>location.pathname+location.search;
+const HERE=()=>location.origin+location.pathname+location.search;
 function navOpen(id){listScroll=scrollY;if(location.hash!=='#o='+id){if(history.state&&history.state.o)history.replaceState({o:id},'',HERE()+'#o='+id);else history.pushState({o:id},'',HERE()+'#o='+id)}showDetail(id)}
 addEventListener('popstate',()=>{const m=location.hash.match(/^#o=([\w-]+)/);if(m&&D.offers){showDetail(m[1])}else{$('detail').classList.remove('open');requestAnimationFrame(()=>scrollTo(0,listScroll))}});
 function showDetail(id,open=true){
@@ -731,7 +731,7 @@ document.addEventListener('click',e=>{
   if(t.dataset.onlyco){setState({fCo:t.dataset.onlyco,tFO:true});closeModals();return}
   if(t.dataset.applyf){setState(follows.filters[+t.dataset.applyf].s);closeModals();return}
   if(t.dataset.unfollow){const[ty,k]=t.dataset.unfollow.split(/:(.*)/);if(ty==='co')follows.companies=follows.companies.filter(x=>x!==k);else follows.filters.splice(+k,1);store.set('follows',follows);syncAlerts();renderAlerts();return}
-  if(t.dataset.closedetail!==undefined){if(history.state&&history.state.o)history.back();else{$('detail').classList.remove('open');history.replaceState(null,'',location.pathname+location.search)}return}
+  if(t.dataset.closedetail!==undefined){if(history.state&&history.state.o)history.back();else{$('detail').classList.remove('open');history.replaceState(null,'',HERE())}return}
   if(t.dataset.copylink){const u=location.origin+location.pathname+'#o='+t.dataset.copylink;(navigator.clipboard?navigator.clipboard.writeText(u):Promise.reject()).then(()=>{t.textContent='Lien copié ✓'},()=>prompt('Lien de l’offre :',u));return}
   if(t.dataset.id){navOpen(t.dataset.id);if(t.dataset.close!==undefined)closeModals();return}
   if(t.dataset.close!==undefined)closeModals();
