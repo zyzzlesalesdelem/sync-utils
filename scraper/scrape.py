@@ -274,7 +274,13 @@ CITIES.update({
     "Minneapolis": r"minneapolis", "Pittsburgh": r"pittsburgh", "Salt Lake City": r"salt lake", "Jersey (îles)": r"st\.? helier",
     "Abidjan": r"abidjan", "Casablanca": r"casablanca", "Alger": r"alger|algiers|bab ezzouar", "Le Caire": r"cairo|le caire",
     "Johannesburg": r"johannesburg", "Colombo": r"colombo",
+    "Bâle": r"\bbasel\b(?!\s*(?:i{2,3}|iv|[234]\b))|\bbâle\b", "Lugano": r"lugano", "Lausanne": r"lausanne|renens", "Berne": r"\bbern\b|\bberne\b",
+    "Bienne": r"\bbiel\b|\bbienne\b", "Schaffhouse": r"schaffhausen|schaffhouse", "Chiasso": r"chiasso", "Wrocław": r"wroc[łl]aw",
+    "Belgrade": r"belgrade|beograd", "Hyderabad": r"hyderabad",
 })
+CITIES["Zurich"] += r"|opfikon|altstetten|wallisellen|[–-]\s*zh\b"
+CITIES["Manille"] += r"|taguig|makati|\bbgc\b"
+CITIES["New York"] += r"|weehawken"
 NOT_PLACE_RE = re.compile(r"\(m/w/d\)|\(w/m/d\)|\bintern|stage|stagiaire|praktik|werkstudent|trainee|summer|program|analyst|"
                           r"published|offre du|locations?\b|expand_more|internship|engineer|operations|human resources|banking|"
                           r"criterion|\brisk\b|compliance|controlling|\baudit\b|treasury|mandatory|full-|hybrid|on-site|referendar|\bcdi\b|\bcdd\b|\d{4}|business|equity|derivat|global|marketing|office|werks|corp\b|governance|team|domaine|activit|wealth|velocity|\bgbm\b|management|investment|human|branch|^off$", re.I)
@@ -302,11 +308,12 @@ _Z = {
               "Montpellier Marseille Nice Lille Toulouse Bordeaux Nantes Strasbourg Rennes Rouen Grenoble Metz Nancy Caen Tours Orléans Dijon "
               "Saint-Étienne Reims Clermont-Ferrand Berlin Hambourg Düsseldorf Cologne Stuttgart Mayence Bonn Wiesbaden Wuppertal Nuremberg "
               "Varsovie Cracovie Poznań Prague Bratislava Budapest Bucarest Sofia Kiev Rome Turin Bologne Florence Barcelone Porto Bilbao "
-              "Copenhague Oslo Helsinki Anvers Rotterdam Utrecht Édimbourg Manchester Birmingham Glasgow Chester Leeds",
+              "Copenhague Oslo Helsinki Anvers Rotterdam Utrecht Édimbourg Manchester Birmingham Glasgow Chester Leeds "
+              "Bâle Lugano Lausanne Berne Bienne Schaffhouse Chiasso Wrocław Belgrade",
     "Amérique du Nord": "New York Chicago Boston Toronto Houston Miami Austin Montréal Vancouver Calgary Ottawa Washington Dallas Atlanta Charlotte "
                         "Philadelphie Denver Seattle Princeton Columbus Nashville Minneapolis Pittsburgh",
     "Asie-Pacifique": "Singapour Tokyo Sydney Mumbai Shanghai Bangalore Chennai Pune Séoul Taipei Pékin Shenzhen Hangzhou Tianjin Manille Jakarta "
-                      "Bangkok Melbourne Colombo",
+                      "Bangkok Melbourne Colombo Hyderabad",
     "Moyen-Orient et Afrique": "Dubaï Doha Riyad Tel Aviv Abidjan Casablanca Alger Johannesburg",
     "Amérique latine": "Sao Paulo Mexico Santiago Bogota",
 }
@@ -328,7 +335,7 @@ COUNTRY_ZONE = [(re.compile(rx, re.I), z) for rx, z in (
 
 def zone_of(o):
     """Zone géographique de l'offre (filtre « Zone » du site ; par défaut le site montre le monde entier)."""
-    z = ZONE_OF.get(o.get("city") or "")
+    z = ZONE_OF.get((o.get("city") or "").split(" ou ")[0])
     if z:
         return z
     txt = f"{o.get('city', '')} {o.get('loc_raw', '')} {o.get('title', '')}"
@@ -1500,9 +1507,23 @@ async def fetch_brassring(ctx, src, cfg):
                     await page.goto(v["url"], wait_until="domcontentloaded", timeout=30000)
                     await page.wait_for_timeout(2500)
                     txt = await page.inner_text("body")
-                    m = re.search(r"\bCity\s*\n+\s*([^\n]{2,60})", txt)
+                    m = re.search(r"\n\s*(?:City|Ville|Ort|Stadt|Città|Arbeitsort)\s*\n+\s*([^\n]{2,60})", txt)
                     if m:
                         v["location"] = clean(m.group(1))
+                        continue
+                    # pas de champ « Ville » (ex. Pologne) : villes citées dans l'annonce, hors « À propos de nous »
+                    i0 = txt.find(v["title"][:25])
+                    body = txt[i0:] if i0 >= 0 else txt
+                    body = re.split(r"\n\s*(?:About us|À propos de nous|A propos de nous|Über uns|Chi siamo|Why join us)\s*\n", txt)[0]
+                    hits = []
+                    for n, rx in CITIES_RE:
+                        mm = rx.search(body)
+                        if mm and n not in hits:
+                            hits.append((mm.start(), n))
+                    names = [n for _, n in sorted(hits)]
+                    if names:
+                        v["location"] = names[0]
+                        v["city"] = " ou ".join(names) if len(names) <= 2 else "Plusieurs villes"
                 except Exception:
                     continue
         finally:
@@ -1524,16 +1545,18 @@ async def run() -> int:
 
     local_file = OFFERS_FILE.parent / LOCAL_FILE_NAME
     local_names = {s["name"] for s in sources if s.get("local")}
+    all_local = [s["name"] for s in cfg["sources"] if s.get("local")]
     if LOCAL:
         sources = [s for s in sources if s.get("local")]
     else:
         # offres récupérées par le Mac (si elles ont moins de 36 h) : on ne retente pas ces sites depuis GitHub
         try:
             loc = json.loads(local_file.read_text(encoding="utf-8"))
-            fresh = NOW - datetime.fromisoformat(loc["updated"]) < timedelta(hours=LOCAL_MAX_AGE_H)
         except Exception:
-            loc, fresh = {}, False
-        local_ok = {st["company"] for st in loc.get("status", []) if st.get("ok")} if fresh else set()
+            loc = {}
+        # chaque site lu par le Mac a sa propre heure de vérification : on garde ses offres tant qu'elle a moins de 36 h
+        local_ok = {st["company"] for st in loc.get("status", []) if st.get("ok") and st.get("checked", loc.get("updated"))
+                    and NOW - datetime.fromisoformat(st.get("checked") or loc["updated"]) < timedelta(hours=LOCAL_MAX_AGE_H)}
         sources = [s for s in sources if s["name"] not in local_ok]
 
     prev = json.loads(OFFERS_FILE.read_text(encoding="utf-8")) if OFFERS_FILE.exists() else {}
@@ -1544,7 +1567,7 @@ async def run() -> int:
         for name in local_ok & local_names:
             results[name] = loc["results"].get(name, [])
             st = next(st for st in loc["status"] if st["company"] == name)
-            status.append({**st, "via": "mac", "checked": loc["updated"]})
+            status.append({**st, "via": "mac", "checked": st.get("checked") or loc["updated"]})
 
     t0 = time.monotonic()
     DEADLINE = 13 * 60  # au-delà, on saute les sociétés restantes pour toujours enregistrer le résultat
@@ -1571,6 +1594,8 @@ async def run() -> int:
                 if not title or not is_internship(title, r.get("extra", ""), src.get("all_internships", False)):
                     continue
                 c = classify(title, r.get("extra", ""), r.get("location", ""))
+                if r.get("city"):
+                    c["city"] = r["city"]
                 kept.append({"id": hashlib.sha1(r["url"].encode()).hexdigest()[:12], "title": title, "url": r["url"],
                              "company": name, "structure": src["structure"],
                              "published": r.get("published") or find_date(r.get("extra", "")), **c,
@@ -1659,6 +1684,32 @@ async def run() -> int:
         await refine_starts([o for v in results.values() for o in v])
         for v in results.values():
             fix_roles(v)
+        # sites non lus ou refusés à ce passage : on garde le dernier relevé réussi (avec son heure)
+        try:
+            prev_loc = json.loads(local_file.read_text(encoding="utf-8"))
+        except Exception:
+            prev_loc = {}
+        p_st = {st["company"]: st for st in prev_loc.get("status", [])}
+        cur = {st["company"]: st for st in status}
+        for st in status:
+            if st.get("ok"):
+                st["checked"] = iso(NOW)
+        for name in all_local:
+            c, p = cur.get(name), p_st.get(name)
+            if c and c.get("ok"):
+                continue
+            if p and p.get("ok"):
+                results[name] = prev_loc.get("results", {}).get(name, [])
+                keep = {**p, "checked": p.get("checked") or prev_loc.get("updated")}
+                if c:
+                    keep["last_error"], keep["tried"] = c.get("error"), iso(NOW)
+                if c:
+                    status[status.index(c)] = keep
+                else:
+                    status.append(keep)
+            elif not c and p:
+                results[name] = prev_loc.get("results", {}).get(name, [])
+                status.append(p)
         out = {"updated": iso(NOW), "results": results, "status": status}
         local_file.write_text(json.dumps(out, ensure_ascii=False), encoding="utf-8")
         print(f"{sum(len(v) for v in results.values())} stages enregistrés dans {local_file.name}")
@@ -1760,6 +1811,18 @@ async def run() -> int:
             o["role"] = "Sales" if not re.search(r"trad", o.get("title", ""), re.I) else "Sales & Trading"
             o["front_office"], o["metier"] = True, "Front office"
         ty = [int(y) for y in re.findall(r"\b(20[2-3]\d)\b", o.get("title", ""))]
+        # début très lointain sans l'année dans le titre (ex. « Summer Student » → nov. 2028) : date non fiable
+        if o.get("start") and o["start"] != "asap" and int(o["start"][:4]) > NOW.year + 1 and str(o["start"][:4]) not in o.get("title", ""):
+            o["start_doubt"] = o["start"]
+            o["start"] = ""
+            o.pop("page_start", None)
+            o["starts"] = [x for x in (o.get("starts") or []) if x == "asap" or int(x[:4]) <= NOW.year + 1] or None
+        # programme d'une année passée (ex. « 2026 | … » en décembre 2026) : fermé, on ne l'affiche plus
+        cur_m = NOW.strftime("%Y-%m")
+        fut = [x for x in (o.get("starts") or [o.get("start")]) if x and (x == "asap" or x >= cur_m)]
+        o["past_prog"] = bool(ty) and not fut and (max(ty) < NOW.year or (max(ty) == NOW.year and NOW.month >= 9))
+        if not o["past_prog"]:
+            o.pop("past_prog")
         if ty and o.get("start") and o["start"] != "asap":  # début après l'année du titre : souvent la date de diplôme ou d'embauche
             lim = str(max(ty))
             keep = [x for x in (o.get("starts") or [o["start"]]) if x == "asap" or x[:4] <= lim]
@@ -2400,7 +2463,7 @@ def notify(new):
         al = {}
     sel = []
     for o in new:
-        if o.get("baseline"):
+        if o.get("baseline") or o.get("past_prog"):
             continue
         if al.get("sales_only", True):  # réglage par défaut : uniquement les vrais postes de sales
             if is_sales_offer(o):
