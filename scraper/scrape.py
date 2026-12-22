@@ -1499,13 +1499,24 @@ async def fetch_brassring(ctx, src, cfg):
         finally:
             await page.close()
     if src.get("detail_city"):  # la liste ne donne que le pays : on lit « City » dans la page des stages
-        todo = [v for v in found.values() if is_internship(v["title"], v.get("extra", ""), False)][:80]
+        try:  # villes déjà connues : inutile de rouvrir ces pages (sinon le passage dépasse le temps permis)
+            known = {o["url"]: o["city"] for o in json.loads(OFFERS_FILE.read_text(encoding="utf-8"))["offers"]
+                     if o.get("company") == src["name"] and o.get("city") not in (None, "", "Non précisée")}
+        except Exception:
+            known = {}
+        todo = [v for v in found.values() if is_internship(v["title"], v.get("extra", ""), False)]
+        for v in todo:
+            if v["url"] in known:
+                v["location"] = known[v["url"]].split(" ou ")[0]
+                if " ou " in known[v["url"]]:
+                    v["city"] = known[v["url"]]
+        todo = [v for v in todo if v["url"] not in known][:60]
         page = await ctx.new_page()
         try:
             for v in todo:
                 try:
-                    await page.goto(v["url"], wait_until="domcontentloaded", timeout=30000)
-                    await page.wait_for_timeout(2500)
+                    await page.goto(v["url"], wait_until="domcontentloaded", timeout=20000)
+                    await page.wait_for_timeout(1800)
                     txt = await page.inner_text("body")
                     m = re.search(r"\n\s*(?:City|Ville|Ort|Stadt|Città|Arbeitsort)\s*\n+\s*([^\n]{2,60})", txt)
                     if m:
@@ -1656,7 +1667,7 @@ async def run() -> int:
 
             async def chain(items):
                 for s in items:
-                    await handle(s, BROWSER[s["type"]](ctx, s, cfg), limit=300 if len(s.get("urls", [])) > 10 else 180)
+                    await handle(s, BROWSER[s["type"]](ctx, s, cfg), limit=600 if s.get("detail_city") else 300 if len(s.get("urls", [])) > 10 else 180)
             # quatre files en parallèle (deux Workday, deux pour les autres sites) : passage ~2x plus court sur le Mac
             wd = [s for s in br_src if s["type"] == "workday"]
             ot = [s for s in br_src if s["type"] != "workday"]
