@@ -287,6 +287,16 @@ code{background:var(--bg2);border:1px solid var(--line2);border-radius:5px;paddi
   .appgrid{grid-template-columns:1fr}
   .apptbl thead{display:none}.apptbl tr{display:block;border-bottom:1px solid var(--line);padding:8px 0}.apptbl td{display:block;border:none;padding:4px 0}
 }
+.sec-list{margin:0 0 4px 18px;font-size:13.5px;color:var(--text2);line-height:1.5}.sec-list li{margin:3px 0}
+.fixbox{border:1px dashed var(--line2);border-radius:12px;padding:12px;margin:12px 0;display:none}.fixbox.open{display:block}
+.fixbox .row{display:grid;grid-template-columns:1fr 1fr;gap:8px}.fixbox label{font-size:12px;color:var(--muted);display:block}.fixbox input,.fixbox select{width:100%;margin-top:3px}
+.tag.me{border-color:rgba(232,193,112,.5);color:#e8c170}
+.plan{overflow-x:auto}.plan table{border-collapse:collapse;width:100%;min-width:760px;font-size:13px}.plan th{font-weight:500;color:var(--muted);padding:4px 2px;text-align:center}
+.plan td{padding:3px 2px;border-top:1px solid var(--line)}.plan td.lab{max-width:260px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;padding-right:10px}
+.plan .cell{height:20px;border-radius:4px}.plan .on{background:rgba(232,193,112,.55)}.plan .on.ok{background:rgba(110,200,140,.6)}.plan .on.maybe{background:rgba(143,178,255,.45)}
+.plan .cov td{font-weight:600;text-align:center}.plan .gap{color:var(--red)}
+.msgbox{width:100%;min-height:86px;margin-top:6px;font-size:13px}
+.shared .perso{display:none!important}
 </style>
 </head>
 <body>
@@ -320,6 +330,8 @@ code{background:var(--bg2);border:1px solid var(--line2);border-radius:5px;paddi
   <nav>
     <button class="btn" id="bCos"><svg class="ico"><use href="#i-grid"/></svg><span>Sociétés</span></button>
     <button class="btn" id="bApps"><svg class="ico"><use href="#i-doc"/></svg><span>Candidatures</span> <b class="badge" id="appBadge" hidden></b></button>
+    <button class="btn perso" id="bPlan"><svg class="ico"><use href="#i-doc"/></svg><span>Ma césure</span></button>
+    <button class="btn" id="bDisc"><svg class="ico"><use href="#i-grid"/></svg><span>Écartées</span></button>
     <button class="btn" id="bAlerts"><svg class="ico"><use href="#i-bell"/></svg><span>Alertes</span> <b class="badge" id="alertBadge" hidden></b></button>
     <button class="btn" id="bSettings" title="Réglages"><svg class="ico"><use href="#i-gear"/></svg><span>Réglages</span></button>
   </nav>
@@ -404,12 +416,14 @@ code{background:var(--bg2);border:1px solid var(--line2);border-radius:5px;paddi
   <p>Une copie reste aussi sur cet appareil.</p>
   <div class="rowb"><button class="btn" id="sExport">Exporter</button><button class="btn" id="sImport">Importer</button><button class="btn" id="sReset">Tout effacer</button></div>
 </div></div>
+<div class="modal" id="mPlan"><div class="box wide" style="width:min(1100px,100%)"><button class="btn icon x" data-close>✕</button><h2>Planificateur de césure</h2><p class="sub">12 mois de césure (<a href="#" id="planFrom">changer le premier mois</a>). Tes favoris et candidatures placés sur l’année (durée de 6 mois si l’annonce ne la donne pas). Vert = postulé ou plus loin, doré = favori, bleu = début incertain.</p><div id="planBody"></div></div></div>
+<div class="modal" id="mDisc"><div class="box wide" style="width:min(1000px,100%)"><button class="btn icon x" data-close>✕</button><h2>Offres écartées</h2><p class="sub">Ce qui n’apparaît pas dans ta liste, et pourquoi. Tu peux tout remettre.</p><div id="discBody"></div></div></div>
 <div class="modal" id="mCos"><div class="box" style="width:min(980px,100%)"><button class="btn icon x" data-close>✕</button><h2 id="cosTitle">Sociétés suivies</h2><p class="sub" id="cosSub"></p><div id="manual" class="manualbox"></div>
   <table><thead><tr><th>Société</th><th>Offres</th><th>Principales divisions</th><th>Source</th></tr></thead><tbody id="cosBody"></tbody></table></div></div>
 
 <script>
 // version partagée (/partage/) : sans tes réglages, notifications, synchro ni conseils personnels
-const SHARED=location.pathname.startsWith('/partage');
+const SHARED=location.pathname.startsWith('/partage');if(SHARED)document.documentElement.classList.add('shared');
 if(SHARED)document.documentElement.classList.add('shared');
 const $=id=>document.getElementById(id);
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -588,12 +602,14 @@ function showDetail(id,open=true){
   $('detail').innerHTML=`
     <button class="btn close-d" data-closedetail>← Retour</button><button class="btn" data-copylink="${esc(o.id)}" style="float:right">Copier le lien</button>
     <div class="d-head">${logo(o.company)}<div style="min-width:0"><div class="co"><span class="cn">${esc(o.company)}</span>${o.city?`<span class="sep"></span><span class="loc"><svg class="ico"><use href="#i-pin"/></svg>${esc(o.city)}</span>`:''}</div><div class="d-title">${esc(o.title)}</div></div></div>
-    <div class="d-tags">${o.missing?'<span class="tag gone">Plus en ligne</span>':''}${o.role&&o.role!=='Autre'?`<span class="tag g">${esc(o.role)}</span>`:''}${o.division?`<span class="tag">${esc(o.division)}</span>`:''}<span class="tag">${esc(o.programme)}</span>${o.year?`<span class="tag">${esc(o.year)}</span>`:''}${o.structure?`<span class="tag">${esc(o.structure)}</span>`:''}</div>
+    <div class="d-tags">${fixT[o.id]?'<span class="tag me" title="Tes corrections passent avant celles du robot">✎ Corrigée par toi</span>':''}${o.missing?'<span class="tag gone">Plus en ligne</span>':''}${o.role&&o.role!=='Autre'?`<span class="tag g">${esc(o.role)}</span>`:''}${o.division?`<span class="tag">${esc(o.division)}</span>`:''}<span class="tag">${esc(o.programme)}</span>${o.year?`<span class="tag">${esc(o.year)}</span>`:''}${o.structure?`<span class="tag">${esc(o.structure)}</span>`:''}</div>
     <div class="d-cta">
       <a class="btn primary" href="${esc(o.url)}" target="_blank" rel="noopener">Voir l’offre<svg class="ico"><use href="#i-arrow"/></svg></a>
       <button class="btn icon hidebtn" data-hide="${o.id}" title="${isHid(o)?'Remettre dans la liste':'Masquer cette offre (ne m’intéresse pas)'}">${isHid(o)?'↺':'✕'}</button><button class="btn icon ${favs.has(o.id)?'on':''}" data-fav="${o.id}" title="${favs.has(o.id)?'Retirer des favoris':'Ajouter aux favoris'}"><svg class="ico"><use href="#i-star"/></svg></button>
       <button class="btn icon ${followed?'followed':''}" data-follow="${esc(o.company)}" title="${followed?'Ne plus suivre':'Suivre'} ${esc(o.company)}"><svg class="ico"><use href="#i-bell"/></svg></button>
+      <button class="btn perso" id="fixBtn" title="Corriger le début, la durée, la ville ou le côté sales">✎ Corriger</button>
     </div>
+    ${SHARED?'':fixForm(o)}
     ${o.missing?`<div class="alertbar gone">Cette offre n’apparaît plus sur le site de ${esc(o.company)} depuis ${esc(ago(o.gone_since))} : les candidatures sont sans doute closes.</div>`:''}
     ${o.ai&&(o.ai.poste||o.ai.resume)?`<div class="aibox"><h5>En bref</h5><p><b>${esc(o.ai.poste||'')}</b>${o.ai.resume?' — '+esc(o.ai.resume):''}</p>${!SHARED&&(o.ai.atouts||[]).length?`<ul class="atouts">${o.ai.atouts.map(x=>`<li>${esc(x)}</li>`).join('')}</ul>`:''}${!SHARED&&(o.ai.mots_cles||[]).length?`<div class="kw">Mots-clés : ${o.ai.mots_cles.map(esc).join(' · ')}</div>`:''}</div>`:''}
     <div class="facts">
@@ -608,17 +624,24 @@ function showDetail(id,open=true){
       <div class="fact"><small>Profil attendu</small><div>${esc(o.ai.niveau||'—')}</div></div><div class="fact"><small>Vrai poste de sales</small><div>${o.ai.sales?'<span style="color:var(--green)">Oui</span>':'Non'}</div></div>`:''}
       <div class="fact w"><small>Durée de vie</small><div>${lifeInfo(o)}</div></div>
     </div>
+    ${(o.missions||[]).length?`<div class="d-sec">Missions</div><ul class="sec-list">${o.missions.map(x=>`<li>${esc(x)}</li>`).join('')}</ul>`:''}
+    ${(o.profil||[]).length?`<div class="d-sec">Profil demandé</div><ul class="sec-list">${o.profil.map(x=>`<li>${esc(x)}</li>`).join('')}</ul>`:''}
+    ${!(o.missions||[]).length&&!(o.profil||[]).length?`<div class="d-sec">Missions et profil</div><p class="sub" style="font-size:13px">Pas encore lus dans l’annonce (le robot les relit petit à petit) : <a href="${esc(o.url)}" target="_blank" rel="noopener">voir l’annonce ↗</a></p>`:''}
     <div class="d-sec">Réseau</div>
     <div class="d-links">
       <a href="${liUrl('emlyon '+o.company)}" target="_blank" rel="noopener" title="Recherche LinkedIn : profils qui mentionnent emlyon et ${esc(o.company)}"><span style="display:flex;gap:10px;align-items:center"><svg class="ico"><use href="#i-users"/></svg>Anciens emlyon chez ${esc(abbr(o.company))}</span><svg class="ico"><use href="#i-arrow"/></svg></a>
       <a href="${liUrl('emlyon '+o.company+' sales')}" target="_blank" rel="noopener"><span style="display:flex;gap:10px;align-items:center"><svg class="ico"><use href="#i-users"/></svg>Anciens emlyon en sales chez ${esc(abbr(o.company))}</span><svg class="ico"><use href="#i-arrow"/></svg></a>
+      <a href="${liUrl(o.company+' campus recruiter')}" target="_blank" rel="noopener"><span style="display:flex;gap:10px;align-items:center"><svg class="ico"><use href="#i-users"/></svg>Recruteurs campus ${esc(abbr(o.company))}</span><svg class="ico"><use href="#i-arrow"/></svg></a>
+      <a href="${liUrl(o.company+' '+((o.desks||[])[0]||'sales')+(o.city&&!/Non précisée|Plusieurs/.test(o.city)?' '+o.city:''))}" target="_blank" rel="noopener"><span style="display:flex;gap:10px;align-items:center"><svg class="ico"><use href="#i-users"/></svg>${esc((o.desks||[])[0]||'Sales')} chez ${esc(abbr(o.company))}${o.city&&!/Non précisée|Plusieurs/.test(o.city)?' à '+esc(o.city):''}</span><svg class="ico"><use href="#i-arrow"/></svg></a>
       ${m.careers?`<a href="${esc(m.careers)}" target="_blank" rel="noopener"><span style="display:flex;gap:10px;align-items:center"><svg class="ico"><use href="#i-bank"/></svg>Site carrière ${esc(abbr(o.company))}</span><svg class="ico"><use href="#i-arrow"/></svg></a>`:''}
     </div>
+    ${SHARED?'':`<div class="d-sec">Message de prise de contact</div><textarea class="msgbox" readonly onclick="this.select()">${esc(liMsg(o))}</textarea><button class="btn" style="margin-top:6px" data-copymsg>Copier le message</button> <button class="btn" style="margin-top:6px" data-editintro>Ma présentation</button>`}
 
     ${appBox(o.id)}
     ${others.length?`<div class="d-sec">Autres offres ${esc(abbr(o.company))} <a data-onlyco="${esc(o.company)}">Tout voir</a></div>
       <div class="others">${others.map(x=>`<a data-id="${x.id}">${esc(x.title)} <span>${esc(x.city||'')}</span></a>`).join('')}</div>`:''}`;
   document.querySelectorAll('.card').forEach(c=>c.classList.toggle('active',c.dataset.id===id));
+  wireFix(o);
   if(open&&innerWidth<=1150)$('detail').classList.add('open');
 }
 
@@ -714,10 +737,10 @@ async function exportApps(){
   if(!window.XLSX){await new Promise((ok,ko)=>{const sc=document.createElement('script');sc.src='https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js';sc.onload=ok;sc.onerror=ko;document.head.appendChild(sc)}).catch(()=>{})}
   if(!window.XLSX){alert('Export impossible : vérifie ta connexion.');return}
   const d=v=>v?new Date(v):'';
-  const rows=appRows().map(({a,o})=>({'Société':o.company||'','Offre':o.title||'','Ville':o.city||'','Statut':a.st||'','Envoyée le':d(a.applied),'Prochaine étape':a.next||'','Date étape':d(a.next_d),'À relancer':isDue(a)?'Oui':'','Notes':a.notes||'','Lien':o.url||'','Historique':(a.hist||[]).map(h=>h.st+' ('+h.d+')').join(' → ')}));
+  const rows=appRows().map(({id,a,o})=>({'Société':o.company||'','Offre':o.title||'','Ville':o.city||'','Début':starts(o).map(startLabel).join(' ou '),'Durée':o.duration||'','Sales':o.sales_level==='sales'?'Oui':o.sales_level==='probable'?'Probable':'Non','Corrigé par moi':fixT[id]?'Oui':'','Statut':a.st||'','Envoyée le':d(a.applied),'Prochaine étape':a.next||'','Date étape':d(a.next_d),'À relancer':isDue(a)?'Oui':'','Notes':a.notes||'','Lien':o.url||'','Historique':(a.hist||[]).map(h=>h.st+' ('+h.d+')').join(' → ')}));
   const ws=XLSX.utils.json_to_sheet(rows,{cellDates:true,dateNF:'dd/mm/yyyy'});
-  ws['!cols']=[18,50,14,14,12,24,12,10,40,40,40].map(w=>({wch:w}));
-  ws['!autofilter']={ref:ws['!ref']||'A1:K1'};
+  ws['!cols']=[18,50,14,16,10,9,9,14,12,24,12,10,40,40,40].map(w=>({wch:w}));
+  ws['!autofilter']={ref:ws['!ref']||'A1:O1'};
   const wb=XLSX.utils.book_new();XLSX.utils.book_append_sheet(wb,ws,'Candidatures');
   const S=appStatsData(),aoa=[['Indicateur','Valeur'],...Object.entries(S.k),[],['Société','Candidatures envoyées'],...S.company,[],['Type de structure','Candidatures envoyées'],...S.structure,[],['Métier','Candidatures envoyées'],...S.role];
   const ws2=XLSX.utils.aoa_to_sheet(aoa);ws2['!cols']=[{wch:30},{wch:22}];XLSX.utils.book_append_sheet(wb,ws2,'Stats');
@@ -755,6 +778,9 @@ function closeModals(){document.querySelectorAll('.modal').forEach(m=>m.classLis
 document.querySelectorAll('.modal').forEach(m=>m.addEventListener('click',e=>{if(e.target===m)closeModals()}));
 $('bApps').onclick=()=>{renderApps();$('mApps').classList.add('open')};
 $('appExport').onclick=exportApps;
+$('bPlan').onclick=()=>{renderPlan();$('mPlan').classList.add('open')};
+$('planFrom').onclick=e=>{e.preventDefault();const v=prompt('Premier mois de ta césure (AAAA-MM) :',PLAN_FROM);if(v&&/^\d{4}-\d{2}$/.test(v)){store.set('cesureFrom',v);location.reload()}};
+$('bDisc').onclick=()=>{renderDisc();$('mDisc').classList.add('open')};
 $('bAlerts').onclick=()=>{renderAlerts();$('mAlerts').classList.add('open')};
 const REPO='zyzzlesalesdelem/sync-utils';
 let settings=store.get('settings',{allFO:false});if(settings.salesOnly===undefined)settings.salesOnly=true;
@@ -784,9 +810,10 @@ async function syncKey(tok){const base=await crypto.subtle.importKey('raw',new T
 async function encState(obj,tok){const iv=crypto.getRandomValues(new Uint8Array(12));const ct=new Uint8Array(await crypto.subtle.encrypt({name:'AES-GCM',iv},await syncKey(tok),new TextEncoder().encode(JSON.stringify(obj))));return JSON.stringify({v:1,iv:b64e(iv),ct:b64e(ct)})}
 async function decState(txt,tok){const j=JSON.parse(txt);const pt=await crypto.subtle.decrypt({name:'AES-GCM',iv:b64d(j.iv)},await syncKey(tok),b64d(j.ct));return JSON.parse(new TextDecoder().decode(pt))}
 function toast(msg,undo){let t=$('toast');if(!t){t=document.createElement('div');t.id='toast';t.className='toast';document.body.appendChild(t)}t.innerHTML=esc(msg)+(undo?' <button class="btn" id="toastUndo">Annuler</button>':'');t.classList.add('show');if(undo)$('toastUndo').onclick=()=>{undo();t.classList.remove('show')};clearTimeout(toast._t);toast._t=setTimeout(()=>t.classList.remove('show'),5000)}
-function localState(){for(const id of favs)if(!(id in favT))favT[id]=1;return{favT,hidT,apps,appDel,read:[...readSet],goneSeen:[...goneSeen],favSnap,views,viewsT:store.get('viewsT',0)}}
+function localState(){for(const id of favs)if(!(id in favT))favT[id]=1;return{fixT,favT,hidT,apps,appDel,read:[...readSet],goneSeen:[...goneSeen],favSnap,views,viewsT:store.get('viewsT',0)}}
 function mergeState(L,R){
   const M={hidT:{...(R.hidT||{})},favT:{...R.favT},apps:{},appDel:{},read:[...new Set([...(R.read||[]),...L.read])],goneSeen:[...new Set([...(R.goneSeen||[]),...L.goneSeen])],favSnap:{...(R.favSnap||{}),...L.favSnap}};
+  M.fixT={...(R.fixT||{})};for(const id in (L.fixT||{}))if(!(id in M.fixT)||(L.fixT[id].t||0)>=(M.fixT[id].t||0))M.fixT[id]=L.fixT[id];
   for(const id in (L.hidT||{}))if(!(id in M.hidT)||Math.abs(L.hidT[id])>=Math.abs(M.hidT[id]))M.hidT[id]=L.hidT[id];
   for(const id in L.favT)if(!(id in M.favT)||Math.abs(L.favT[id])>=Math.abs(M.favT[id]))M.favT[id]=L.favT[id];
   const ids=new Set([...Object.keys(L.apps),...Object.keys(R.apps||{}),...Object.keys(L.appDel),...Object.keys(R.appDel||{})]);
@@ -795,7 +822,7 @@ function mergeState(L,R){
   const lv=L.viewsT||0,rv=R.viewsT||0;M.views=rv>lv?(R.views||[]):L.views;M.viewsT=Math.max(lv,rv);
   if(M.read.length>6000)M.read=M.read.slice(-6000);
   return M}
-function applyState(M){hidT=M.hidT||{};hidden=new Set(Object.keys(hidT).filter(k=>hidT[k]>0));store.set('hidT',hidT);favT=M.favT;favs=new Set(Object.keys(favT).filter(k=>favT[k]>0));apps=M.apps;appDel=M.appDel;readSet=new Set(M.read);goneSeen=new Set(M.goneSeen);favSnap=M.favSnap;views=M.views;
+function applyState(M){if(JSON.stringify(M.fixT||{})!==JSON.stringify(fixT)){fixT=M.fixT||{};store.set('fixT',fixT);applyFixes()}hidT=M.hidT||{};hidden=new Set(Object.keys(hidT).filter(k=>hidT[k]>0));store.set('hidT',hidT);favT=M.favT;favs=new Set(Object.keys(favT).filter(k=>favT[k]>0));apps=M.apps;appDel=M.appDel;readSet=new Set(M.read);goneSeen=new Set(M.goneSeen);favSnap=M.favSnap;views=M.views;
   store.set('favT',favT);store.set('favs',[...favs]);store.set('apps',apps);store.set('appDel',appDel);store.set('read',[...readSet]);store.set('goneSeen',[...goneSeen]);store.set('favSnap',favSnap);store.set('views',views);store.set('viewsT',M.viewsT)}
 let syncBusy=false,syncAgain=false,syncTm;
 function syncSoon(){clearTimeout(syncTm);syncTm=setTimeout(syncNow,3000)}
@@ -827,7 +854,7 @@ setInterval(()=>{if(document.visibilityState==='visible'&&D)syncNow()},180000);
 async function syncAlerts(){if(SHARED)return;
   const tok=store.get('ghtoken','');if(!tok)return false;
   const H={Authorization:'Bearer '+tok,Accept:'application/vnd.github+json'};
-  const body={companies:follows.companies,filters:follows.filters.map(f=>({name:f.name,s:f.s})),all_fo:!!settings.allFO,sales_only:settings.salesOnly!==false,tracked:trackedIds(),updated:new Date().toISOString()};
+  const body={companies:follows.companies,filters:follows.filters.map(f=>({name:f.name,s:f.s})),all_fo:!!settings.allFO,sales_only:settings.salesOnly!==false,tracked:trackedIds(),fav_open:favOpen(),fixes:fixesOut(),updated:new Date().toISOString()};
   try{
     const url=`https://api.github.com/repos/${REPO}/contents/site/alerts.json`;
     let sha;const g=await fetch(url+'?ref=main',{headers:H,cache:'no-store'});if(g.ok)sha=(await g.json()).sha;else if(g.status!==404)throw new Error('clé refusée ('+g.status+')');
@@ -874,8 +901,63 @@ const DATA_URL=()=>'https://raw.githubusercontent.com/zyzzlesalesdelem/sync-util
 async function loadFresh(){try{const r=await fetch(DATA_URL(),{cache:'no-store'});if(!r.ok)throw 0;return await r.json()}catch(e){return await(await fetch('offers.json?'+Date.now())).json()}}
 async function cacheGet(){try{const m=await(await caches.open('sr-data')).match('offers');return m?await m.json():null}catch(e){return null}}
 function cachePut(d){try{caches.open('sr-data').then(c=>c.put('offers',new Response(JSON.stringify(d)))).catch(()=>{})}catch(e){}}
+// ===== Corrections manuelles (version perso) : passent toujours avant le robot, synchronisées et envoyées au robot
+let fixT=store.get('fixT',{});
+const RKEYS=['start','starts','start_src','duration','dur_m','city','zone','sales_level','role','front_office','metier','excluded'];
+function applyFixes(){if(!D||!D.offers)return;for(const o of D.offers){if(!o._r){o._r={};RKEYS.forEach(k=>o._r[k]=o[k])}else RKEYS.forEach(k=>{if(o._r[k]===undefined)delete o[k];else o[k]=o._r[k]})
+  const f=fixT[o.id];if(!f||SHARED)continue;
+  if(f.start){o.start=f.start;delete o.starts}
+  if(f.dur){o.duration=f.dur;const m=/(\d+)/.exec(f.dur);if(m)o.dur_m=+m[1]}
+  if(f.city)o.city=f.city;
+  if(f.sales==='yes'){o.sales_level='sales';o.front_office=true;o.metier='Front office';o.role=/trad/i.test(o.title)?'Sales & Trading':'Sales';delete o.excluded}
+  else if(f.sales==='no'){o.sales_level=null;if(/^Sales/.test(o.role||''))o.role='Autre'}
+  if(f.fo){o.front_office=true;o.metier='Front office';delete o.excluded}}}
+function fixesOut(){const r={};for(const id in fixT){const f={...fixT[id]};delete f.t;if(Object.values(f).some(Boolean))r[id]=f}return r}
+function setFix(id,f){if(f&&Object.entries(f).some(([k,v])=>k!=='t'&&v))fixT[id]={...f,t:Date.now()};else fixT[id]={t:Date.now()};store.set('fixT',fixT);applyFixes();syncSoon();syncTracked();render();showDetail(id,false)}
+function fixForm(o){const f=fixT[o.id]||{},r=o._r||o;const st=f.start||'';
+  return `<div class="fixbox" id="fixBox"><b style="font-size:13px">Corriger cette offre</b> <small style="color:var(--muted)">— tes valeurs passent avant celles du robot (champ vide = valeur du robot)</small>
+  <div class="row" style="margin-top:8px"><label>Début<input type="month" id="fxStart" value="${esc(st)}" placeholder="${esc(r.start||'')}"></label>
+  <label>Durée<input id="fxDur" value="${esc(f.dur||'')}" placeholder="${esc(r.duration||'ex. 6 mois')}"></label>
+  <label>Ville<input id="fxCity" value="${esc(f.city||'')}" placeholder="${esc(r.city||'')}"></label>
+  <label>Sales ?<select id="fxSales"><option value="">Comme le robot (${r.sales_level==='sales'?'Sales':r.sales_level==='probable'?'Sales probable':'pas sales'})</option><option value="yes" ${f.sales==='yes'?'selected':''}>Sales</option><option value="no" ${f.sales==='no'?'selected':''}>Pas du sales</option></select></label></div>
+  <div style="margin-top:8px;display:flex;gap:8px"><button class="btn primary" id="fxSave">Enregistrer</button>${fixT[o.id]&&Object.keys(fixesOut()).includes(o.id)?'<button class="btn" id="fxReset">Revenir au robot</button>':''}</div></div>`}
+function wireFix(o){const b=$('fixBtn'),box=$('fixBox');if(!b||!box)return;b.onclick=()=>box.classList.toggle('open');
+  $('fxSave').onclick=()=>{const f={start:$('fxStart').value||'',dur:$('fxDur').value.trim(),city:$('fxCity').value.trim(),sales:$('fxSales').value,fo:(fixT[o.id]||{}).fo||false};setFix(o.id,f);toast('Correction enregistrée')};
+  const r=$('fxReset');if(r)r.onclick=()=>{setFix(o.id,null);toast('Valeurs du robot remises')};
+  const ei=document.querySelector('[data-editintro]');if(ei)ei.onclick=()=>{const t=prompt('Ta phrase de présentation (gardée sur cet appareil seulement) :',store.get('liIntro',''));if(t!==null)store.set('liIntro',t.trim());const n=prompt('Ta signature (prénom nom) :',store.get('liSign',''));if(n!==null)store.set('liSign',n.trim());showDetail(o.id,false)};
+  const cm=document.querySelector('[data-copymsg]');if(cm)cm.onclick=()=>{navigator.clipboard&&navigator.clipboard.writeText(liMsg(o)).then(()=>cm.textContent='Message copié ✓')}}
+const APPLIED=['Postulé','Tests en ligne','Entretien','Offre reçue','Refusé'];
+function favOpen(){return[...favs].filter(id=>!(apps[id]&&APPLIED.includes(apps[id].st)))}
+function liMsg(o){const d=(o.desks||[])[0];const intro=store.get('liIntro','')||'Bonjour, je suis étudiant(e) en école de commerce et je prépare un stage en finance de marché.';const sign=store.get('liSign','');
+  return `${intro} Je vais postuler au stage « ${o.title.slice(0,70)} » chez ${o.company}${o.city&&!/Non précisée|Plusieurs/.test(o.city)?' à '+o.city:''}. Auriez-vous 10 minutes pour me parler de votre équipe${d?' '+d:''} ? Merci beaucoup${sign?', '+sign:''}`}
+// ===== Planificateur de césure (juillet 2027 → juin 2028)
+const PLAN_FROM=(()=>{const c=store.get('cesureFrom','');if(/^\d{4}-\d{2}$/.test(c))return c;const n=new Date();return (n.getMonth()>=6?n.getFullYear()+1:n.getFullYear())+'-07'})();
+const PLAN_M=Array.from({length:12},(_,i)=>{const[y,m]=PLAN_FROM.split('-').map(Number);return new Date(Date.UTC(y,m-1+i,1)).toISOString().slice(0,7)});
+function monthsOf(o){const s=starts(o).filter(x=>x!=='asap')[0];if(!s)return null;const n=o.dur_m||((/(\d+)\s*(?:mois|months?)/i.exec(o.duration||'')||[])[1]|0)||6;const[y,m]=s.split('-').map(Number);return Array.from({length:n},(_,i)=>new Date(Date.UTC(y,m-1+i,1)).toISOString().slice(0,7))}
+function renderPlan(){const by={};D.offers.forEach(o=>by[o.id]=o);
+  const ids=[...new Set([...favs,...Object.keys(apps).filter(k=>apps[k].st&&apps[k].st!=='Refusé')])].filter(id=>by[id]);
+  const rows=ids.map(id=>{const o=by[id],ms=monthsOf(o);return{o,ms,st:(apps[id]||{}).st||'Favori'}}).sort((a,b)=>((a.ms||['9'])[0]).localeCompare((b.ms||['9'])[0]));
+  const cov={};PLAN_M.forEach(m=>cov[m]=0);rows.forEach(r=>(r.ms||[]).forEach(m=>{if(m in cov&&APPLIED.slice(0,4).includes(r.st))cov[m]++}));
+  const lab=m=>new Date(m+'-15').toLocaleDateString('fr-FR',{month:'short'}).replace('.','')+(m.endsWith('-07')||m.endsWith('-01')?' '+m.slice(2,4):'');
+  const gaps=PLAN_M.filter(m=>!cov[m]);
+  const sugg=D.offers.filter(o=>!o.missing&&isSales(o)&&!isHid(o)&&!ids.includes(o.id)&&starts(o).some(s=>gaps.includes(s))).sort((a,b)=>(b.first_seen||'').localeCompare(a.first_seen||'')).slice(0,8);
+  $('planBody').innerHTML=`<div class="plan"><table><thead><tr><th></th>${PLAN_M.map(m=>`<th>${lab(m)}</th>`).join('')}</tr></thead><tbody>
+  ${rows.map(r=>`<tr><td class="lab"><a data-id="${r.o.id}" data-close>${esc(r.o.company)} — ${esc(r.o.title)}</a><br><small style="color:var(--muted)">${esc(r.st)}${r.ms?'':' · début inconnu'}</small></td>${PLAN_M.map(m=>`<td><div class="cell ${(r.ms||[]).includes(m)?'on '+(APPLIED.includes(r.st)?'ok':(r.o.start_src==='title'||!r.o.start)?'maybe':''):''}"></div></td>`).join('')}</tr>`).join('')||`<tr><td colspan="13" class="sub">Ajoute des offres en favori pour les voir ici.</td></tr>`}
+  <tr class="cov"><td class="lab">Mois couverts (candidatures envoyées)</td>${PLAN_M.map(m=>`<td class="${cov[m]?'':'gap'}">${cov[m]||'—'}</td>`).join('')}</tr></tbody></table></div>
+  <div class="d-sec">${gaps.length?`Pour couvrir ${gaps.length} mois sans candidature`:'Toute l’année est couverte par une candidature'}</div>
+  ${sugg.length?`<div class="others">${sugg.map(o=>`<a data-id="${o.id}" data-close>${esc(o.company)} — ${esc(o.title)} <span>${esc(starts(o).map(startLabel).join(' ou '))}</span></a>`).join('')}</div>`:gaps.length?'<p class="sub">Pas d’offre sales qui commence ces mois-là pour l’instant.</p>':''}`}
+// ===== Offres écartées
+function renderDisc(){
+  const hid=D.offers.filter(o=>isHid(o)),exc=D.offers.filter(o=>o.excluded&&!o.front_office),past=D.discarded||[];
+  const row=(o,why,btn)=>`<tr><td><a data-id="${o.id}" data-close><b>${esc(o.title)}</b></a><br><small>${esc(o.company)}${o.city?' · '+esc(o.city):''}</small></td><td><span class="tag">${esc(why)}</span></td><td style="white-space:nowrap">${btn}</td></tr>`;
+  const tbl=(t,l,f)=>`<div class="d-sec">${t} <span>${l.length}</span></div>${l.length?`<table class="apptbl"><tbody>${l.slice(0,300).map(f).join('')}</tbody></table>`:'<p class="sub">Aucune.</p>'}`;
+  $('discBody').innerHTML=(SHARED?'':tbl('Masquées par toi',hid,o=>row(o,'Masquée',`<button class="btn" data-unhide="${o.id}">Remettre</button>`)))
+   +tbl('Écartées du front office par le robot',exc,o=>row(o,o.excluded,SHARED?'':`<button class="btn" data-refo="${o.id}">Remettre en front office</button>`))
+   +tbl('Programmes d’une année passée (fermés)',past,o=>row(o,'Programme passé',`<a class="btn" href="${esc(o.url)}" target="_blank" rel="noopener">Lien</a>`))}
+document.addEventListener('click',e=>{const u=e.target.closest('[data-unhide]');if(u){setHidden(u.dataset.unhide,false);render();renderDisc();return}
+  const f=e.target.closest('[data-refo]');if(f){const id=f.dataset.refo;fixT[id]={...(fixT[id]||{}),fo:true,t:Date.now()};store.set('fixT',fixT);applyFixes();syncSoon();syncTracked();render();renderDisc();toast('Remise en front office')}});
 function applyData(){
-  D.offers=D.offers.filter(o=>!o.past_prog);sigCount();
+  D.discarded=D.offers.filter(o=>o.past_prog);D.offers=D.offers.filter(o=>!o.past_prog);sigCount();applyFixes();
   for(const k in META)delete META[k];
   D.status.forEach(s=>META[s.company]=s);
   $('maj').textContent=D.updated?'Maj '+ago(D.updated):'—';$('maj').title=D.updated?new Date(D.updated).toLocaleString('fr-FR'):'';
@@ -889,7 +971,7 @@ function applyData(){
   const blocked=D.status.filter(s=>/protégé|ferm/i.test(s.error||'')&&s.careers&&!(s.last_ok&&Date.now()-new Date(s.last_ok)<48*36e5));
   $('manual').innerHTML='';if(blocked.length)$('manual').innerHTML='<b>À consulter directement</b> (ces sites bloquent les robots) : '+blocked.map(s=>`<a href="${esc(s.careers)}" target="_blank" rel="noopener">${esc(s.company)} ↗</a>`).join(' ');
   normApps();store.set('apps',apps);updAppBadge();snapFavs();renderHealth();renderGone();
-  if(store.get('ghtoken','')&&JSON.stringify(trackedIds().sort())!==JSON.stringify((store.get('lastTracked',[])).sort())){store.set('lastTracked',trackedIds());syncAlerts()}
+  {const sig=JSON.stringify([trackedIds().sort(),favOpen().sort(),fixesOut()]);if(store.get('ghtoken','')&&sig!==store.get('lastAlertSig','')){store.set('lastAlertSig',sig);syncAlerts()}}
   renderViews();renderAlerts();render();
 }
 let refreshing=false;
