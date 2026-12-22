@@ -126,6 +126,8 @@ RETAIL_RE = re.compile(r"client[eè]le (?:des )?(?:particuliers?|professionnels?
 NEVER_FO_RE = re.compile(r"\baml\b|anti[- ]money|money laundering|\bkyc\b|know your customer|\bkyd\b|compliance|conformit[ée]|financial crime|"
                          r"\bfcc\b|sanctions|\bhr\b|\bhrcs\b|human resources|ressources humaines|\brh\b|talent acquisition|recruit(?:ing|ment)|"
                          r"payroll|people (?:team|operations)|personalabteilung|personalwesen", re.I)
+CA_RETAIL_RE = re.compile(r"client advisor|financial (?:planner|advisor)|business banking|business markets|branch|personal banking|"
+                          r"small business|commercial banking (?:associate|account)|mortgage|teller", re.I)
 NOT_FO_RE = re.compile(RETAIL_RE.pattern + r"|transfer agent|fund servic|fund administration|fund accounting|custody|custodian|"
                        r"settlement|reconciliation|middle[- ]office|back[- ]office|loan servic|kyc|onboarding", re.I)
 FO_ROLES = {"Sales & Trading", "Sales probable", "Structuration", "Sales", "Trading", "Quant / Strats", "Recherche", "M&A / Advisory",
@@ -266,7 +268,7 @@ CITIES["Singapour"] += r"|\bsgp\b"
 CITIES["Amsterdam"] += r"|\bams\b"
 CITIES["New York"] += r"|brooklyn|manhattan|purchase, ny|madison ave"
 CITIES["Mumbai"] += r"|bombay"
-CITIES["Boston"] += r"|quincy|cambridge, ma|burlington"
+CITIES["Boston"] += r"|quincy|cambridge, ma|burlington,? (?:ma\b|massachusetts)"
 CITIES["Genève"] += r"|lancy|carouge"
 CITIES["Zurich"] += r"|zug|baar"
 CITIES.update({
@@ -314,6 +316,18 @@ NOT_PLACE_RE = re.compile(r"\(m/w/d\)|\(w/m/d\)|\bintern|stage|stagiaire|praktik
                           r"criterion|\brisk\b|compliance|controlling|\baudit\b|treasury|mandatory|full-|hybrid|on-site|referendar|\bcdi\b|\bcdd\b|\d{4}|business|equity|derivat|global|marketing|office|werks|corp\b|governance|team|domaine|activit|wealth|velocity|\bgbm\b|management|investment|human|branch|^off$", re.I)
 COUNTRY_RE = re.compile(r"\s+(germany|united kingdom|uk|usa|united states|france|switzerland|china|czech republic|bulgaria|poland|"
                         r"italy|spain|india|japan|canada|belgium|netherlands|ireland|luxembourg|singapore|brazil)\s*$", re.I)
+
+
+def wd_city(url):
+    if "myworkdayjobs.com" not in url or "/job/" not in url:
+        return None
+    seg = urllib.parse.unquote(url.split("/job/")[1].split("/")[0])
+    m = re.match(r"((?:[A-ZÀ-Ý'.]{2,}-)*[A-ZÀ-Ý'.]{2,})-[A-Z][a-zà-ÿ]", seg)
+    if not m:
+        return None
+    raw = m.group(1)
+    hit = first(CITIES_RE, raw.replace("-", " "))
+    return hit or "-".join(w.capitalize() for w in raw.split("-"))
 
 
 def norm_city(location, title):
@@ -873,6 +887,8 @@ async def refine_starts(offers):
         tc = first(CITIES_RE, o.get("title", ""))
         if tc and o.get("city") != tc:  # ville écrite dans l'intitulé (ex. Goldman « 2027 | EMEA | Paris | … »)
             o["city"] = tc
+        elif wd_city(o["url"]):  # Workday RBC/BMO : « /job/BAIE-COMEAU-Quebec-Canada/… » → Baie-Comeau
+            o["city"] = wd_city(o["url"])
         elif o.get("city") not in CITIES and o.get("city") not in ("Non précisée", "Plusieurs villes"):
             o["city"] = norm_city(o.get("city") or "", o.get("title", ""))  # aussi pour les offres venues du Mac
         if o.get("city") in ("Non précisée", "", None):  # ville écrite dans l'adresse de l'offre (Oddo « …-munster-2914773 », Scotiabank « /job/Houston-… »)
@@ -2105,7 +2121,12 @@ async def run() -> int:
             (o.get("desk_desc") if o.get("role") in MARKET_ROLES and not IB_TITLE_RE.search(o.get("title", "")) else None) or []
         # banque de détail et back-office ne sont pas du front office (ex. SG « Conseiller clientèle particulier », « Transfer Agent »)
         never_ = NEVER_FO_RE.search(o.get("title", ""))  # AML, KYC, conformité, RH : jamais du front office, même avec « sales » dans le titre
-        if never_ or (NOT_FO_RE.search(o.get("title", "")) and lvl != "sales" and not re.search(r"(?i)entreprises|corporate|institutionn", o.get("title", ""))):
+        if o.get("company") in ("RBC", "TD", "BMO", "Scotiabank", "CIBC") and CA_RETAIL_RE.search(o.get("title", "")):
+            o["front_office"], o["metier"], o["excluded"] = False, "Banque de détail", "réseau d'agences / PME (banque de détail canadienne)"
+            if o.get("role") in FO_ROLES or o.get("role") in ("Sales", "Sales & Trading", "Sales probable"):
+                o["role"] = "Autre"
+            o.pop("sales_level", None)
+        elif never_ or (NOT_FO_RE.search(o.get("title", "")) and lvl != "sales" and not re.search(r"(?i)entreprises|corporate|institutionn", o.get("title", ""))):
             o["front_office"] = False
             o["metier"] = ("Conformité / RH" if never_ else "Banque de détail" if RETAIL_RE.search(o.get("title", "")) else "Middle / Back office")
             if o.get("role") in FO_ROLES:
