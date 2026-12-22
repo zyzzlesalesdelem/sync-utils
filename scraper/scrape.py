@@ -1485,6 +1485,22 @@ async def fetch_brassring(ctx, src, cfg):
             print(f"    [diag] {src['name']}: {str(e)[:120]}")
         finally:
             await page.close()
+    if src.get("detail_city"):  # la liste ne donne que le pays : on lit « City » dans la page des stages
+        todo = [v for v in found.values() if is_internship(v["title"], v.get("extra", ""), False)][:80]
+        page = await ctx.new_page()
+        try:
+            for v in todo:
+                try:
+                    await page.goto(v["url"], wait_until="domcontentloaded", timeout=30000)
+                    await page.wait_for_timeout(2500)
+                    txt = await page.inner_text("body")
+                    m = re.search(r"\bCity\s*\n+\s*([^\n]{2,60})", txt)
+                    if m:
+                        v["location"] = clean(m.group(1))
+                except Exception:
+                    continue
+        finally:
+            await page.close()
     return list(found.values())
 
 
@@ -1554,10 +1570,13 @@ async def run() -> int:
                              "published": r.get("published") or find_date(r.get("extra", "")), **c,
                              **({"pub30": True} if r.get("pub30") else {}), **({"pub_rel": True} if r.get("pub_rel") else {})})
             results[name] = kept
-            status.append({"company": name, "ok": len(raw) > 0, "found": len(raw), "kept": len(kept)})
+            st_ = {"company": name, "ok": len(raw) > 0, "found": len(raw), "kept": len(kept)}
+            if not raw:
+                st_["error"] = "le site n'a renvoyé aucune offre (page vide, bloquée ou changée)"
+            status.append(st_)
             print(f"[OK]     {name:28} {len(raw):4} offres, {len(kept):3} stages  ({time.monotonic()-t1:.0f}s)")
         except Exception as e:
-            err = "trop long" if isinstance(e, asyncio.TimeoutError) else str(e)[:200]
+            err = "trop long" if isinstance(e, asyncio.TimeoutError) else (str(e) or type(e).__name__)[:200]
             if user_back:
                 err = "reporté : Mac utilisé, réessai au prochain passage"
             status.append({"company": name, "ok": False, "found": 0, "kept": 0, "error": err})
@@ -1639,6 +1658,11 @@ async def run() -> int:
         print(f"{sum(len(v) for v in results.values())} stages enregistrés dans {local_file.name}")
         return 0
 
+    # cause d'échec : pour les sites lus par le Mac, son message (ex. « site protégé contre les robots ») est plus parlant
+    mac_err = {st["company"]: st.get("error") for st in (loc.get("status", []) if not LOCAL else []) if st.get("error")}
+    for st in status:
+        if not st.get("ok") and st["company"] in mac_err:
+            st["error"] = "Mac : " + mac_err[st["company"]] + (" · GitHub : " + st["error"] if st.get("error") else "")
     # 3) fusion avec l'historique
     offers, seen, new = [], set(), []
     ok_companies = {s["company"] for s in status if s["ok"] and not s.get("carried")}
@@ -1720,11 +1744,28 @@ async def run() -> int:
         o["zone"] = zone_of(o)
         if o.get("company") in NO_PUB_DATE:
             o["published"] = None if o.get("baseline") else o.get("first_seen")
-        if o.get("company") == "UBS" and o.get("city") not in ZONE_OF and o.get("city") not in ("Non précisée", "Plusieurs villes"):
+        if o.get("company") == "UBS" and o.get("city") not in ZONE_OF and o.get("city") not in ("Non précisée", "Plusieurs villes") and \
+                (re.fullmatch(r"(?i)united states|usa|switzerland|suisse|france|germany|united kingdom|uk|india|china|japan|brazil|poland|"
+                              r"philippines|singapore|hong kong|australia|canada|mexico|spain|italy|luxembourg|monaco|netherlands|"
+                              r"[a-z ]+ (?:risk|compliance|research|client advisory|information technology|technology|operations)", o["city"] or "")
+                 or re.search(r"(?i)\b(risk|compliance|research|criterion|advisory|technology|operations|controlling|audit|treasury)\b", o["city"] or "")):
             o["city"] = "Non précisée"  # UBS met souvent un pays ou un métier à la place de la ville
         if is_true_sales(o.get("title", "")) and o.get("role") in (None, "", "Autre", "Recherche", "Structuration", "Trading", "Gestion d'actifs", "Banque privée / Wealth", "Marchés de capitaux"):
             o["role"] = "Sales" if not re.search(r"trad", o.get("title", ""), re.I) else "Sales & Trading"
             o["front_office"], o["metier"] = True, "Front office"
+        ty = [int(y) for y in re.findall(r"\b(20[2-3]\d)\b", o.get("title", ""))]
+        if ty and o.get("start") and o["start"] != "asap":  # début après l'année du titre : souvent la date de diplôme ou d'embauche
+            lim = str(max(ty))
+            keep = [x for x in (o.get("starts") or [o["start"]]) if x == "asap" or x[:4] <= lim]
+            if o["start"][:4] > lim:
+                o["start_doubt"] = o["start"]
+                o["start"] = keep[0] if keep else ""
+                o.pop("page_start", None)
+            if o.get("starts"):
+                if len(keep) >= 2:
+                    o["starts"] = keep
+                else:
+                    o.pop("starts", None)
         lvl = sales_level(o)
         o["sales_level"] = lvl
         if lvl == "sales":
@@ -2093,10 +2134,18 @@ def sales_level(o):
     t = o.get("title", "") or ""
     if NOT_SALES_RE.search(t) and not re.search(r"sales (?:assistant|trader|& trading|and trading)", t, re.I):
         return None
+    if re.search(r"assistant\w* sales|sales assistant", t, re.I):  # « Assistant Sales » : toujours un vrai sales
+        return "sales"
     if SALES_EXCL_RE.search(t):  # recherche, M&A, marketing, banque de détail… sauf « Assistant Sales – Marketing produits structurés »
         return "probable" if re.search(r"\bsales\b", t, re.I) and re.search(r"marketing", t, re.I) and not re.search(r"research|recherche|coverage|m&a|advisory", t, re.I) else None
     if SALES_STRICT_RE.search(t):
-        return "probable" if SALES_LIKE_EXCLUDE.search(t) else "sales"
+        if SALES_LIKE_EXCLUDE.search(t):
+            return "probable"
+        # vente hors marchés et hors gestion d'actifs (origination de grains, directeur commercial, réseau de distribution…)
+        if re.search(r"origination|\bgrain|chief sales officer|sales (?:and|&) distribution", t, re.I) and not \
+                re.search(r"market|trading|equit|fixed income|\bfx\b|rates|derivativ|asset management|investment management|\bfunds?\b|wealth", t, re.I):
+            return "probable"
+        return "sales"
     if re.search(r"\bdistribution\b", t, re.I) and o.get("structure") == "Asset manager" and not SALES_LIKE_EXCLUDE.search(t):
         return "sales"
     a = o.get("ai") or {}
