@@ -37,7 +37,7 @@ def raw(path):
 
 
 IDLE_MIN = 180          # le Mac doit être inutilisé depuis 3 min avant d'ouvrir quoi que ce soit
-DUE_H = 1               # un site déjà lu il y a moins d'1 h n'est pas relu
+DUE_H = 0.5             # un site déjà lu il y a moins de 30 min n'est pas relu
 BACKOFF = HOME / "backoff.json"
 
 
