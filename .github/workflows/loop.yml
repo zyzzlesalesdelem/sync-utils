@@ -57,7 +57,11 @@ jobs:
             echo "=== $(TZ=Europe/Paris date +%H:%M) passage $([ $FULL = 1 ] && echo complet || echo rapide)"
             FULL=$FULL timeout 1500 python -u scraper/scrape.py || echo "passage en échec"
             python scraper/drive_export.py || true
-            for f in site/offers.json site/drive site/letters.json site/notified.json; do [ -e "$f" ] && git add "$f"; done
+            # événements : une fois par jour
+            if python -c "import json,sys,datetime as D;u=json.load(open('site/events.json'))['updated'];sys.exit(0 if (D.datetime.now(D.timezone.utc)-D.datetime.fromisoformat(u)).total_seconds()>72000 else 1)" 2>/dev/null || [ ! -f site/events.json ]; then
+              timeout 900 python -u scraper/events.py || echo "événements en échec"
+            fi
+            for f in site/offers.json site/drive site/letters.json site/notified.json site/events.json; do [ -e "$f" ] && git add "$f"; done
             if ! git diff --cached --quiet; then
               git commit -q -m "Offres mises à jour [CF-Pages-Skip]"
               for i in 1 2 3; do
