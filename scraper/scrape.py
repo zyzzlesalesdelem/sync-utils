@@ -227,7 +227,10 @@ CITIES["Paris"] += (r"|garenne|nanterre|boulogne|montreuil|saint[- ]denis|fonten
                     r"vincennes|saint[- ]cloud|suresnes|malakoff|pantin|bagnolet|noisy|[ée]vry|guyancourt|massy|versailles|cergy|"
                     r"cr[ée]teil|stains|villejuif|9e arrondissement|arrondissement|[iî]le[- ]de[- ]france|montigny|saint[- ]quentin|"
                     r"rueil|nogent|charenton|bobigny|asni[èe]res|colombes|saint[- ]maur|kremlin|vanves|meudon|s[èe]vres|chatillon|ch[âa]tillon")
-CITIES["Londres"] += r"|bromley|canary wharf|croydon"
+CITIES["Londres"] += r"|bromley|canary wharf|croydon|\bldn\b"
+CITIES["Hong Kong"] += r"|\bhkg\b"
+CITIES["Singapour"] += r"|\bsgp\b"
+CITIES["Amsterdam"] += r"|\bams\b"
 CITIES["New York"] += r"|brooklyn|manhattan|purchase, ny|madison ave"
 CITIES["Mumbai"] += r"|bombay"
 CITIES["Boston"] += r"|quincy|cambridge, ma|burlington"
@@ -1192,7 +1195,8 @@ def fetch_json_get(src, cfg):
             except ValueError:
                 pub = None
         loc = " ".join(str(get_path(j, f) or "") for f in src.get("location_fields", []))
-        out[link] = {"title": title, "url": link, "location": loc, "extra": "", "published": pub or (parse_any_date(str(raw)) if raw else None)}
+        extra = " ".join(str(get_path(j, f) or "") for f in src.get("extra_fields", []))  # ex. « Summer Internship » (Jane Street)
+        out[link] = {"title": title, "url": link, "location": loc, "extra": extra, "published": pub or (parse_any_date(str(raw)) if raw else None)}
     return list(out.values())
 
 

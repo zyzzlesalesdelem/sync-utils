@@ -62,7 +62,7 @@ sources:
 - {name: Clear Street, structure: Broker, region: Américaine, domain: clearstreet.io, careers: "https://clearstreet.io/careers", type: greenhouse, board: clearstreet, verified: true}
 
 # ============ Trading / market makers ============
-- {name: Jane Street, structure: Trading, region: Américaine, domain: janestreet.com, careers: "https://www.janestreet.com/join-jane-street/", type: greenhouse, board: janestreet, verified: true}
+- {name: Jane Street, structure: Trading, region: Américaine, domain: janestreet.com, careers: "https://www.janestreet.com/join-jane-street/open-roles/?type=internship", type: json_get, verified: true, api: "https://www.janestreet.com/jobs/main.json", items_path: "", title_field: position, link_field: id, link_template: "https://www.janestreet.com/join-jane-street/position/{id}/", location_fields: [city], extra_fields: [availability, duration]}
 - {name: IMC, structure: Trading, region: France & Europe, domain: imc.com, careers: "https://www.imc.com/eu/careers", type: greenhouse, board: imc, verified: true}
 - {name: Jump Trading, structure: Trading, region: Américaine, domain: jumptrading.com, careers: "https://www.jumptrading.com/careers/", type: greenhouse, board: jumptrading, verified: true}
 - {name: Akuna Capital, structure: Trading, region: Américaine, domain: akunacapital.com, careers: "https://akunacapital.com/careers", type: greenhouse, board: akunacapital, verified: true}
