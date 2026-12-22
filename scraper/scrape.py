@@ -333,6 +333,16 @@ COUNTRY_ZONE = [(re.compile(rx, re.I), z) for rx, z in (
     (r"brazil|brasil|mexico|argentina|chile|colombia|peru", "Amérique latine"))]
 
 
+_VOLATILE_Q = re.compile(r"([?&])(?:page|frmSiteId|utm_[a-z]+|src|source|ref)=[^&#]*&?", re.I)
+
+
+def offer_id(url):
+    """Identifiant stable d'une offre : on ignore les paramètres d'adresse qui changent d'un passage à l'autre
+    (ex. Oddo « ?page=12 » → « ?page=13 »), sinon l'offre masquée / lue / en favori reviendrait comme nouvelle."""
+    u = _VOLATILE_Q.sub(r"\1", url).rstrip("?&")
+    return hashlib.sha1(u.encode()).hexdigest()[:12]
+
+
 def zone_of(o):
     """Zone géographique de l'offre (filtre « Zone » du site ; par défaut le site montre le monde entier)."""
     z = ZONE_OF.get((o.get("city") or "").split(" ou ")[0])
@@ -1572,6 +1582,9 @@ async def run() -> int:
 
     prev = json.loads(OFFERS_FILE.read_text(encoding="utf-8")) if OFFERS_FILE.exists() else {}
     old = {o["id"]: o for o in prev.get("offers", [])}
+    alias = {}  # identifiant stable -> identifiant déjà connu (on garde celui que tu as déjà vu, masqué, lu…)
+    for o in sorted(old.values(), key=lambda o: (not o.get("missing"), o.get("first_seen") or "")):
+        alias[offer_id(o["url"])] = o["id"]
     now = iso(NOW)
     results, status = {}, []
     if not LOCAL:
@@ -1607,7 +1620,8 @@ async def run() -> int:
                 c = classify(title, r.get("extra", ""), r.get("location", ""))
                 if r.get("city"):
                     c["city"] = r["city"]
-                kept.append({"id": hashlib.sha1(r["url"].encode()).hexdigest()[:12], "title": title, "url": r["url"],
+                cid = offer_id(r["url"])
+                kept.append({"id": cid if cid in old else alias.get(cid, cid), "title": title, "url": r["url"],
                              "company": name, "structure": src["structure"],
                              "published": r.get("published") or find_date(r.get("extra", "")), **c,
                              **({"pub30": True} if r.get("pub30") else {}), **({"pub_rel": True} if r.get("pub_rel") else {})})
