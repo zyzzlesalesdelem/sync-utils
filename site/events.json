@@ -1,8 +1,8 @@
 {
-"updated": "2026-12-22T21:06:49+00:00",
+"updated": "2026-12-22T23:31:37+00:00",
 "events": [
 {
-"id": "73c1f31dd3b8",
+"id": "ee498cc2906d",
 "company": "Goldman Sachs",
 "title": "Applications for Goldman Sachs 2028 Summer Internships Will Open January 1, 2027",
 "date": "2027-01-01",
@@ -12,21 +12,38 @@
 "audience": null,
 "url": "https://www.goldmansachs.com/careers/students/prepare",
 "src": "page",
+"reserved": null,
 "profile_ok": null,
-"first_seen": "2026-12-22T21:06:49+00:00"
+"first_seen": "2026-12-22T23:31:37+00:00"
+},
+{
+"id": "8c436883ae7e",
+"company": "J.P. Morgan",
+"title": "We found 2 events",
+"date": "2027-02-04",
+"place": "Lieu à confirmer",
+"online": false,
+"deadline": null,
+"audience": null,
+"url": "https://www.jpmorganchase.com/careers/events",
+"src": "page",
+"reserved": null,
+"profile_ok": null,
+"first_seen": "2026-12-22T23:31:37+00:00"
 },
 {
 "id": "0b80edc44892",
 "company": "Fidelity International",
 "title": "2027 Women in Investment Management Spring Insight Programme - London, UK",
 "date": "2027-04-02",
-"place": "En ligne",
-"online": true,
+"place": "Londres",
+"online": false,
 "deadline": null,
+"reserved": "Women",
 "audience": "Are you graduating in 2029? This is the perfect opportunity to learn about Fidelity International and feel inspired by the career options within the Investment Management industry! We are an organisation where your goa",
 "url": "https://fidelityinternational.tal.net/vx/lang-en-GB/mobile-0/brand-5/candidate/so/pm/1/pl/1/opp/1452-2027-Women-in-Investment-Management-Spring-Insight-Programme-London-UK/en-GB",
 "src": "offre",
-"profile_ok": true,
+"profile_ok": false,
 "first_seen": "2026-12-22T20:59:00+00:00"
 },
 {
@@ -37,6 +54,7 @@
 "place": "Londres",
 "online": false,
 "deadline": null,
+"reserved": null,
 "audience": "f you are an ambitious, high achieving candidate in your first year of university or second year of a four-year course (graduating in 2029), and would like a unique insight into the exciting career opportunities at a leading global investme",
 "url": "https://nomuracampus.tal.net/vx/lang-en-GB/mobile-0/appcentre-1/brand-4/candidate/so/pm/1/pl/1/opp/1478-2027-Discover-Nomura-Programme-Insight-Programme/en-GB",
 "src": "offre",
@@ -44,13 +62,29 @@
 "first_seen": "2026-12-22T20:59:00+00:00"
 },
 {
+"id": "f2d94ee65552",
+"company": "J.P. Morgan",
+"title": "Registration Deadline: Jan 15th",
+"date": "2027-04-14",
+"place": "Lieu à confirmer",
+"online": false,
+"deadline": null,
+"audience": null,
+"url": "https://www.jpmorganchase.com/careers/events",
+"src": "page",
+"reserved": null,
+"profile_ok": null,
+"first_seen": "2026-12-22T23:31:37+00:00"
+},
+{
 "id": "a26cb799967c",
 "company": "Fidelity International",
 "title": "2027 Spring Insight Programme - London, UK",
 "date": "2027-04-16",
-"place": "En ligne",
-"online": true,
+"place": "Londres",
+"online": false,
 "deadline": null,
+"reserved": null,
 "audience": "Are you graduating in 2029? This is the perfect opportunity to learn about Fidelity International and feel inspired by the career options within the Investment Management industry! We are an organisation where your goa",
 "url": "https://fidelityinternational.tal.net/vx/lang-en-GB/mobile-0/brand-5/candidate/so/pm/1/pl/1/opp/1451-2027-Spring-Insight-Programme-London-UK/en-GB",
 "src": "offre",
@@ -65,10 +99,11 @@
 "place": "Londres",
 "online": false,
 "deadline": null,
-"audience": null,
+"reserved": "Black",
+"audience": "This is a fantastic opportunity for university students graduating in 2029 who are interested in our 2028 Corporate Finance Summer Financial Analyst programs in the UK",
 "url": "https://hl.wd1.myworkdayjobs.com/en-US/Campus/job/London-UK/XMLNAME-2027-Black-Heritage-M-A-Insight-Day_R3837",
 "src": "offre",
-"profile_ok": null,
+"profile_ok": false,
 "first_seen": "2026-12-22T20:59:00+00:00"
 },
 {
@@ -79,6 +114,7 @@
 "place": "Aarhus",
 "online": false,
 "deadline": null,
+"reserved": null,
 "audience": null,
 "url": "https://job-boards.eu.greenhouse.io/imc/jobs/4787218101",
 "src": "offre",
@@ -90,13 +126,14 @@
 "company": "MUFG",
 "title": "2027 MUFG Insight Event - Breaking Barriers: Social Mobility Insight Day (in person)",
 "date": null,
-"place": "En ligne",
-"online": true,
+"place": "Londres",
+"online": false,
 "deadline": null,
-"audience": "Social Mobility Insight Day is designed for penultimate and final-year students from lower socio-economic backgrounds who are interested in careers in banking and finance at MUFG",
+"reserved": "Social Mobility",
+"audience": null,
 "url": "https://mufgub.wd3.myworkdayjobs.com/en-US/MUFG-Careers/job/London/XMLNAME-2027-MUFG-Insight-Event---Breaking-Barriers--Social-Mobility-Insight-Day--in-person-_10078593-WD-1",
 "src": "offre",
-"profile_ok": true,
+"profile_ok": false,
 "first_seen": "2026-12-22T20:59:00+00:00"
 },
 {
@@ -107,6 +144,7 @@
 "place": "United Kingdom",
 "online": false,
 "deadline": null,
+"reserved": null,
 "audience": null,
 "url": "https://boards.greenhouse.io/point72/jobs/8974521002?gh_jid=8974521002",
 "src": "offre",
@@ -118,15 +156,17 @@
 {
 "company": "J.P. Morgan",
 "url": "https://www.jpmorganchase.com/careers/events",
-"ok": false,
-"n": 0,
-"error": "page lue mais aucun événement daté (souvent affichés par JavaScript)"
+"ok": true,
+"n": 2,
+"how": "navigateur",
+"error": null
 },
 {
 "company": "Goldman Sachs",
 "url": "https://www.goldmansachs.com/careers/students/prepare",
 "ok": true,
 "n": 1,
+"how": "page",
 "error": null
 },
 {
@@ -134,28 +174,31 @@
 "url": "https://www.morganstanley.com/careers/events-aggregate",
 "ok": false,
 "n": 0,
-"error": "page lue mais aucun événement daté (souvent affichés par JavaScript)"
+"error": "page bloquée ou illisible (Page.goto: net::ERR_HTTP2_PROTOCOL_ERROR at https://www.morg)"
 },
 {
 "company": "Barclays",
 "url": "https://search.jobs.barclays/insight-days",
 "ok": false,
 "n": 0,
-"error": "page lue mais aucun événement daté (souvent affichés par JavaScript)"
+"how": "navigateur",
+"error": "page lue (y compris avec le navigateur) mais aucun événement daté à venir"
 },
 {
 "company": "UBS",
 "url": "https://www.ubs.com/global/en/careers/early-careers/events.html",
 "ok": false,
 "n": 0,
-"error": "page lue mais aucun événement daté (souvent affichés par JavaScript)"
+"how": "navigateur",
+"error": "page lue (y compris avec le navigateur) mais aucun événement daté à venir"
 },
 {
 "company": "Citi",
 "url": "https://jobs.citi.com/early-id",
 "ok": false,
 "n": 0,
-"error": "page lue mais aucun événement daté (souvent affichés par JavaScript)"
+"how": "navigateur",
+"error": "page lue (y compris avec le navigateur) mais aucun événement daté à venir"
 }
 ]
 }
