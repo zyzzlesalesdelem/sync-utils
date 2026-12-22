@@ -65,6 +65,10 @@ jobs:
       - name: Tableaux du Drive
         run: python scraper/drive_export.py
 
+      - name: Événements (bouton Run workflow)
+        if: github.event_name == 'workflow_dispatch'
+        run: timeout 900 python -u scraper/events.py || echo "événements en échec"
+
       - name: Enregistrer les nouvelles offres
         run: |
           git config user.name "bot"
@@ -73,6 +77,7 @@ jobs:
           [ -d site/drive ] && git add site/drive
           [ -f site/letters.json ] && git add site/letters.json
           [ -f site/notified.json ] && git add site/notified.json
+          [ -f site/events.json ] && git add site/events.json
           git diff --cached --quiet && exit 0
           git commit -m "Offres mises à jour [CF-Pages-Skip]"
           for i in 1 2 3 4; do
