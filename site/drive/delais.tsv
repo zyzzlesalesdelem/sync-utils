@@ -1,6 +1,7 @@
 Société	Intitulé	Ville	Publiée le	Début du stage	Écart (jours)	Poste	Date utilisée
 ABN AMRO	Internship Corporate Finance (M&A / CS&DA / ECM / SIF)	Amsterdam	2026-11-15	2026-12-01	16	M&A / Advisory	Publication
 ABN AMRO	Internship Financing Solutions	Amsterdam	2026-12-03	2027-01-01	29	Structuration	Publication
+ABN AMRO	Internship Market Risk Reporting & Data Analysis	Amstelveen	2026-12-22	2027-03-01	69	Risques	Publication
 AQR	2027 PhD Summer Associate, Machine Learning Research	Greenwich / Stamford	2026-09-22	2027-06-01	252	Recherche	Publication
 Akuna Capital	Quantitative Development & Strategy Intern, Summer 2027	Chicago	2026-07-13	2027-06-01	323	Quant / Strats	Publication
 Ardian	Fund Finance Infrastructure Stage - Mars 2027 I Paris (H/F)	Paris	2026-12-01	2027-03-01	90	Structuration	Publication
@@ -245,7 +246,6 @@ Keyrock	DeFi Quant Research Intern (Digital Assets Market Making) - Brussels	Bru
 Keyrock	Innovation Quant Developer Intern (DeFi/Corporate Development) - London	Londres	2026-12-06	2027-03-01	85	Quant / Strats	Publication
 Keyrock	Innovation Quant Developer Intern (DeFi/Corporate Development) - Brussels	Bruxelles	2026-12-06	2027-03-01	85	Quant / Strats	Publication
 Keyrock	DeFi Quant Trader Intern (Digital Assets Market Making) - Brussels	Bruxelles	2026-12-08	2027-03-01	83	Trading	Publication
-Lazard	Stage H/F - Private Equity – Janvier 2027	Paris	2026-06-29	2027-01-01	186	Private equity / Dette privée	Publication
 Lazard	Stage H/F - Assistant de Gestion Fixed Income – Janvier 2027	Paris	2026-06-29	2027-01-01	186	Autre	Publication
 Lazard	Stage H/F - Analyste Produits Structurés et Alternatifs – Mars 2027	Paris	2026-06-30	2027-03-01	244	Structuration	Publication
 Lazard	Stage H/F - Support au Business Development de la Gestion Privée – Mars 2027	Paris	2026-06-30	2027-03-01	244	Sales probable	Publication
@@ -334,7 +334,7 @@ Oddo BHF	Werkstudent (m/w/d) - Private Wealth Management Rottweil	Non précisée
 Oddo BHF	Werkstudent (m/w/d) - Finanzierungen & Einlagen (Private Wealth Management)	Non précisée	2026-08-25	2027-03-01	188	Banque privée / Wealth	Publication
 Oddo BHF	Stage Client Servicing - Asset Management - Janvier 2027	Paris	2026-08-26	2027-01-01	128	Gestion d'actifs	Publication
 Oddo BHF	Stage CRM - Salle de Marché - Janvier 2027	Paris	2026-08-26	2027-01-01	128	Autre	Publication
-Oddo BHF	Praktikant (m/w/d) - Business Development im Bereich COO Corporates & Markets	Non précisée	2026-08-27	2026-12-01	96	Autre	Publication
+Oddo BHF	Praktikant (m/w/d) - Business Development im Bereich COO Corporates & Markets	Non précisée	2026-08-27	2026-12-01	96	Recherche	Publication
 Oddo BHF	Werkstudent (m/w/d) - Credit Risk Management	Non précisée	2026-08-27	2027-10-01	400	Financement / Crédit	Publication
 Oddo BHF	Stage Chef de Projet Evénementiel Junior - Asset Management -Janvier 2027	Paris	2026-08-28	2027-01-01	126	Gestion d'actifs	Publication
 Oddo BHF	Alternance Family Office - Banque Privée (Janvier 2027)	Paris	2026-09-28	2027-01-01	95	Banque privée / Wealth	Publication
@@ -401,7 +401,6 @@ UniCredit	Intern Corporate Investment Products (m/f/d)	Munich	2026-04-09	2027-02
 UniCredit	Intern Leveraged Finance (f/m/d)	Munich	2026-09-11	2027-03-01	171	Marchés de capitaux	Publication
 UniCredit	Praktikant:in im Bereich Finance / Performance Monitoring & Planning (w/m/d)	Vienne	2026-09-14	2026-11-01	48	Trading	Publication
 UniCredit	Intern - Debt Syndicate Germany (f/m/d)	Munich	2026-10-01	2027-06-01	243	Marchés de capitaux	Publication
-UniCredit	Praktikant Unternehmenskommunikation - interne Kommunikationsmedien (m/w/d)	Munich	2026-11-24	2027-02-01	69	Trading	Publication
 UniCredit	Intern Custody as a Service (CaaS) (m/f/d)	Munich	2026-12-03	2027-03-01	88	Structuration	Publication
 UniCredit	Praktikant:in (w/m/d) im Bereich Business Development für Wealth Management & Private Banking	Vienne	2026-12-09	2027-02-01	54	Sales probable	Publication
 Wells Fargo	2027 Investment Banking Summer Associate Program (CA) - Early Careers	Plusieurs villes	2026-12-22	2027-06-01	161	M&A / Advisory	Repérage par le robot
