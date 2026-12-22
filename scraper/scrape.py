@@ -1165,7 +1165,7 @@ async def fetch_links(ctx, src, cfg):
                     card = card.parentElement;
                     if ((card.innerText || '').trim().length > (a.innerText || '').trim().length + 12) break;
                 }
-                return {href: a.href, heading: h ? h.innerText : (a.getAttribute('title') || ''), text: a.innerText, around: box.innerText, card: card.innerText};
+                return {href: a.href, heading: h ? h.innerText : '', tattr: a.getAttribute('title') || '', text: a.innerText, around: box.innerText, card: card.innerText};
             })""")
             for a in anchors:
                 href = a["href"].split("#")[0]
@@ -1173,6 +1173,9 @@ async def fetch_links(ctx, src, cfg):
                 if not pattern.search(pu.path + ("?" + pu.query if src.get("match_query") else "")):
                     continue
                 title = clean(a["heading"]) or clean((a["text"] or "").split("\n")[0])
+                ta = re.sub(r"^(voir le d[ée]tail de l.offre|view (job|offer|details?)|en savoir plus sur)\s*:?\s*", "", clean(a.get("tattr") or ""), flags=re.I)
+                if ta and (not title or GENERIC_LINK.match(title) or len(title) < 4):
+                    title = ta
                 if GENERIC_LINK.match(title or ""):
                     # lien du type "En savoir plus" : on prend la 1re ligne de la carte autour
                     title = clean((a["card"] or "").split("\n")[0])
