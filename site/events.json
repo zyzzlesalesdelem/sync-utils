@@ -1,6 +1,20 @@
 {
-"updated": "2026-12-22T20:59:00+00:00",
+"updated": "2026-12-22T21:06:49+00:00",
 "events": [
+{
+"id": "73c1f31dd3b8",
+"company": "Goldman Sachs",
+"title": "Your Path to Goldman Sachs",
+"date": "2027-01-01",
+"place": "Lieu à confirmer",
+"online": false,
+"deadline": null,
+"audience": null,
+"url": "https://www.goldmansachs.com/careers/students/prepare",
+"src": "page",
+"profile_ok": null,
+"first_seen": "2026-12-22T21:06:49+00:00"
+},
 {
 "id": "0b80edc44892",
 "company": "Fidelity International",
@@ -9,7 +23,7 @@
 "place": "En ligne",
 "online": true,
 "deadline": null,
-"audience": "What you'll be doing: Are you graduating in 2029? This is the perfect opportunity to learn about Fidelity International and feel inspired by the career options within the Investment Management industry! We are an organisation where your goa",
+"audience": "Are you graduating in 2029? This is the perfect opportunity to learn about Fidelity International and feel inspired by the career options within the Investment Management industry! We are an organisation where your goa",
 "url": "https://fidelityinternational.tal.net/vx/lang-en-GB/mobile-0/brand-5/candidate/so/pm/1/pl/1/opp/1452-2027-Women-in-Investment-Management-Spring-Insight-Programme-London-UK/en-GB",
 "src": "offre",
 "profile_ok": true,
@@ -23,10 +37,10 @@
 "place": "Londres",
 "online": false,
 "deadline": null,
-"audience": ": Monday 5th - Tuesday 6th April 2027 If you are an ambitious, high achieving candidate in your first year of university or second year of a four-year course (graduating in 2029), and would like a unique insight into the exciting career opp",
+"audience": "f you are an ambitious, high achieving candidate in your first year of university or second year of a four-year course (graduating in 2029), and would like a unique insight into the exciting career opportunities at a leading global investme",
 "url": "https://nomuracampus.tal.net/vx/lang-en-GB/mobile-0/appcentre-1/brand-4/candidate/so/pm/1/pl/1/opp/1478-2027-Discover-Nomura-Programme-Insight-Programme/en-GB",
 "src": "offre",
-"profile_ok": true,
+"profile_ok": null,
 "first_seen": "2026-12-22T20:59:00+00:00"
 },
 {
@@ -37,24 +51,10 @@
 "place": "En ligne",
 "online": true,
 "deadline": null,
-"audience": "What you’ll be doing: Are you graduating in 2029? This is the perfect opportunity to learn about Fidelity International and feel inspired by the career options within the Investment Management industry! We are an organisation where your goa",
+"audience": "Are you graduating in 2029? This is the perfect opportunity to learn about Fidelity International and feel inspired by the career options within the Investment Management industry! We are an organisation where your goa",
 "url": "https://fidelityinternational.tal.net/vx/lang-en-GB/mobile-0/brand-5/candidate/so/pm/1/pl/1/opp/1451-2027-Spring-Insight-Programme-London-UK/en-GB",
 "src": "offre",
 "profile_ok": true,
-"first_seen": "2026-12-22T20:59:00+00:00"
-},
-{
-"id": "d76acae06fa7",
-"company": "Euronext",
-"title": "Event Webinars and Webcast Associate",
-"date": null,
-"place": "En ligne",
-"online": true,
-"deadline": null,
-"audience": null,
-"url": "https://www.euronext.com/en/about/careers/job-offers/r29774-france-event-webinars-and-webcast-associate",
-"src": "offre",
-"profile_ok": null,
 "first_seen": "2026-12-22T20:59:00+00:00"
 },
 {
@@ -93,7 +93,7 @@
 "place": "En ligne",
 "online": true,
 "deadline": null,
-"audience": "Our Breaking Barriers: Social Mobility Insight Day is designed for penultimate and final-year students from lower socio-economic backgrounds who are interested in careers in banking and finance at MUFG",
+"audience": "Social Mobility Insight Day is designed for penultimate and final-year students from lower socio-economic backgrounds who are interested in careers in banking and finance at MUFG",
 "url": "https://mufgub.wd3.myworkdayjobs.com/en-US/MUFG-Careers/job/London/XMLNAME-2027-MUFG-Insight-Event---Breaking-Barriers--Social-Mobility-Insight-Day--in-person-_10078593-WD-1",
 "src": "offre",
 "profile_ok": true,
@@ -124,10 +124,10 @@
 },
 {
 "company": "Goldman Sachs",
-"url": "https://www.goldmansachs.com/careers/events",
-"ok": false,
-"n": 0,
-"error": "page bloquée ou illisible (HTTP Error 404: Not Found)"
+"url": "https://www.goldmansachs.com/careers/students/prepare",
+"ok": true,
+"n": 1,
+"error": null
 },
 {
 "company": "Morgan Stanley",
