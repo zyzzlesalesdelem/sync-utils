@@ -775,7 +775,7 @@ function renderCos(){
   $('cosSub').textContent=`${D.status.length} sociétés suivies.`;
   $('cosBody').innerHTML=rows.map(({s,l})=>{const c={};l.forEach(o=>o.division&&(c[o.division]=(c[o.division]||0)+1));
     const top=Object.entries(c).sort((a,b)=>b[1]-a[1]).slice(0,3).map(([d,n])=>`<span class="tag">${esc(d)} · ${n}</span>`).join('');
-    return`<tr><td><b>${esc(s.company)}</b><br><small style="color:var(--muted)">${esc(s.structure||'')}</small></td><td>${l.length}</td><td>${top}</td><td>${s.ok?'<span style="color:var(--accent)">●</span> OK':'<span style="color:var(--red)">●</span> à vérifier'}</td></tr>`}).join('');
+    return`<tr><td><b>${esc(s.company)}</b><br><small style="color:var(--muted)">${esc(s.structure||'')}</small></td><td>${l.length}</td><td>${top}</td><td>${s.ok?'<span style="color:var(--accent)">●</span> OK':/fermé/i.test(s.error||'')?`<span style="color:var(--amber,#e0a030)">●</span> Site fermé par la société${(/réouverture annoncée : ([^)]+)/.exec(s.error||'')||[])[1]?' jusqu’à la réouverture du '+(/réouverture annoncée : ([^)]+)/.exec(s.error)[1]):''}`:/protégé|reporté/i.test(s.error||'')?'<span style="color:var(--amber,#e0a030)">●</span> Lu par le Mac':'<span style="color:var(--red)">●</span> à vérifier'}${!s.ok&&s.error?`<br><small style="color:var(--muted)">${esc(s.error)}</small>`:''}</td></tr>`}).join('');
 }
 
 document.addEventListener('click',e=>{
