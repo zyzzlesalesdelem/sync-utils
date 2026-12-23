@@ -125,7 +125,8 @@ RETAIL_RE = re.compile(r"client[eè]le (?:des )?(?:particuliers?|professionnels?
                        r"conseiller (?:bancaire|d.accueil|accueil|client)|charg[ée]e? d.accueil|teller|personal banker|branch", re.I)
 NEVER_FO_RE = re.compile(r"\baml\b|anti[- ]money|money laundering|\bkyc\b|know your customer|\bkyd\b|compliance|conformit[ée]|financial crime|"
                          r"\bfcc\b|sanctions|\bhr\b|\bhrcs\b|human resources|ressources humaines|\brh\b|talent acquisition|recruit(?:ing|ment)|"
-                         r"payroll|people (?:team|operations)|personalabteilung|personalwesen", re.I)
+                         r"payroll|people (?:team|operations)|personalabteilung|personalwesen|\baudit\b|\bauditor|audit interne|internal audit|"
+                         r"revisi[oó]n|interne revision|inspection g[ée]n[ée]rale|corporate audit|revisione interna", re.I)
 CA_RETAIL_RE = re.compile(r"client advisor|financial (?:planner|advisor)|business banking|business markets|branch|personal banking|"
                           r"small business|commercial banking (?:associate|account)|mortgage|teller", re.I)
 NOT_FO_RE = re.compile(RETAIL_RE.pattern + r"|transfer agent|fund servic|fund administration|fund accounting|custody|custodian|"
@@ -616,7 +617,7 @@ SEC_BLURB = re.compile(r"since (?:18|19|20)\d\d|known as|global leader|leading (
                        r"founded in|internships? (?:are|is) (?:a|an) (?:great|unique|excellent)|on-the-job training|you will receive|"
                        r"nous sommes|leader (?:mondial|européen)|depuis (?:18|19)\d\d|equal opportunit|diversity|inclusi|benefits|avantages|"
                        r"interested in working|not sure where to start|looking for an intern|(?:join|rejoindre) (?:our|notre)|"
-                       r"opportunity to experience|chance to get a feel|about (?:us|the (?:firm|company|division))|promote (?:tp icap|tullett|icap|the (?:group|firm|company))|promouvoir|^(?:l[’']équipe|the team|our team|notre équipe|cette équipe)\b|^[\w’' -]{3,40} team$|"
+                       r"opportunity to experience|chance to get a feel|about (?:us|the (?:firm|company|division))|promote (?:tp icap|tullett|icap|the (?:group|firm|company))|promouvoir|you(?:'|’)ll achieve more at|some careers open more doors|^#\w|^(?:you are joining|you will join|join our|vous rejoindrez|vous rejoignez|rejoignez)\b|^(?:l[’']équipe|the team|our team|notre équipe|cette équipe)\b|^[\w’' -]{3,40} team$|"
                        r"a pour principales missions|provides? coverage across|"
                        r"(?:are|is) organi[sz]ed (?:geographically|by|around)|receive training|real responsibilities alongside|all figures are sourced", re.I)
 SEC_DATE = re.compile(r"\b(?:january|february|march|april|may|june|july|august|september|october|november|december|janvier|février|mars|avril|"
@@ -635,7 +636,7 @@ def clean_section(lst):
         words = l.split()
         if len(l) < 20 or SEC_JUNK.search(l) or SEC_BLURB.search(l) or SEC_DATE.search(l):
             continue
-        if len(words) <= 5 and not re.search(r"[.,;:!?]", l) and (SEC_HEAD.search(l) or all(w[:1].isupper() for w in words if w.isalpha())):
+        if len(words) <= 5 and not re.search(r"[.,;:!?]", l) and ((SEC_HEAD.search(l) and len(words) <= 3) or all(w[:1].isupper() for w in words if w.isalpha())):
             continue  # intertitre
         if l not in out:
             out.append(l)
@@ -645,14 +646,18 @@ def clean_section(lst):
 
 
 _K_MISS = re.compile(r"responsibilit|accountabilit|\bmissions?\b|\btasks?\b|t[âa]ches|aufgaben|attivit[àa]|what you(?:'|’|\s?wi)ll (?:do|be doing)|"
-                     r"what you will do|day[- ]to[- ]day|your role|the role|role overview|job purpose|make an impact|vos activit|le poste|"
+                     r"what you will do|what will you do|day[- ]to[- ]day|your role|the role|role overview|job purpose|make an impact|vos activit|le poste|"
                      r"in this (?:role|position)|as an? .{0,30}(?:intern|analyst|trainee).{0,20}you will|you will:|ce que vous ferez", re.I)
 _K_PROF = re.compile(r"qualification|requirement|competenc|comp[ée]tences|\bprofil|\bskills\b|looking for|recherchons|about you|who you are|"
                      r"you(?:'|’)ll need|you bring|you have|\bessential\b|\bdesired\b|nice to have|education|experience required|"
-                     r"qualit[ée]s|ihr profil|dein profil|il tuo profilo|requisiti|what we need|ideal candidate|candidat id[ée]al", re.I)
+                     r"qualit[ée]s|ihr profil|dein profil|il tuo profilo|requisiti|what we need|ideal candidate|candidat id[ée]al|eligibility|"
+                     r"must[- ]haves?|nice[- ]to[- ]have|assessment criteria|crit[èe]res", re.I)
 
 
 def _head(l, strict, loose):
+    if len(l) <= 160 and re.search(r"(?i)(?:main tasks|your tasks|tasks|responsibilities|missions) (?:are|include|will be)\s*:?$|you will\s*:$|"
+                                   r"vos (?:principales )?missions (?:sont|seront)\s*:?$|we are looking for\s*:?$", l):
+        return bool(loose.search(l))  # « In collaboration with your tutor, your main tasks are: » (Natixis)
     if len(l) > 70:
         return False
     if strict.match(l):
@@ -660,8 +665,11 @@ def _head(l, strict, loose):
     w = l.split()
     if len(w) > 7 or re.search(r"[.!;]$", l) or not loose.search(l):
         return False
+    if len(w) <= 4 and l[:1].isupper() and loose.search(l) and re.search(r"(?i)responsibilit|accountabilit|requirements?\b|qualifications?\b|eligibility|"
+                                                     r"must[- ]haves?|nice[- ]to[- ]have|assessment criteria|missions?\b|profil", l):
+        return True  # « Principal responsibilities », « Core responsibilities », « Eligibility », « Must-haves » (HSBC)
     caps = sum(1 for x in w if x[:1].isupper()) >= max(2, len(w) * 0.6)
-    return l.endswith(":") or caps or l.isupper() or (len(w) <= 5 and loose.search(l).start() <= 12 and not loose.search(l).start() > 0 and len(w) <= 2)
+    return l.endswith(":") or (l.endswith("?") and len(w) <= 6) or caps or l.isupper() or (len(w) <= 5 and loose.search(l).start() <= 12 and not loose.search(l).start() > 0 and len(w) <= 2)
 
 
 def sections(h):
@@ -674,8 +682,11 @@ def sections(h):
             cur = "missions"; continue
         if _head(l, _H_PROF, _K_PROF):
             cur = "profil"; continue
+        if short and re.search(r"(?i)\bbenefits?\b|was wir (?:dir |ihnen )?bieten|wir bieten|unser angebot|what we offer|ce que nous offrons|nous offrons|lust auf", l):
+            cur = None; continue
         if short and (l.endswith("?") or re.match(r"(?i)^(about|à propos|why|pourquoi|our|nos|benefits|avantages|what we offer|we offer|how to apply|"
-                                                  r"apply|postuler|location|lieu|contract|type de contrat|salary|rémunération|equal|diversity)\b", l)):
+                                                  r"apply|postuler|location|lieu|contract|type de contrat|salary|rémunération|equal|diversity|additional information|"
+                                                  r"informations? compl[ée]mentaires?|business descriptor|issued by|note:|disclaimer|submitting your application)\b", l)):
             cur = None; continue
         if cur and 18 <= len(l) <= 260 and len(res[cur]) < 12:
             if l not in res[cur]:
@@ -738,6 +749,9 @@ def detail_text(o):
         if ids:
             j = json.loads(fetch_page(f"https://{u.netloc}/wp-json/bpce/v1/posts/?_uid=job-{ids[0]['id']}&lang={lang}", accept="application/json"))
             c = j.get("content", {})
+            mt = (c.get("main") or {}).get("text") if isinstance(c.get("main"), dict) else None
+            if mt:
+                _DESC_HTML[url] = mt  # le texte HTML de l'annonce (intertitres « What you will be doing »…)
             t = clean(json.dumps(c.get("main", c), ensure_ascii=False).replace("\\n", " "))
             return t[:20000], t[:20000]
     html = fetch_page(url)
@@ -848,7 +862,7 @@ def find_langs(desc, title=""):
 
 
 START_CHECKS_PER_RUN = 500
-DETAIL_VERSION = 8  # 3 : plusieurs dates de début ; 4 : visa / droit de travail, fin de période ≠ début
+DETAIL_VERSION = 9  # 3 : plusieurs dates de début ; 4 : visa / droit de travail, fin de période ≠ début
 START_VERSION = 5  # 5 : « will commence in January 2027 »
 
 
@@ -2161,7 +2175,7 @@ async def run() -> int:
             o.pop("sales_level", None)
         elif never_ or (NOT_FO_RE.search(o.get("title", "")) and lvl != "sales" and not re.search(r"(?i)entreprises|corporate|institutionn", o.get("title", ""))):
             o["front_office"] = False
-            o["metier"] = ("Conformité / RH" if never_ else "Banque de détail" if RETAIL_RE.search(o.get("title", "")) else "Middle / Back office")
+            o["metier"] = ("Conformité / RH / Audit" if never_ else "Banque de détail" if RETAIL_RE.search(o.get("title", "")) else "Middle / Back office")
             if o.get("role") in FO_ROLES:
                 o["role"] = "Autre"
             o.pop("sales_level", None)
@@ -2446,7 +2460,7 @@ def ntfy(title, body, click=None, tags="warning"):
 
 
 # --- titres traduits en français (MyMemory : gratuit, sans clé) ----------------------------------------------
-TR_VERSION = 1
+TR_VERSION = 2  # 2 : glossaire fixe
 TR_PER_RUN = 80
 TITLE_LANG_RX = [("de", r"praktik|werkstud|m/w/d|w/m/d|\bim bereich\b|\bfür\b|\bund\b|abschluss|studierende|wirtschaft|bereich|mitarbeit"),
                  ("es", r"becari|prácticas|practicas|\bpara\b|\bbecas?\b|\bdel área\b|\bgestión\b|españa"),
@@ -2455,9 +2469,14 @@ TITLE_LANG_RX = [("de", r"praktik|werkstud|m/w/d|w/m/d|\bim bereich\b|\bfür\b|\
                  ("pt", r"estágio|estagi[aá]ri|\bpara o\b|\bda área\b|\bgestão\b"), ("pl", r"praktyk|staż|stażyst")]
 GENDER_RE = re.compile(r"\s*[\(\[]\s*(?:[mwfdhvx]\s*/\s*){1,3}[mwfdhvx]\s*[\)\]]|\s*[\(\[]\s*(?:all genders?|gn|d/f/m|div\.?)\s*[\)\]]|"
                        r"\s*[-–]?\s*\b(?:m/w/d|w/m/d|m/f/d|h/f|f/h)\b|\s*\(all genders\)", re.I)
-KEEP_TERMS = ["Sales & Trading", "Sales and Trading", "Sales", "Trading", "Structuring", "Equity Derivatives", "Global Markets", "Fixed Income",
+# Glossaire fixe : toujours traduit de la même façon (titres, missions, profil)
+GLOSSARY = {"Equity Derivatives": "produits dérivés actions", "Derivatives": "produits dérivés", "Derivate": "produits dérivés",
+            "Wholesale Banking": "banque de financement et d'investissement", "Werkstudentin": "job étudiant", "Werkstudent": "job étudiant",
+            "Werkstudierende": "job étudiant", "Becaria": "stage", "Becario": "stage", "Becas": "stages", "Beca": "stage"}
+GLOSSARY_V = 1
+KEEP_TERMS = ["Sales & Trading", "Sales and Trading", "Sales", "Trading", "Structuring", "Global Markets", "Fixed Income",
               "Private Wealth Management", "Wealth Management", "Asset Management", "Private Banking", "Investment Banking", "Corporate Finance",
-              "Capital Markets", "Debt Capital Markets", "Equity Capital Markets", "M&A", "FX", "Rates", "Credit", "Commodities", "Derivatives",
+              "Capital Markets", "Debt Capital Markets", "Equity Capital Markets", "M&A", "FX", "Rates", "Credit", "Commodities",
               "Treasury", "Risk Management", "Compliance", "Research", "Equity", "Equities", "Portfolio Management", "Client Solutions",
               "Corporate Banking", "Trade Finance", "Product Control", "Middle Office", "Back Office", "Front Office", "Fund", "ESG", "IT", "Data"]
 
@@ -2489,6 +2508,12 @@ def mymemory(text, src):
 
 def tr_prepare(t):
     work, keep = strip_gender(t), {}
+    for i, term in enumerate(sorted(GLOSSARY, key=len, reverse=True)):  # glossaire d'abord (Equity Derivatives avant Derivatives)
+        rx = re.compile(r"(?<![\w])" + re.escape(term) + r"(?![\w])", re.I)
+        if rx.search(work):
+            tok = f"QZ{chr(65 + i % 26)}{i}Q"
+            keep[tok] = GLOSSARY[term]
+            work = rx.sub(tok, work)
     for i, term in enumerate(sorted(KEEP_TERMS, key=len, reverse=True)):
         rx = re.compile(r"(?<![\w])" + re.escape(term) + r"(?![\w])", re.I)
         mm = rx.search(work)
@@ -2547,7 +2572,7 @@ def translate_sections(offers, budget=160):
     for o in offers:
         if o.get("missing"):
             continue
-        src = json.dumps([o.get("missions") or [], o.get("profil") or []], ensure_ascii=False)
+        src = json.dumps([o.get("missions") or [], o.get("profil") or [], GLOSSARY_V], ensure_ascii=False)
         key = hashlib.sha1(src.encode()).hexdigest()[:10]
         if o.get("sec_tr") == key:
             continue

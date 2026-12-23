@@ -271,6 +271,26 @@ def from_morgan_stanley():
     return out
 
 
+# Événements ajoutés à la main (vérifiés sur la page officielle) : gardés tant qu'ils ne sont pas passés
+MANUAL = [
+    {"company": "emlyon business school", "title": "Careers Forum emlyon 2027", "date": "2027-01-11", "end": "2027-01-14",
+     "place": "Lyon (campus) · 14 janv. en ligne", "online": False, "deadline": None, "audience": "Étudiants emlyon (tous programmes)",
+     "profile_ok": True, "reserved": None, "url": "https://em-lyon.com/fr/agenda/careers-forum",
+     "note": "11 et 12 janv. : journées généralistes à Lyon · 13 janv. : journée Audit et Conseil · 14 janv. : journée tous secteurs en ligne. Inscription sur JobTeaser.",
+     "sessions": [["2027-01-11", "2027-01-12", "Journées généralistes", "Campus de Lyon"], ["2027-01-13", "2027-01-13", "Journée Audit et Conseil", "Campus de Lyon"],
+                  ["2027-01-14", "2027-01-14", "Journée tous secteurs", "En ligne"]]},
+    {"company": "emlyon business school", "title": "Gap Year Jobdating emlyon", "date": "2027-03-09", "place": "Lyon (campus)", "online": False,
+     "deadline": None, "audience": "Étudiants emlyon qui cherchent un stage de césure", "profile_ok": True, "reserved": None,
+     "url": "https://em-lyon.com/entreprises/employabilite/evenements-recrutement/evenements-recrutement-finance-conseil",
+     "note": "Job dating dédié à l'année de césure, 9 mars 2027 de 14 h à 17 h. Inscription sur JobTeaser."},
+    {"company": "Bank of America", "title": "2027 Spring Insight – Global Markets – London", "date": "2027-04-14", "place": "Londres", "online": False,
+     "deadline": "2026-12-06", "audience": "Étudiants (au moins 18 ans)", "profile_ok": None, "reserved": None,
+     "url": "https://careers.bankofamerica.com/en-us/students/job-detail/15295/2027-spring-insight-x2013-global-markets-x2013-london-london-united-kingdom",
+     "note": "Job ID 15295 (JR-15295). Une journée sur le Global Markets à Londres. Candidatures annoncées jusqu'au 6 décembre 2026 : vérifie sur la page si elles sont encore ouvertes."},
+]
+OPEN_RE = re.compile(r"(?i)applications? (?:will )?(?:open|opening)|opening of applications|ouverture des candidatures|candidatures (?:ouvrent|ouvriront)|now open")
+
+
 def main():
     prev = {}
     try:
@@ -300,10 +320,17 @@ def main():
             evs += got
         except Exception as e:
             pages.append({"company": company, "url": url, "ok": False, "n": 0, "error": f"page bloquée ou illisible ({str(e)[:60]})"})
+    for m in MANUAL:
+        e = dict(m)
+        e["id"] = ev_id(e["company"], e["title"], e["date"])
+        e["src"] = "manuel"
+        evs.append(e)
+    for e in evs:  # « Les candidatures ouvrent le… » : ce n'est pas un événement, rangé à part
+        e["kind"] = "ouverture" if OPEN_RE.search(e.get("title", "")) else "evenement"
     today = NOW.strftime("%Y-%m-%d")
     out, seen = [], set()
     for e in evs:
-        if e["id"] in seen or (e.get("date") and e["date"] < today):
+        if e["id"] in seen or ((e.get("end") or e.get("date")) and (e.get("end") or e["date"]) < today):
             continue  # les événements passés disparaissent
         if e.get("deadline") and e["deadline"] < today and not e.get("date"):
             continue
