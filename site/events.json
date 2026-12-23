@@ -1,5 +1,5 @@
 {
-"updated": "2026-12-23T09:03:38+00:00",
+"updated": "2026-12-23T14:08:05+00:00",
 "events": [
 {
 "id": "7ff3469e41a2",
@@ -14,7 +14,7 @@
 "src": "page",
 "reserved": null,
 "profile_ok": null,
-"kind": "evenement",
+"kind": "ouverture",
 "first_seen": "2026-12-23T00:21:31+00:00"
 },
 {
