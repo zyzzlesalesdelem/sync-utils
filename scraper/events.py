@@ -288,7 +288,7 @@ MANUAL = [
      "url": "https://careers.bankofamerica.com/en-us/students/job-detail/15295/2027-spring-insight-x2013-global-markets-x2013-london-london-united-kingdom",
      "note": "Job ID 15295 (JR-15295). Une journée sur le Global Markets à Londres. Candidatures annoncées jusqu'au 6 décembre 2026 : vérifie sur la page si elles sont encore ouvertes."},
 ]
-OPEN_RE = re.compile(r"(?i)applications? (?:will )?(?:open|opening)|opening of applications|ouverture des candidatures|candidatures (?:ouvrent|ouvriront)|now open")
+OPEN_RE = re.compile(r"(?i)applications?\b.{0,80}\b(?:will )?(?:open|opening)\b|opening of applications|ouverture des candidatures|candidatures (?:ouvrent|ouvriront)|now open")
 
 
 def main():
