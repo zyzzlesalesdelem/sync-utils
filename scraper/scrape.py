@@ -706,7 +706,11 @@ def detail_text(o):
         return t, t
     if u.netloc.endswith(".talentview.io") and "/jobs/" in u.path:  # Talentview (Tikehau) : l'annonce est en JSON
         slug = u.path.split("/jobs/")[1].split("/")[0]
-        j = json.loads(fetch_page(f"https://api.talentview.io/funnel/v2/companies/{u.netloc.split('.')[0]}/campaigns/{slug}", accept="application/json"))
+        req = urllib.request.Request(f"https://api.talentview.io/funnel/v2/companies/{u.netloc.split('.')[0]}/campaigns/{slug}",
+                                     headers={"User-Agent": UA, "Accept": "application/json", "Origin": f"https://{u.netloc}",
+                                              "Referer": f"https://{u.netloc}/", "Accept-Language": "en"})
+        with urllib.request.urlopen(req, timeout=20) as r:
+            j = json.load(r)
         mo = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"]
         extra = ""
         if j.get("job_start"):
