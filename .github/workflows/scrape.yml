@@ -80,11 +80,17 @@ jobs:
           [ -f site/events.json ] && git add site/events.json
           git diff --cached --quiet && exit 0
           git commit -m "Offres mises à jour [CF-Pages-Skip]"
+          [ -f site/events.json ] && cp site/events.json /tmp/ev.json
           for i in 1 2 3 4; do
             if git pull --rebase --autostash; then git push && exit 0
             else
               # un autre passage a enregistré entre-temps : on garde sa version, le prochain passage reprendra
-              git rebase --abort || true; git reset --hard origin/main; echo "Conflit : version la plus récente conservée"; exit 0
+              git rebase --abort || true; git reset --hard origin/main; echo "Conflit : version la plus récente conservée"
+              # les événements ne sont lus que par ce bouton : on les garde quand même
+              if [ -f /tmp/ev.json ] && ! cmp -s /tmp/ev.json site/events.json; then
+                cp /tmp/ev.json site/events.json && git add site/events.json && git commit -m "Événements [CF-Pages-Skip]" && git push || true
+              fi
+              exit 0
             fi
             sleep 20
           done
