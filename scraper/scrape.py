@@ -382,6 +382,7 @@ def offer_id(url):
     """Identifiant stable d'une offre : on ignore les paramètres d'adresse qui changent d'un passage à l'autre
     (ex. Oddo « ?page=12 » → « ?page=13 »), sinon l'offre masquée / lue / en favori reviendrait comme nouvelle."""
     u = _VOLATILE_Q.sub(r"\1", url).rstrip("?&")
+    u = u.replace("talentview.io/jobs/", "talentview.io/en/jobs/")  # même identifiant qu'avant le changement d'adresse (Tikehau)
     return hashlib.sha1(u.encode()).hexdigest()[:12]
 
 
@@ -615,7 +616,7 @@ SEC_BLURB = re.compile(r"since (?:18|19|20)\d\d|known as|global leader|leading (
                        r"founded in|internships? (?:are|is) (?:a|an) (?:great|unique|excellent)|on-the-job training|you will receive|"
                        r"nous sommes|leader (?:mondial|européen)|depuis (?:18|19)\d\d|equal opportunit|diversity|inclusi|benefits|avantages|"
                        r"interested in working|not sure where to start|looking for an intern|(?:join|rejoindre) (?:our|notre)|"
-                       r"opportunity to experience|chance to get a feel|about (?:us|the (?:firm|company|division))|provides? coverage across|"
+                       r"opportunity to experience|chance to get a feel|about (?:us|the (?:firm|company|division))|promote (?:tp icap|tullett|icap|the (?:group|firm|company))|promouvoir|provides? coverage across|"
                        r"(?:are|is) organi[sz]ed (?:geographically|by|around)|receive training|real responsibilities alongside|all figures are sourced", re.I)
 SEC_DATE = re.compile(r"\b(?:january|february|march|april|may|june|july|august|september|october|november|december|janvier|février|mars|avril|"
                       r"mai|juin|juillet|août|septembre|octobre|novembre|décembre)\b.{0,25}\b20\d\d\b|start dates?|date de début|"
@@ -702,6 +703,20 @@ def detail_text(o):
         j = json.loads(fetch_page(f"https://{u.netloc}/api/apply/v2/jobs/{m.group(1)}?domain={dom}", accept="application/json"))
         _DESC_HTML[url] = j.get("job_description", "")
         t = clean(j.get("job_description", ""))
+        return t, t
+    if u.netloc.endswith(".talentview.io") and "/jobs/" in u.path:  # Talentview (Tikehau) : l'annonce est en JSON
+        slug = u.path.split("/jobs/")[1].split("/")[0]
+        j = json.loads(fetch_page(f"https://api.talentview.io/funnel/v2/companies/{u.netloc.split('.')[0]}/campaigns/{slug}", accept="application/json"))
+        mo = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"]
+        extra = ""
+        if j.get("job_start"):
+            y, m = j["job_start"][:4], int(j["job_start"][5:7])
+            extra += f"<p>Start date: {mo[m - 1]} {y}</p>"
+        if j.get("contract_duration") and str(j.get("contract_duration_unit", "")).startswith("month"):
+            extra += f"<p>Duration: {j['contract_duration']} months</p>"
+        html = f"<h3>Missions</h3>{j.get('description') or ''}<h3>Profile</h3>{j.get('profile') or ''}"
+        _DESC_HTML[url] = html
+        t = clean(re.sub(r"<[^>]+>", " ", extra + html))
         return t, t
     if u.netloc in ("recrutement.bpce.fr", "recrutement.natixis.com"):
         slug = [x for x in u.path.split("/") if x][-1]
@@ -820,7 +835,7 @@ def find_langs(desc, title=""):
 
 
 START_CHECKS_PER_RUN = 500
-DETAIL_VERSION = 7  # 3 : plusieurs dates de début ; 4 : visa / droit de travail, fin de période ≠ début
+DETAIL_VERSION = 8  # 3 : plusieurs dates de début ; 4 : visa / droit de travail, fin de période ≠ début
 START_VERSION = 5  # 5 : « will commence in January 2027 »
 
 
@@ -902,12 +917,12 @@ async def refine_starts(offers):
             if uc:
                 o["city"] = uc
         if o.get("page_city"):  # ville lue dans la page : revérifiée avec les règles actuelles
-            pc = norm_city(o["page_city"], "")
+            pc = norm_city(re.sub(r"(?i)\s+(?:country|state|province|region|postal|zip)\b.*$", "", o["page_city"]), "")
             if pc in ("Non précisée", "Plusieurs villes"):
                 o.pop("page_city"); o.pop("city_checked", None)
             else:
                 o["page_city"] = pc
-                if o.get("city") in ("Non précisée", "Plusieurs villes", ""):
+                if o.get("city") in ("Non précisée", "Plusieurs villes", "") or re.search(r"(?i)\s(?:country|state|province|region)$", o.get("city") or ""):
                     o["city"] = pc
     todo = [o for o in offers if not o.get("missing") and o.get("start_fail", 0) < 3
             and ((not o.get("start") and o.get("start_v", 0) < START_VERSION) or o.get("detail_v", 0) < DETAIL_VERSION
@@ -935,7 +950,7 @@ async def refine_starts(offers):
                            r"(?:Lieu|Localisation|Luogo|Ubicaci[óo]n)\s*:?\s*\n?\s*([A-ZÀ-Ý][\w' .-]{2,40})"):
                     m = re.search(rx, html if rx.startswith('"') else (full or ""))
                     if m:
-                        c = norm_city(m.group(1), "")
+                        c = norm_city(re.sub(r"(?i)\s+(?:country|state|province|region|postal|zip|address|department|job)\b.*$", "", m.group(1)), "")
                         if c not in ("Non précisée", "Plusieurs villes"):
                             break
                 if c in ("Non précisée", "Plusieurs villes"):  # sinon : villes citées dans le haut de l'annonce

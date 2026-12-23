@@ -207,16 +207,32 @@ def from_page(company, url, render=False):
         if not ds or len(l) > 160 or re.search(r"(?i)\bwe found \d+|deadline|^\d+ (?:results|events)", l):
             continue
         rest = l.replace(ds[0][2], "").strip(" ,.-–:|")
-        title = l if len(rest) >= 25 else next((lines[j] for j in range(i - 1, max(-1, i - 4), -1) if 8 <= len(lines[j]) <= 120 and not parse_dates(lines[j])
-                      and not re.match(r"(?i)^(date|time|title|description|event link|sign up|register)", lines[j])), None)
-        if not title:
+        JUNK = r"(?i)^(learn more|we found|\d+ (results|events)|register|sign up|registration|deadline|apply|date|time|title|description|event link)"
+        nxt = next((lines[j] for j in range(i + 1, min(len(lines), i + 3)) if 12 <= len(lines[j]) <= 140 and not parse_dates(lines[j])
+                    and not re.match(JUNK, lines[j]) and not re.search(r"(?i)\d{1,2}(:\d\d)?\s*(am|pm)", lines[j])), None)
+        prv = next((lines[j] for j in range(i - 1, max(-1, i - 4), -1) if 8 <= len(lines[j]) <= 120 and not parse_dates(lines[j])), None)
+        bare = re.sub(r"(?i)learn more|read more|register now|en savoir plus", "", rest).strip(" ,.-–:|")
+        if len(bare) < 4 and nxt and (not prv or re.match(JUNK, prv) or bare != rest):
+            title = nxt  # date seule sur sa ligne, titre juste en dessous (J.P. Morgan)
+            dlm = next((x for x in lines[i + 1:i + 7] if re.search(r"(?i)deadline", x)), None)
+        else:
+            dlm = None
+            title = None
+        title = title or (rest if len(rest) >= 25 else next((lines[j] for j in range(i - 1, max(-1, i - 4), -1) if 8 <= len(lines[j]) <= 120 and not parse_dates(lines[j])
+                      and not re.match(r"(?i)^(date|time|title|description|event link|sign up|register)", lines[j])), None))
+        if not title or re.match(r"(?i)^(we found|registration deadline|\d+ (results|events))", title):
             continue
         near = " ".join(lines[i:i + 4])
         if ds[0][1] < NOW.strftime("%Y-%m-%d"):
             continue
+        dl = None
+        if dlm:
+            m = re.search(r"(?i)deadline\s*:?\s*(.+)", dlm)
+            dd = parse_dates(m.group(1) + " " + ds[0][1][:4]) if m else None
+            dl = dd[0][1] if dd and dd[0][1] <= ds[0][1] else None
         evs.append({"id": ev_id(company, title, ds[0][1]), "company": company, "title": title, "date": ds[0][1],
                     "place": "En ligne" if is_online(title, near) else "Lieu à confirmer", "online": is_online(title, near),
-                    "deadline": None, "audience": None, "url": url, "src": "page", "reserved": reserved(title),
+                    "deadline": dl, "audience": None, "url": url, "src": "page", "reserved": reserved(title),
                     "profile_ok": profile_ok(title + " " + near, title)})
     return evs
 
@@ -242,7 +258,10 @@ def from_morgan_stanley():
             ok = False
         elif ok and aud and re.search(r"(?i)undergraduate", aud) and not re.search(r"(?i)postgraduate|master", aud):
             ok = None  # réservé aux étudiants de licence/bachelor : à vérifier pour un étudiant en Grande École
-        place = "En ligne" if online else ((x.get("eventAddress") or "").strip() or x.get("eventCountry") or "Lieu à confirmer")
+        addr = re.sub(r"(?i)^\s*(?:location|lieu)\s*[:\-–]\s*", "", S.clean(x.get("eventAddress") or ""))
+        if not addr or re.search(r"(?i)\bdate\b|\btime\b", addr) or len(addr) > 70:
+            addr = x.get("eventCountry") or "Lieu à confirmer"
+        place = "En ligne" if online else addr
         if re.search(r"(?i)in-person and virtual", fmt):
             place = (x.get("eventCountry") or "") + " + en ligne"
         out.append({"id": ev_id("Morgan Stanley", title, ds[0][1]), "company": "Morgan Stanley", "title": title, "date": ds[0][1],
