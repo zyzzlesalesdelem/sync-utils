@@ -1,5 +1,5 @@
 {
-"updated": "2026-12-23T01:02:05+00:00",
+"updated": "2026-12-23T09:03:38+00:00",
 "events": [
 {
 "id": "7ff3469e41a2",
@@ -14,7 +14,46 @@
 "src": "page",
 "reserved": null,
 "profile_ok": null,
+"kind": "evenement",
 "first_seen": "2026-12-23T00:21:31+00:00"
+},
+{
+"company": "emlyon business school",
+"title": "Careers Forum emlyon 2027",
+"date": "2027-01-11",
+"end": "2027-01-14",
+"place": "Lyon (campus) · 14 janv. en ligne",
+"online": false,
+"deadline": null,
+"audience": "Étudiants emlyon (tous programmes)",
+"profile_ok": true,
+"reserved": null,
+"url": "https://em-lyon.com/fr/agenda/careers-forum",
+"note": "11 et 12 janv. : journées généralistes à Lyon · 13 janv. : journée Audit et Conseil · 14 janv. : journée tous secteurs en ligne. Inscription sur JobTeaser.",
+"sessions": [
+[
+"2027-01-11",
+"2027-01-12",
+"Journées généralistes",
+"Campus de Lyon"
+],
+[
+"2027-01-13",
+"2027-01-13",
+"Journée Audit et Conseil",
+"Campus de Lyon"
+],
+[
+"2027-01-14",
+"2027-01-14",
+"Journée tous secteurs",
+"En ligne"
+]
+],
+"id": "8fa354a193de",
+"src": "manuel",
+"kind": "evenement",
+"first_seen": "2026-12-23T09:03:38+00:00"
 },
 {
 "id": "c80ad5c44c55",
@@ -29,6 +68,7 @@
 "src": "page",
 "reserved": null,
 "profile_ok": false,
+"kind": "evenement",
 "first_seen": "2026-12-22T23:53:53+00:00"
 },
 {
@@ -44,6 +84,7 @@
 "src": "page",
 "reserved": null,
 "profile_ok": false,
+"kind": "evenement",
 "first_seen": "2026-12-22T23:53:53+00:00"
 },
 {
@@ -59,6 +100,7 @@
 "src": "page",
 "reserved": null,
 "profile_ok": false,
+"kind": "evenement",
 "first_seen": "2026-12-22T23:53:53+00:00"
 },
 {
@@ -74,6 +116,7 @@
 "src": "page",
 "reserved": null,
 "profile_ok": false,
+"kind": "evenement",
 "first_seen": "2026-12-22T23:53:53+00:00"
 },
 {
@@ -89,6 +132,7 @@
 "src": "page",
 "reserved": null,
 "profile_ok": false,
+"kind": "evenement",
 "first_seen": "2026-12-22T23:53:53+00:00"
 },
 {
@@ -104,6 +148,7 @@
 "src": "page",
 "reserved": null,
 "profile_ok": null,
+"kind": "evenement",
 "first_seen": "2026-12-23T00:21:31+00:00"
 },
 {
@@ -119,7 +164,25 @@
 "src": "page",
 "reserved": "Women",
 "profile_ok": false,
+"kind": "evenement",
 "first_seen": "2026-12-22T23:53:53+00:00"
+},
+{
+"company": "emlyon business school",
+"title": "Gap Year Jobdating emlyon",
+"date": "2027-03-09",
+"place": "Lyon (campus)",
+"online": false,
+"deadline": null,
+"audience": "Étudiants emlyon qui cherchent un stage de césure",
+"profile_ok": true,
+"reserved": null,
+"url": "https://em-lyon.com/entreprises/employabilite/evenements-recrutement/evenements-recrutement-finance-conseil",
+"note": "Job dating dédié à l'année de césure, 9 mars 2027 de 14 h à 17 h. Inscription sur JobTeaser.",
+"id": "fc0c8589ef8a",
+"src": "manuel",
+"kind": "evenement",
+"first_seen": "2026-12-23T09:03:38+00:00"
 },
 {
 "id": "0b80edc44892",
@@ -134,6 +197,7 @@
 "url": "https://fidelityinternational.tal.net/vx/lang-en-GB/mobile-0/brand-5/candidate/so/pm/1/pl/1/opp/1452-2027-Women-in-Investment-Management-Spring-Insight-Programme-London-UK/en-GB",
 "src": "offre",
 "profile_ok": false,
+"kind": "evenement",
 "first_seen": "2026-12-22T20:59:00+00:00"
 },
 {
@@ -149,6 +213,7 @@
 "src": "page",
 "reserved": null,
 "profile_ok": null,
+"kind": "evenement",
 "first_seen": "2026-12-22T23:53:53+00:00"
 },
 {
@@ -164,6 +229,7 @@
 "url": "https://nomuracampus.tal.net/vx/lang-en-GB/mobile-0/appcentre-1/brand-4/candidate/so/pm/1/pl/1/opp/1478-2027-Discover-Nomura-Programme-Insight-Programme/en-GB",
 "src": "offre",
 "profile_ok": null,
+"kind": "evenement",
 "first_seen": "2026-12-22T20:59:00+00:00"
 },
 {
@@ -179,6 +245,7 @@
 "src": "page",
 "reserved": null,
 "profile_ok": null,
+"kind": "evenement",
 "first_seen": "2026-12-22T23:53:53+00:00"
 },
 {
@@ -194,7 +261,25 @@
 "src": "page",
 "reserved": null,
 "profile_ok": null,
+"kind": "evenement",
 "first_seen": "2026-12-22T23:53:53+00:00"
+},
+{
+"company": "Bank of America",
+"title": "2027 Spring Insight – Global Markets – London",
+"date": "2027-04-14",
+"place": "Londres",
+"online": false,
+"deadline": "2026-12-06",
+"audience": "Étudiants (au moins 18 ans)",
+"profile_ok": null,
+"reserved": null,
+"url": "https://careers.bankofamerica.com/en-us/students/job-detail/15295/2027-spring-insight-x2013-global-markets-x2013-london-london-united-kingdom",
+"note": "Job ID 15295 (JR-15295). Une journée sur le Global Markets à Londres. Candidatures annoncées jusqu'au 6 décembre 2026 : vérifie sur la page si elles sont encore ouvertes.",
+"id": "9393f3d88a5f",
+"src": "manuel",
+"kind": "evenement",
+"first_seen": "2026-12-23T09:03:38+00:00"
 },
 {
 "id": "ebca31d55410",
@@ -209,6 +294,7 @@
 "src": "page",
 "reserved": null,
 "profile_ok": null,
+"kind": "evenement",
 "first_seen": "2026-12-23T00:21:31+00:00"
 },
 {
@@ -224,6 +310,7 @@
 "url": "https://fidelityinternational.tal.net/vx/lang-en-GB/mobile-0/brand-5/candidate/so/pm/1/pl/1/opp/1451-2027-Spring-Insight-Programme-London-UK/en-GB",
 "src": "offre",
 "profile_ok": true,
+"kind": "evenement",
 "first_seen": "2026-12-22T20:59:00+00:00"
 },
 {
@@ -239,6 +326,7 @@
 "url": "https://hl.wd1.myworkdayjobs.com/en-US/Campus/job/London-UK/XMLNAME-2027-Black-Heritage-M-A-Insight-Day_R3837",
 "src": "offre",
 "profile_ok": false,
+"kind": "evenement",
 "first_seen": "2026-12-22T20:59:00+00:00"
 },
 {
@@ -254,6 +342,7 @@
 "url": "https://job-boards.eu.greenhouse.io/imc/jobs/4787218101",
 "src": "offre",
 "profile_ok": null,
+"kind": "evenement",
 "first_seen": "2026-12-22T20:59:00+00:00"
 },
 {
@@ -265,10 +354,11 @@
 "online": false,
 "deadline": null,
 "reserved": "Social Mobility",
-"audience": "Social Mobility Insight Day is designed for penultimate and final-year students from lower socio-economic backgrounds who are interested in careers in banking and finance at MUFG",
+"audience": null,
 "url": "https://mufgub.wd3.myworkdayjobs.com/en-US/MUFG-Careers/job/London/XMLNAME-2027-MUFG-Insight-Event---Breaking-Barriers--Social-Mobility-Insight-Day--in-person-_10078593-WD-1",
 "src": "offre",
 "profile_ok": false,
+"kind": "evenement",
 "first_seen": "2026-12-22T20:59:00+00:00"
 },
 {
@@ -284,6 +374,7 @@
 "url": "https://boards.greenhouse.io/point72/jobs/8974521002?gh_jid=8974521002",
 "src": "offre",
 "profile_ok": null,
+"kind": "evenement",
 "first_seen": "2026-12-22T20:59:00+00:00"
 }
 ],
