@@ -2151,7 +2151,7 @@ async def run() -> int:
         if is_true_sales(o.get("title", "")) and o.get("role") in (None, "", "Autre", "Recherche", "Structuration", "Trading", "Gestion d'actifs", "Banque privée / Wealth", "Marchés de capitaux"):
             o["role"] = "Sales" if not re.search(r"trad", o.get("title", ""), re.I) else "Sales & Trading"
             o["front_office"], o["metier"] = True, "Front office"
-        if "&" in o.get("title", ""):
+        if "&" in o.get("title", "") or o.get("title", "").lower().startswith("job posting title"):
             o["title"] = clean(o["title"])
         ty = [int(y) for y in re.findall(r"\b(20[2-3]\d)\b", o.get("title", ""))]
         # début très lointain sans l'année dans le titre (ex. « Summer Student » → nov. 2028) : date non fiable
