@@ -1414,6 +1414,8 @@ async def fetch_links(ctx, src, cfg):
             await page.wait_for_timeout(3500)
             await settle(page, src["name"])
             await prepare_page(page)
+            if re.search(r"application est en cours de maintenance|site (?:est )?en (?:cours de )?maintenance", await page.inner_text("body"), re.I):
+                src["_maint"] = True  # ex. CIC / Crédit Mutuel : la page d'offres affiche « en cours de maintenance »
             anchors = await page.eval_on_selector_all("a[href]", """els => els.map(a => {
                 const h = a.querySelector('h1,h2,h3,h4,h5,[class*="title" i]');
                 const box = a.closest('li,article,tr,[class*="card" i],[class*="job" i],[class*="result" i]') || a;
@@ -1861,7 +1863,8 @@ async def run() -> int:
             results[name] = kept
             st_ = {"company": name, "ok": len(raw) > 0 or bool(src.get("allow_empty")), "found": len(raw), "kept": len(kept)}
             if not raw and not src.get("allow_empty"):
-                st_["error"] = "le site n'a renvoyé aucune offre (page vide, bloquée ou changée)"
+                st_["error"] = ("site fermé temporairement (en maintenance chez la société)" if src.get("_maint")
+                                else "le site n'a renvoyé aucune offre (page vide, bloquée ou changée)")
             status.append(st_)
             print(f"[OK]     {name:28} {len(raw):4} offres, {len(kept):3} stages  ({time.monotonic()-t1:.0f}s)")
         except Exception as e:
