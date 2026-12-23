@@ -522,12 +522,12 @@ def get_path(obj, path):
     return obj
 
 
-def http_json(url, data=None, timeout=40, retries=3):
+def http_json(url, data=None, timeout=40, retries=3, headers=None):
     import time
     body = json.dumps(data).encode() if data is not None else None
     for attempt in range(5):
         req = urllib.request.Request(url, data=body, headers={
-            "User-Agent": UA, "Accept": "application/json", **({"Content-Type": "application/json"} if body else {})})
+            "User-Agent": UA, "Accept": "application/json", **({"Content-Type": "application/json"} if body else {}), **(headers or {})})
         try:
             with urllib.request.urlopen(req, timeout=timeout) as r:
                 return json.load(r)
@@ -1523,7 +1523,7 @@ def fetch_json_get(src, cfg):
     apis = src["api"] if isinstance(src["api"], list) else [src["api"]]
     for k, api in enumerate(apis):
         try:
-            items += get_path(http_json(api), src["items_path"]) or []
+            items += get_path(http_json(api, headers=src.get("headers")), src["items_path"]) or []
         except Exception:
             if k == 0 or not items:  # la 1re page doit répondre ; une page en trop (404) marque juste la fin de la liste
                 raise
