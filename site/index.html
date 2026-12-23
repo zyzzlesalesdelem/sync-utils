@@ -4,6 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="theme-color" content="#07080b">
+<script>try{if(JSON.parse(localStorage.getItem("sr_theme"))==="light"){document.documentElement.dataset.theme="light";document.querySelector('meta[name=theme-color]').content="#f6f7f9"}}catch(e){}</script>
 <meta name="color-scheme" content="dark">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
@@ -25,6 +26,20 @@
   --r:10px;--r2:14px;--h:38px;
   --sans:"Geist",system-ui,-apple-system,"Segoe UI",sans-serif;--mono:"Geist Mono",ui-monospace,SFMono-Regular,Menlo,monospace;
 }
+/* mode clair (bouton « Mode clair / Mode sombre ») */
+:root[data-theme=light]{color-scheme:light;
+  --bg:#f5f6f8;--bg2:#ffffff;--panel:#ffffff;--panel2:#f2f4f7;--raise:#e9ecf1;
+  --line:#e1e5eb;--line2:#d2d7e0;--line3:#b9c0cc;
+  --text:#141821;--text2:#3a4150;--muted:#586172;--faint:#737c8c;
+  --accent:#9a7426;--accent2:#b58b35;--accent-d:rgba(154,116,38,.10);--accent-l:rgba(154,116,38,.30);
+  --blue:#2c5ccc;--blue-d:rgba(44,92,204,.08);--green:#1b8657;--green-d:rgba(27,134,87,.10);
+  --warn:#9c6a0a;--warn-d:rgba(156,106,10,.10);--red:#c23434;--red-d:rgba(194,52,52,.08)}
+:root[data-theme=light] body{background:var(--bg)}
+:root[data-theme=light] header{background:rgba(255,255,255,.85)}
+:root[data-theme=light] aside{background:var(--bg2)}
+:root[data-theme=light] .modal{background:rgba(20,24,33,.35)}
+:root[data-theme=light] .box,:root[data-theme=light] .msp,:root[data-theme=light] .colist,:root[data-theme=light] .moremenu{box-shadow:0 18px 50px rgba(20,24,33,.18)}
+:root[data-theme=light] .btn.primary{color:#fff}
 *{box-sizing:border-box;margin:0;padding:0}
 html,body{background:var(--bg);color:var(--text);font-family:var(--sans);font-size:14px;line-height:1.45;-webkit-font-smoothing:antialiased;font-feature-settings:"ss01","cv11"}
 body{background:radial-gradient(1200px 500px at 70% -200px,rgba(201,164,92,.07),transparent 70%),radial-gradient(900px 400px at -10% 0,rgba(143,178,255,.05),transparent 70%),var(--bg);background-attachment:fixed;min-height:100vh}
@@ -303,6 +318,7 @@ code{background:var(--bg2);border:1px solid var(--line2);border-radius:5px;paddi
 .ev .meta{display:flex;flex-wrap:wrap;gap:6px 14px;font-size:13px;color:var(--text2)}.ev .aud{font-size:12.5px;color:var(--muted);margin-top:6px}
 .ev.nw{border-color:rgba(110,200,140,.55)}.evp{font-size:13px;color:var(--muted);display:flex;align-items:center;gap:8px}.evp .logo{width:26px!important;height:26px!important;min-width:26px;border-radius:7px;font-size:11px}.evp .logo img{width:100%;height:100%}.d-sec+.evp{display:block}.evp a{margin-right:10px}
 @media (max-width:640px){.modal{padding:0}.modal .box{border-radius:0;min-height:100vh;padding:18px 14px}.evf select{min-width:0;flex:1 1 45%}}
+@media (max-width:640px){.factions{flex-wrap:wrap;row-gap:8px}.factions>.sel{flex:1 1 100%;order:5;min-width:0}.factions>.sel select{width:100%}}
 #bMore{display:none}.moremenu{position:absolute;right:10px;top:54px;z-index:60;background:var(--bg2);border:1px solid var(--line2);border-radius:12px;padding:6px;min-width:200px;box-shadow:0 12px 30px rgba(0,0,0,.45)}
 .moremenu button{display:flex;align-items:center;gap:10px;width:100%;padding:11px 12px;border:0;background:none;color:var(--text);font:inherit;font-size:15px;border-radius:8px;text-align:left}.moremenu button:hover{background:var(--line)}
 .d-fix{margin:10px 0 0}.d-fix .btn{width:auto;padding:0 14px}
@@ -337,6 +353,7 @@ code{background:var(--bg2);border:1px solid var(--line2);border-radius:5px;paddi
   <symbol id="i-sliders" viewBox="0 0 24 24"><path d="M4 21v-7M4 10V3M12 21v-9M12 8V3M20 21v-5M20 12V3M1 14h6M9 8h6M17 16h6"/></symbol>
   <symbol id="i-eyeoff" viewBox="0 0 24 24"><path d="M17.9 17.9A10 10 0 0 1 12 20c-7 0-10-8-10-8a18 18 0 0 1 5.1-5.9M9.9 4.2A9 9 0 0 1 12 4c7 0 10 8 10 8a18 18 0 0 1-2.2 3.2M14.1 14.1a3 3 0 1 1-4.2-4.2M2 2l20 20"/></symbol>
   <symbol id="i-route" viewBox="0 0 24 24"><circle cx="6" cy="19" r="3"/><circle cx="18" cy="5" r="3"/><path d="M9 19h8.5a3.5 3.5 0 0 0 0-7h-11a3.5 3.5 0 0 1 0-7H15"/></symbol>
+  <symbol id="i-theme" viewBox="0 0 24 24"><circle cx="12" cy="12" r="4.5"/><path d="M12 2v2.5M12 19.5V22M4.2 4.2l1.8 1.8M18 18l1.8 1.8M2 12h2.5M19.5 12H22M4.2 19.8 6 18M18 6l1.8-1.8"/></symbol>
   <symbol id="i-dots" viewBox="0 0 24 24"><circle cx="5" cy="12" r="1.5" fill="currentColor"/><circle cx="12" cy="12" r="1.5" fill="currentColor"/><circle cx="19" cy="12" r="1.5" fill="currentColor"/></symbol>
   <symbol id="i-grid" viewBox="0 0 24 24"><rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><rect x="14" y="14" width="7" height="7" rx="1"/></symbol>
 </svg>
@@ -353,6 +370,7 @@ code{background:var(--bg2);border:1px solid var(--line2);border-radius:5px;paddi
     <button class="btn perso" id="bPlan"><svg class="ico"><use href="#i-route"/></svg><span>Ma césure</span></button>
     <button class="btn" id="bDisc" data-more><svg class="ico"><use href="#i-eyeoff"/></svg><span>Écartées</span></button>
     <button class="btn" id="bAlerts" data-more><svg class="ico"><use href="#i-bell"/></svg><span>Alertes</span> <b class="badge" id="alertBadge" hidden></b></button>
+    <button class="btn" id="bTheme" data-more title="Passer en mode clair ou sombre"><svg class="ico"><use href="#i-theme"/></svg><span>Mode clair</span></button>
     <button class="btn" id="bSettings" data-more title="Réglages"><svg class="ico"><use href="#i-gear"/></svg><span>Réglages</span></button>
     <button class="btn" id="bMore" aria-haspopup="true"><svg class="ico"><use href="#i-dots"/></svg><span>Plus</span></button>
     <div class="moremenu" id="moreMenu" hidden></div>
@@ -391,9 +409,9 @@ code{background:var(--bg2);border:1px solid var(--line2);border-radius:5px;paddi
         <label class="tog"><input type="checkbox" id="tHid"><span></span>Masquées</label>
         <label class="tog"><input type="checkbox" id="tNew"><span></span>Nouvelles</label>
         <label class="tog"><input type="checkbox" id="tUnread"><span></span>Non lues</label>
-        <label class="tog"><input type="checkbox" id="tSales" checked><span></span>Sales uniquement</label>
+        <label class="tog"><input type="checkbox" id="tSales"><span></span>Sales uniquement</label>
         <label class="tog"><input type="checkbox" id="tNoLang"><span></span>Sans autre langue exigée</label>
-        <label class="tog" title="Début entre juillet et septembre 2027, 6 mois (ou durée non précisée)"><input type="checkbox" id="tCesure" checked><span></span>Ma césure</label>
+        <label class="tog" title="Début entre juillet et septembre 2027, 6 mois (ou durée non précisée)"><input type="checkbox" id="tCesure"><span></span>Ma césure</label>
         </div>
         <div class="factions">
           <button class="btn ghost" id="seeAll" title="Retirer « Sales uniquement » et « Ma césure » (garde le front office)">Tout voir</button>
@@ -919,7 +937,10 @@ FIELDS.concat(TOGS).forEach(f=>$(f).addEventListener('input',()=>{page=1;render(
 document.addEventListener('keydown',e=>{if(e.key==='/'&&!/INPUT|TEXTAREA|SELECT/.test(document.activeElement.tagName)){e.preventDefault();$('q').focus()}});
 if(SHARED&&$('tCesure'))$('tCesure').checked=false;  // version partagée : pas de filtre « Ma césure »
 $('seeAll').onclick=()=>{setState({tFO:true,fSort:$('fSort').value})};
-const _seeAllSync=()=>{$('seeAll').hidden=!($('tSales').checked||$('tCesure').checked)};['tSales','tCesure'].forEach(t=>$(t).addEventListener('change',_seeAllSync));
+const _seeAllSync=()=>{$('seeAll').style.display=($('tSales').checked||$('tCesure').checked)?'':'none'};['tSales','tCesure'].forEach(t=>$(t).addEventListener('change',_seeAllSync));_seeAllSync();
+function setTheme(t){const L=t==='light';if(L)document.documentElement.dataset.theme='light';else delete document.documentElement.dataset.theme;store.set('theme',L?'light':'dark');
+  const m=document.querySelector('meta[name=theme-color]');if(m)m.content=L?'#f5f6f8':'#07080b';const b=$('bTheme');if(b)b.querySelector('span').textContent=L?'Mode sombre':'Mode clair'}
+setTheme(store.get('theme','dark'));$('bTheme').onclick=()=>setTheme(document.documentElement.dataset.theme==='light'?'dark':'light');
 $('views').onchange=e=>{if(e.target.value!=='')setState(views[+e.target.value].s);e.target.value=''};
 $('saveView').onclick=()=>{const n=prompt('Nom de la vue :','Ma vue');if(n){views.push({name:n,s:state()});store.set('views',views);store.set('viewsT',Date.now());renderViews();syncSoon()}};
 $('followFilters').onclick=()=>{const n=prompt('Nom de cette alerte :','Mes filtres');if(n){follows.filters.push({name:n,s:state()});store.set('follows',follows);syncAlerts();renderAlerts();alert('Filtres suivis. Les nouvelles offres apparaîtront dans « Alertes ».')}};
