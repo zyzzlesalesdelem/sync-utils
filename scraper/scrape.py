@@ -617,7 +617,9 @@ SEC_BLURB = re.compile(r"since (?:18|19|20)\d\d|known as|global leader|leading (
                        r"founded in|internships? (?:are|is) (?:a|an) (?:great|unique|excellent)|on-the-job training|you will receive|"
                        r"nous sommes|leader (?:mondial|européen)|depuis (?:18|19)\d\d|equal opportunit|diversity|inclusi|benefits|avantages|"
                        r"interested in working|not sure where to start|looking for an intern|(?:join|rejoindre) (?:our|notre)|"
-                       r"opportunity to experience|chance to get a feel|about (?:us|the (?:firm|company|division))|promote (?:tp icap|tullett|icap|the (?:group|firm|company))|promouvoir|you(?:'|’)ll achieve more at|some careers open more doors|^#\w|^(?:you are joining|you will join|join our|vous rejoindrez|vous rejoignez|rejoignez)\b|^(?:l[’']équipe|the team|our team|notre équipe|cette équipe)\b|^[\w’' -]{3,40} team$|"
+                       r"opportunity to experience|chance to get a feel|about (?:us|the (?:firm|company|division))|promote (?:tp icap|tullett|icap|the (?:group|firm|company))|promouvoir|you(?:'|’)ll achieve more at|some careers open more doors|^vous souhaitez|^vous (?:avez envie|aimez|êtes passionn|recherchez un stage)|^envie de|"
+                       r"^(?:tu|vous) veux|^you want to|^do you want|^are you (?:looking|interested|passionate|curious|eager)|^looking for an? (?:internship|opportunity|exciting)|"
+                       r"^want to|^interested in (?:a|an|joining)|^ready to|^pr[êe]t(?:e)? à|^(?:si|if) (?:vous|you) |^du hast lust|^lust auf|^bist du|^suchst du|^möchtest du|^#\w|^(?:you are joining|you will join|join our|vous rejoindrez|vous rejoignez|rejoignez)\b|^(?:l[’']équipe|the team|our team|notre équipe|cette équipe)\b|^[\w’' -]{3,40} team$|"
                        r"a pour principales missions|provides? coverage across|"
                        r"(?:are|is) organi[sz]ed (?:geographically|by|around)|receive training|real responsibilities alongside|all figures are sourced", re.I)
 SEC_DATE = re.compile(r"\b(?:january|february|march|april|may|june|july|august|september|october|november|december|janvier|février|mars|avril|"
@@ -634,7 +636,7 @@ def clean_section(lst):
     for l in lst or []:
         l = re.sub(r"\s+", " ", l).strip(" •·-–—*▪●◦:;")
         words = l.split()
-        if len(l) < 20 or SEC_JUNK.search(l) or SEC_BLURB.search(l) or SEC_DATE.search(l):
+        if len(l) < 20 or SEC_JUNK.search(l) or SEC_BLURB.search(l) or SEC_DATE.search(l) or re.search(r"(?i)\s(?:à|de|to|in|on|for|um|zu|les suivantes|following)$", l):
             continue
         if len(words) <= 5 and not re.search(r"[.,;:!?]", l) and ((SEC_HEAD.search(l) and len(words) <= 3) or all(w[:1].isupper() for w in words if w.isalpha())):
             continue  # intertitre
@@ -2103,6 +2105,18 @@ async def run() -> int:
                 else:
                     o.pop(k, None); o.pop(k + "_fr", None)
     await asyncio.to_thread(translate_sections, offers)
+    for o in offers:  # glossaire appliqué partout, y compris aux textes déjà traduits
+        if o.get("title_fr"):
+            o["title_fr"] = fix_fr(o["title_fr"], cap=True)
+            if o["title_fr"].lower() == strip_gender(o.get("title", "")).lower():
+                o.pop("title_fr", None)
+        for k in ("missions_fr", "profil_fr"):
+            if o.get(k):
+                o[k] = [fix_fr(x) for x in o[k]]
+        v = VERIFIED.get(o.get("id")) or next((v for key, v in VERIFIED.items() if key.startswith("http") and o.get("url", "").startswith(key)), None)
+        if v:  # relu à la main dans l'annonce (23 déc. 2026)
+            for k2, val in v.items():
+                o[k2] = val
     fixes = user_alerts().get("fixes") or {}
     for o in offers:
         a = o.get("ai") or {}
@@ -2461,9 +2475,9 @@ def ntfy(title, body, click=None, tags="warning"):
 
 
 # --- titres traduits en français (MyMemory : gratuit, sans clé) ----------------------------------------------
-TR_VERSION = 2  # 2 : glossaire fixe
-TR_PER_RUN = 80
-TITLE_LANG_RX = [("de", r"praktik|werkstud|m/w/d|w/m/d|\bim bereich\b|\bfür\b|\bund\b|abschluss|studierende|wirtschaft|bereich|mitarbeit"),
+TR_VERSION = 3  # 2 : glossaire fixe ; 3 : titres anglais / français non traduits
+TR_PER_RUN = 160
+TITLE_LANG_RX = [("de", r"praktik|werkstud|\bim bereich\b|\bfür\b|\bund\b|abschluss|studierende|wirtschaft|bereich|mitarbeit"),
                  ("es", r"becari|prácticas|practicas|\bpara\b|\bbecas?\b|\bdel área\b|\bgestión\b|españa"),
                  ("it", r"tirocin|stagista|stage curriculare|\bper il\b|\bdella\b|\bnell'|\bdi supporto\b|gestione"),
                  ("nl", r"\bstagiair\b|\(m/v\)|\bafstudeer|\bmeewerk|\bvoor\b|\bmet\b|\bbij\b"),
@@ -2473,8 +2487,39 @@ GENDER_RE = re.compile(r"\s*[\(\[]\s*(?:[mwfdhvx]\s*/\s*){1,3}[mwfdhvx]\s*[\)\]]
 # Glossaire fixe : toujours traduit de la même façon (titres, missions, profil)
 GLOSSARY = {"Equity Derivatives": "produits dérivés actions", "Derivatives": "produits dérivés", "Derivate": "produits dérivés",
             "Wholesale Banking": "banque de financement et d'investissement", "Werkstudentin": "job étudiant", "Werkstudent": "job étudiant",
-            "Werkstudierende": "job étudiant", "Becaria": "stage", "Becario": "stage", "Becas": "stages", "Beca": "stage"}
-GLOSSARY_V = 1
+            "Werkstudierende": "job étudiant", "Working Student": "job étudiant", "Becaria": "stage", "Becario": "stage", "Becas": "stages",
+            "Beca": "stage", "Internship": "stage", "Interns": "stagiaires", "Intern": "stagiaire", "Praktikantin": "stagiaire",
+            "Praktikant": "stagiaire", "Praktikum": "stage", "Stagiair": "stagiaire"}
+# anciennes traductions à remplacer partout (titres, missions, profil déjà traduits)
+FR_FIX = [(r"(?i)\b[ée]tudiant(?:\(e\)|e)?s?(?:/[ée]tudiante)? (?:salari[ée]e?(?:\(e\))?|employ[ée]e?(?:\(e\))?|travailleu(?:r|se)(?:\(-?se\))?|en alternance|travaillant)(?!\w)", "job étudiant"),
+          (r"(?i)\bbanque de gros\b|\bbanque en gros\b|\bservices bancaires de gros\b|\bbanque de d[ée]tail en gros\b", "banque de financement et d'investissement"),
+          (r"(?i)(?<!produits )(?<!instruments )(?<!contrats )\bd[ée]riv[ée]s\b", "produits dérivés"),
+          (r"(?i)\bd[ée]veloppement interne\b", "stagiaire développement"), (r"(?i)\bbourse\b(?= (?:de |en |d'))", "stage")]
+
+
+VERIFIED = {
+    "https://job-boards.greenhouse.io/galaxydigitalservices/jobs/6242350004": {"start": "2027-06", "starts": ["2027-06"], "duration": "9 sem.", "dur_m": 2.1,
+        "start_src": "page", "start_note": "Programme du 7 juin au 6 août 2027 (annonce)"},
+    "https://jobs.commerzbank.com/index.php?ac=jobad&id=63456": {"start": "2027-04", "starts": ["2027-04"], "start_src": "page",
+        "start_note": "Poste de trainee en CDI, premier jour le 1er avril 2027 (annonce) : pas un stage"},
+    "https://jpmc.fa.oraclecloud.com/hcmUI/CandidateExperience/en/sites/CX_1001/job/210813506": {"start": "2027-03", "starts": ["2027-03"], "start_src": "page",
+        "duration": "12-24 mois", "dur_m": 24.0, "start_note": "Job étudiant à temps partiel dès mars 2027, pendant un ou deux ans (annonce)"},
+    "https://recrutement.altays-progiciels.com/oddo/fr/offres/intern-product-development-client-solutions-mwd-2903058": {"duration": "6 mois", "dur_m": 6.0,
+        "start_note": "Date de début non indiquée dans l'annonce (durée : 6 mois)"},
+    "https://ing.wd3.myworkdayjobs.com/en-US/ICSGBLCOR/job/Frankfurt/Praktikant-Transaction-Service-Sales": {"duration": "6 mois", "dur_m": 6.0,
+        "start_note": "Début au choix : l'annonce demande d'indiquer la période dans la lettre"},
+    "https://db.wd3.myworkdayjobs.com/en-US/DBWebsite/job/Zrich-Uraniastrasse-9/Internship---Fixed-Income-Sales-and-Trading": {"duration": "3-6 mois", "dur_m": 6.0,
+        "start_note": "Date de début non indiquée dans l'annonce (durée : 3 à 6 mois)"},
+}
+
+
+def fix_fr(t, cap=False):
+    if not t:
+        return t
+    for rx, rep_ in FR_FIX:
+        t = re.sub(rx, rep_, t)
+    return t[:1].upper() + t[1:] if cap else t
+GLOSSARY_V = 2
 KEEP_TERMS = ["Sales & Trading", "Sales and Trading", "Sales", "Trading", "Structuring", "Global Markets", "Fixed Income",
               "Private Wealth Management", "Wealth Management", "Asset Management", "Private Banking", "Investment Banking", "Corporate Finance",
               "Capital Markets", "Debt Capital Markets", "Equity Capital Markets", "M&A", "FX", "Rates", "Credit", "Commodities",
@@ -2483,7 +2528,7 @@ KEEP_TERMS = ["Sales & Trading", "Sales and Trading", "Sales", "Trading", "Struc
 
 
 def title_lang(t):
-    tl = " " + (t or "").lower() + " "
+    tl = " " + strip_gender(t or "").lower() + " "
     for c, rx in TITLE_LANG_RX:
         if re.search(rx, tl):
             return c
