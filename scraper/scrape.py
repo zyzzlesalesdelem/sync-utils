@@ -130,7 +130,8 @@ NEVER_FO_RE = re.compile(r"\baml\b|anti[- ]money|money laundering|\bkyc\b|know y
 CA_RETAIL_RE = re.compile(r"client advisor|financial (?:planner|advisor)|business banking|business markets|branch|personal banking|"
                           r"small business|commercial banking (?:associate|account)|mortgage|teller", re.I)
 NOT_FO_RE = re.compile(RETAIL_RE.pattern + r"|transfer agent|fund servic|fund administration|fund accounting|custody|custodian|"
-                       r"settlement|reconciliation|middle[- ]office|back[- ]office|loan servic|kyc|onboarding", re.I)
+                       r"settlement|reconciliation|middle[- ]office|back[- ]office|loan servic|kyc|onboarding|digital transformation|innovation strateg|"
+                       r"transformation digitale|strat[ée]gie (?:d[’']innovation|digitale)", re.I)
 FO_ROLES = {"Sales & Trading", "Sales probable", "Structuration", "Sales", "Trading", "Quant / Strats", "Recherche", "M&A / Advisory",
             "Marchés de capitaux", "Private equity / Dette privée", "Gestion d'actifs", "Banque privée / Wealth", "Financement / Crédit"}
 
@@ -418,7 +419,8 @@ YEAR_RE = re.compile(r"\b(202[5-9]|2030)\b")
 def clean(t: str) -> str:
     t = re.sub(r"<[^>]+>", " ", t or "")
     t = _html.unescape(_html.unescape(t)).replace("\xa0", " ")  # « &#x2013; », « S&#xE3;o » (Citi) → « – », « São »
-    return re.sub(r"\s+", " ", t).strip()
+    t = re.sub(r"\s+", " ", t).strip()
+    return re.sub(r"(?i)^job posting title\s*:?\s*", "", t)
 
 
 def first(regexes, text):
@@ -617,7 +619,8 @@ SEC_BLURB = re.compile(r"since (?:18|19|20)\d\d|known as|global leader|leading (
                        r"founded in|internships? (?:are|is) (?:a|an) (?:great|unique|excellent)|on-the-job training|you will receive|"
                        r"nous sommes|leader (?:mondial|européen)|depuis (?:18|19)\d\d|equal opportunit|diversity|inclusi|benefits|avantages|"
                        r"interested in working|not sure where to start|looking for an intern|(?:join|rejoindre) (?:our|notre)|"
-                       r"opportunity to experience|chance to get a feel|about (?:us|the (?:firm|company|division))|promote (?:tp icap|tullett|icap|the (?:group|firm|company))|promouvoir|you(?:'|’)ll achieve more at|some careers open more doors|^vous souhaitez|^vous (?:avez envie|aimez|êtes passionn|recherchez un stage)|^envie de|"
+                       r"opportunity to experience|chance to get a feel|about (?:us|the (?:firm|company|division))|promote (?:tp icap|tullett|icap|the (?:group|firm|company))|promouvoir|you(?:'|’)ll achieve more at|some careers open more doors|\b(?:est|sont) (?:la|le|l[’']|une?|l[’']une?) (?:des |du )?(?:branche|banque|filiale|leader|acteur|premi[eè]re?|principale?s?|groupe)|"
+                       r"\b(?:is|are) (?:the|a|one of the) (?:leading |global |corporate |investment |largest |world[’']?s? )*(?:bank|branch|division|arm|provider|leader|firm|group)\b|^vous souhaitez|^vous (?:avez envie|aimez|êtes passionn|recherchez un stage)|^envie de|"
                        r"^(?:tu|vous) veux|^you want to|^do you want|^are you (?:looking|interested|passionate|curious|eager)|^looking for an? (?:internship|opportunity|exciting)|"
                        r"^want to|^interested in (?:a|an|joining)|^ready to|^pr[êe]t(?:e)? à|^(?:si|if) (?:vous|you) |^du hast lust|^lust auf|^bist du|^suchst du|^möchtest du|^#\w|^(?:you are joining|you will join|join our|vous rejoindrez|vous rejoignez|rejoignez)\b|^(?:l[’']équipe|the team|our team|notre équipe|cette équipe)\b|^[\w’' -]{3,40} team$|"
                        r"a pour principales missions|provides? coverage across|"
@@ -2481,7 +2484,7 @@ def ntfy(title, body, click=None, tags="warning"):
 
 
 # --- titres traduits en français (MyMemory : gratuit, sans clé) ----------------------------------------------
-TR_VERSION = 3  # 2 : glossaire fixe ; 3 : titres anglais / français non traduits
+TR_VERSION = 4  # 2 : glossaire fixe ; 3 : titres anglais / français non traduits
 TR_PER_RUN = 160
 TITLE_LANG_RX = [("de", r"praktik|werkstud|\bim bereich\b|\bfür\b|\bund\b|abschluss|studierende|wirtschaft|bereich|mitarbeit"),
                  ("es", r"becari|prácticas|practicas|\bpara\b|\bbecas?\b|\bdel área\b|\bgestión\b|españa"),
@@ -2495,9 +2498,13 @@ GLOSSARY = {"Equity Derivatives": "produits dérivés actions", "Derivatives": "
             "Wholesale Banking": "banque de financement et d'investissement", "Werkstudentin": "job étudiant", "Werkstudent": "job étudiant",
             "Werkstudierende": "job étudiant", "Working Student": "job étudiant", "Becaria": "stage", "Becario": "stage", "Becas": "stages",
             "Beca": "stage", "Internship": "stage", "Interns": "stagiaires", "Intern": "stagiaire", "Praktikantin": "stagiaire",
-            "Praktikant": "stagiaire", "Praktikum": "stage", "Stagiair": "stagiaire"}
+            "Praktikant": "stagiaire", "Praktikum": "stage", "Stagiair": "stagiaire",
+            "Transaction Services": "Transaction Services", "Transaction Service": "Transaction Services"}
 # anciennes traductions à remplacer partout (titres, missions, profil déjà traduits)
-FR_FIX = [(r"(?i)\b[ée]tudiant(?:\(e\)|e)?s?(?:/[ée]tudiante)? (?:salari[ée]e?(?:\(e\))?|employ[ée]e?(?:\(e\))?|travailleu(?:r|se)(?:\(-?se\))?|en alternance|travaillant)(?!\w)", "job étudiant"),
+FR_FIX = [(r"(?i)\b[ée]tudiant(?:\(e\)|e)?s (?:salari[ée]e?s|employ[ée]e?s|travailleu(?:r|se)s|en alternance|travaillant)(?!\w)", "jobs étudiants"),
+          (r"(?i)\b[ée]tudiant(?:\(e\)|e)?(?:/[ée]tudiante)? (?:salari[ée]e?(?:\(e\))?|employ[ée]e?(?:\(e\))?|travailleu(?:r|se)(?:\(-?se\))?|en alternance|travaillant)(?!\w)", "job étudiant"),
+          (r"(?i)\bservices? de transactions?\b", "Transaction Services"),
+          (r"(?i)\bjobs étudiants, stagiaires\b", "Jobs étudiants, stages"),
           (r"(?i)\bbanque de gros\b|\bbanque en gros\b|\bservices bancaires de gros\b|\bbanque de d[ée]tail en gros\b", "banque de financement et d'investissement"),
           (r"(?i)(?<!produits )(?<!instruments )(?<!contrats )\bd[ée]riv[ée]s\b", "produits dérivés"),
           (r"(?i)\bd[ée]veloppement interne\b", "stagiaire développement"), (r"(?i)\bbourse\b(?= (?:de |en |d'))", "stage")]
@@ -2525,8 +2532,8 @@ def fix_fr(t, cap=False):
     for rx, rep_ in FR_FIX:
         t = re.sub(rx, rep_, t)
     return t[:1].upper() + t[1:] if cap else t
-GLOSSARY_V = 2
-KEEP_TERMS = ["Sales & Trading", "Sales and Trading", "Sales", "Trading", "Structuring", "Global Markets", "Fixed Income",
+GLOSSARY_V = 3
+KEEP_TERMS = ["Transaction Banking", "Sales & Trading", "Sales and Trading", "Sales", "Trading", "Structuring", "Global Markets", "Fixed Income",
               "Private Wealth Management", "Wealth Management", "Asset Management", "Private Banking", "Investment Banking", "Corporate Finance",
               "Capital Markets", "Debt Capital Markets", "Equity Capital Markets", "M&A", "FX", "Rates", "Credit", "Commodities",
               "Treasury", "Risk Management", "Compliance", "Research", "Equity", "Equities", "Portfolio Management", "Client Solutions",
