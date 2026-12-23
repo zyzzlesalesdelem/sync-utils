@@ -937,9 +937,11 @@ async def refine_starts(offers):
         async with sem:
             try:
                 desc, full = await asyncio.wait_for(asyncio.to_thread(detail_text, o), 25)
-            except Exception:
+            except Exception as e:
                 o["start_fail"] = o.get("start_fail", 0) + 1
+                o["detail_err"] = (type(e).__name__ + " " + str(e))[:140]  # cause gardée dans les données pour le diagnostic
                 return
+            o.pop("detail_err", None)
             o["start_v"], o["detail_v"] = START_VERSION, DETAIL_VERSION
             if o.get("city") == "Non précisée":  # ville lue dans la page (données structurées ou « Location : … »)
                 o["city_checked"] = 2
@@ -1981,7 +1983,7 @@ async def run() -> int:
                 o["published"] = p["published"]
             o["published"] = o["published"] or (p or {}).get("published")
             if p:
-                for k in ("date_tries", "date_src", "page_checked", "page_role", "page_start", "sales_checked", "sales_page", "start_v", "start_src", "start_fail", "sales_fail", "detail_v", "duration", "dur_m", "langs", "page_city", "city_checked", "ai", "ai_v", "ai_err", "deadline", "dl_notified", "starts", "skills", "visa", "pub_fixed", "missions", "profil", "fav_dl_notified", "fav30_notified", "title_fr", "title_lang", "tr_v", "deadline_src", "alive_checked", "dur_est", "missions_fr", "profil_fr", "sec_tr"):
+                for k in ("date_tries", "date_src", "page_checked", "page_role", "page_start", "sales_checked", "sales_page", "start_v", "start_src", "start_fail", "sales_fail", "detail_v", "duration", "dur_m", "langs", "page_city", "city_checked", "ai", "ai_v", "ai_err", "deadline", "dl_notified", "starts", "skills", "visa", "pub_fixed", "missions", "profil", "fav_dl_notified", "fav30_notified", "title_fr", "title_lang", "tr_v", "deadline_src", "alive_checked", "dur_est", "missions_fr", "profil_fr", "sec_tr", "detail_err"):
                     if p.get(k):
                         o[k] = p[k]
             # offre déjà en ligne au tout premier passage sur cette société : on ne connaît pas sa vraie date
