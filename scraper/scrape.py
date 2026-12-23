@@ -706,11 +706,19 @@ def detail_text(o):
         return t, t
     if u.netloc.endswith(".talentview.io") and "/jobs/" in u.path:  # Talentview (Tikehau) : l'annonce est en JSON
         slug = u.path.split("/jobs/")[1].split("/")[0]
-        req = urllib.request.Request(f"https://api.talentview.io/funnel/v2/companies/{u.netloc.split('.')[0]}/campaigns/{slug}",
-                                     headers={"User-Agent": UA, "Accept": "application/json", "Origin": f"https://{u.netloc}",
-                                              "Referer": f"https://{u.netloc}/", "Accept-Language": "en"})
-        with urllib.request.urlopen(req, timeout=20) as r:
-            j = json.load(r)
+        api = f"https://api.talentview.io/funnel/v2/companies/{u.netloc.split('.')[0]}/campaigns/{slug}"
+        j, errs = None, []
+        for ua in (UA, "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0 Safari/537.36"):
+            req = urllib.request.Request(api, headers={"User-Agent": ua, "Accept": "application/json, text/plain, */*", "Origin": f"https://{u.netloc}",
+                                                       "Referer": f"https://{u.netloc}/", "Accept-Language": "en"})
+            try:
+                with urllib.request.urlopen(req, timeout=20) as r:
+                    j = json.load(r)
+                break
+            except urllib.error.HTTPError as e:
+                errs.append(f"{e.code} {e.read(120).decode('utf-8', 'ignore')}")
+        if j is None:
+            raise RuntimeError("talentview " + " | ".join(errs) + " " + api[-60:])
         mo = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"]
         extra = ""
         if j.get("job_start"):
@@ -928,6 +936,9 @@ async def refine_starts(offers):
                 o["page_city"] = pc
                 if o.get("city") in ("Non précisée", "Plusieurs villes", "") or re.search(r"(?i)\s(?:country|state|province|region)$", o.get("city") or ""):
                     o["city"] = pc
+    for o in offers:  # Talentview : nouvel essai avec la lecture corrigée (une fois)
+        if "talentview.io" in o.get("url", "") and str(o.get("detail_err", "")).startswith("HTTPError"):
+            o["start_fail"] = 0
     todo = [o for o in offers if not o.get("missing") and o.get("start_fail", 0) < 3
             and ((not o.get("start") and o.get("start_v", 0) < START_VERSION) or o.get("detail_v", 0) < DETAIL_VERSION
                  or (o.get("city") == "Non précisée" and o.get("city_checked", 0) < 2))]
