@@ -1,10 +1,10 @@
 {
-"updated": "2026-12-23T00:06:42+00:00",
+"updated": "2026-12-23T00:21:31+00:00",
 "events": [
 {
-"id": "ee498cc2906d",
+"id": "7ff3469e41a2",
 "company": "Goldman Sachs",
-"title": "Applications for Goldman Sachs 2028 Summer Internships Will Open January 1, 2027",
+"title": "Applications for Goldman Sachs 2028 Summer Internships Will Open",
 "date": "2027-01-01",
 "place": "Lieu à confirmer",
 "online": false,
@@ -14,7 +14,7 @@
 "src": "page",
 "reserved": null,
 "profile_ok": null,
-"first_seen": "2026-12-22T23:31:37+00:00"
+"first_seen": "2026-12-23T00:21:31+00:00"
 },
 {
 "id": "c80ad5c44c55",
@@ -92,19 +92,19 @@
 "first_seen": "2026-12-22T23:53:53+00:00"
 },
 {
-"id": "8c436883ae7e",
+"id": "e2a55d0cbbd2",
 "company": "J.P. Morgan",
-"title": "We found 2 events",
+"title": "J.P. Morgan Asset & Wealth Management Risk Morning@Morgan",
 "date": "2027-02-04",
 "place": "Lieu à confirmer",
 "online": false,
-"deadline": null,
+"deadline": "2027-01-15",
 "audience": null,
 "url": "https://www.jpmorganchase.com/careers/events",
 "src": "page",
 "reserved": null,
 "profile_ok": null,
-"first_seen": "2026-12-22T23:31:37+00:00"
+"first_seen": "2026-12-23T00:21:31+00:00"
 },
 {
 "id": "b8c28d89f468",
@@ -141,7 +141,7 @@
 "company": "Morgan Stanley",
 "title": "2027 Spring Insight: Operations (Glasgow)",
 "date": "2027-04-06",
-"place": "Location: Morgan Stanley Office Date: Tuesday 6th April 2027 Time: 15:00-17:00",
+"place": "United Kingdom",
 "online": false,
 "deadline": "2027-03-21",
 "audience": "Undergraduate",
@@ -171,7 +171,7 @@
 "company": "Morgan Stanley",
 "title": "2027 Spring Insight: Careers Across Finance, Risk & Business Services (Glasgow)",
 "date": "2027-04-07",
-"place": "Location: Morgan Stanley Office Date: Wednesday 7th April 2027 Time: 15:00-17:00",
+"place": "United Kingdom",
 "online": false,
 "deadline": "2027-03-21",
 "audience": "Undergraduate",
@@ -186,7 +186,7 @@
 "company": "Morgan Stanley",
 "title": "2027 Technology Spring Insight (Glasgow)",
 "date": "2027-04-08",
-"place": "Date - Thursday 8th April 2027 Further details to be provided upon invitation.",
+"place": "United Kingdom",
 "online": false,
 "deadline": "2027-03-14",
 "audience": "Undergraduate",
@@ -197,19 +197,19 @@
 "first_seen": "2026-12-22T23:53:53+00:00"
 },
 {
-"id": "f2d94ee65552",
+"id": "ebca31d55410",
 "company": "J.P. Morgan",
-"title": "Registration Deadline: Jan 15th",
+"title": "JPMorganChase Building The Business Challenge",
 "date": "2027-04-14",
 "place": "Lieu à confirmer",
 "online": false,
-"deadline": null,
+"deadline": "2027-02-01",
 "audience": null,
 "url": "https://www.jpmorganchase.com/careers/events",
 "src": "page",
 "reserved": null,
 "profile_ok": null,
-"first_seen": "2026-12-22T23:31:37+00:00"
+"first_seen": "2026-12-23T00:21:31+00:00"
 },
 {
 "id": "a26cb799967c",
