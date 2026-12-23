@@ -2101,10 +2101,16 @@ async def run() -> int:
             if o.get(k):
                 c = clean_section(o[k])
                 if c:
+                    if c != o[k]:
+                        o.pop(k + "_fr", None)  # texte nettoyé : l'ancienne traduction ne correspond plus
                     o[k] = c
                 else:
                     o.pop(k, None); o.pop(k + "_fr", None)
     await asyncio.to_thread(translate_sections, offers)
+    for o in offers:
+        for k in ("missions", "profil"):
+            if o.get(k + "_fr") and len(o[k + "_fr"]) != len(o.get(k) or []):
+                o.pop(k + "_fr", None)
     for o in offers:  # glossaire appliqué partout, y compris aux textes déjà traduits
         if o.get("title_fr"):
             o["title_fr"] = fix_fr(o["title_fr"], cap=True)
@@ -2997,10 +3003,17 @@ def ntfy_title(t, default="Stage Radar"):
         return "=?UTF-8?B?" + base64.b64encode(t.encode("utf-8")).decode() + "?="
 
 
-def ntfy_send(topic, title, body, click=None, priority=None, tags="briefcase"):
+def offer_link(o):
+    """Lien de notif : la fiche de l'offre sur le site perso (sinon l'annonce)."""
+    return f"{SITE_URL.rstrip('/')}/#o={o['id']}" if SITE_URL else o["url"]
+
+
+def ntfy_send(topic, title, body, click=None, priority=None, tags="briefcase", actions=None):
     hdr = {"Title": ntfy_title(title), "Tags": tags, **quiet_headers()}
     if click:
         hdr["Click"] = click
+    if actions:
+        hdr["Actions"] = actions
     if priority:
         hdr["Priority"] = str(priority)
     req = urllib.request.Request(f"https://ntfy.sh/{topic}", data=body.encode(), method="POST", headers=hdr)
@@ -3062,7 +3075,8 @@ def notify_journal(offers):
                 f"\n{when} · repérée à {NOW.astimezone(ZoneInfo('Europe/Paris')).strftime('%H:%M')}\nAlerte : {why}" +
                 ("\n★ Peut débuter entre juillet et septembre 2027" if prio else ""))
         try:
-            ntfy_send(topic, ("★ " if prio else "") + (o.get("title_fr") or o["title"]), body, click=o["url"],
+            ntfy_send(topic, ("★ " if prio else "") + (o.get("title_fr") or o["title"]), body, click=offer_link(o),
+                      actions=f"view, Annonce, {o['url']}" if SITE_URL else None,
                       priority=5 if prio else None, tags="rotating_light,moneybag" if prio else "briefcase")
             journal[o["id"]] = iso(NOW)
             sent += 1
