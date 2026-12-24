@@ -709,18 +709,7 @@ def detail_text(o):
             parts = parts[1:]
         tenant = u.netloc.split(".")[0]
         api = f"https://{u.netloc}/wday/cxs/{tenant}/{parts[0]}/" + "/".join(parts[1:])
-        try:
-            j = json.loads(fetch_page(api, accept="application/json")).get("jobPostingInfo", {})
-        except urllib.error.HTTPError as e:
-            if e.code != 429:
-                raise
-            h = fetch_page(url)  # l'API refuse : la page elle-même contient l'annonce (données JobPosting)
-            m = PAGE_DESC_RE.search(h)
-            if not m:
-                raise RuntimeError("HTTP Error 429 (API) et page sans annonce")
-            t = clean(json.loads('"' + m.group(1) + '"'))
-            _DESC_HTML[url] = "<p>" + re.sub(r"\s*(•|·|\n)\s*", "</p><p>", _html.escape(t)) + "</p>"
-            return t, t
+        j = json.loads(fetch_page(api, accept="application/json")).get("jobPostingInfo", {})
         _DESC_HTML[url] = j.get("jobDescription", "")
         t = clean(j.get("jobDescription", ""))
         return t, t
@@ -1404,6 +1393,13 @@ async def refine_starts(offers):
                 o["page_city"] = pc
                 if o.get("city") in ("Non précisée", "Plusieurs villes", "") or re.search(r"(?i)\s(?:country|state|province|region)$", o.get("city") or ""):
                     o["city"] = pc
+    try:  # lectures déjà faites à la main pour les sites lents
+        seed = json.loads((Path(__file__).parent / "rd_seed.json").read_text(encoding="utf-8"))
+    except Exception:
+        seed = {}
+    for o in offers:
+        if not o.get("rd") and o["id"] in seed:
+            o["rd"] = seed[o["id"]]
     today_s = NOW.strftime("%Y-%m-%d")
     for o in offers:  # annonce illisible 3 fois : un nouvel essai par jour (site lent ou bloqué un moment)
         if o.get("start_fail", 0) >= 3 and o.get("fail_retry") != today_s and not o.get("missing"):
@@ -1413,8 +1409,11 @@ async def refine_starts(offers):
                  or (o.get("city") == "Non précisée" and o.get("city_checked", 0) < 2))]
     todo.sort(key=lambda o: (not o.get("front_office"), o.get("first_seen", "")), reverse=False)
     todo = todo[:100000 if MANUAL else START_CHECKS_PER_RUN]
-    wd = [o for o in todo if "myworkdayjobs" in o["url"]]  # Workday bloque les lectures trop rapides : une à la fois, 90 par passage
-    skip = {id(o) for o in wd[90:]}
+    wd = [o for o in todo if "myworkdayjobs" in o["url"]]  # Workday n'accepte qu'environ 4 lectures par minute : 24 par passage, jamais lues d'abord
+    import random
+    random.shuffle(wd)
+    wd.sort(key=lambda o: (bool(o.get("rd")), not o.get("front_office")))
+    skip = {id(o) for o in wd[24:]}
     todo = [o for o in todo if id(o) not in skip]
     sem, slow, slow_ko = asyncio.Semaphore(16), asyncio.Semaphore(1), [0]
     found = 0
@@ -1423,19 +1422,17 @@ async def refine_starts(offers):
         nonlocal found
         is_wd = "myworkdayjobs" in o["url"]
         async with (slow if is_wd else sem):
-            if is_wd and slow_ko[0] >= 3:
-                return  # 3 refus de suite : on reprendra au prochain passage
+            if is_wd and slow_ko[0] >= 8:
+                return  # 8 refus de suite : on reprendra au prochain passage
             try:
                 if is_wd:
-                    await asyncio.sleep(1.3)
+                    await asyncio.sleep(9)
                 desc, full = await asyncio.wait_for(asyncio.to_thread(detail_text, o), 25)
                 slow_ko[0] = 0 if is_wd else slow_ko[0]
             except Exception as e:
                 if "429" in str(e):
                     slow_ko[0] += 1
                     o["detail_err"] = "HTTPError HTTP Error 429: trop de lectures, réessai au prochain passage"
-                    if is_wd:
-                        await asyncio.sleep(12)
                     return
                 o["start_fail"] = o.get("start_fail", 0) + 1
                 o["detail_err"] = (type(e).__name__ + " " + str(e))[:140]  # cause gardée dans les données pour le diagnostic
