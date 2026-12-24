@@ -28,6 +28,7 @@ SOURCES_FILE = ROOT / "scraper" / "sources.yaml"
 OFFERS_FILE = ROOT / "site" / "offers.json"
 UA = "Mozilla/5.0 (compatible; StageRadar/1.0; suivi personnel d'offres de stage)"
 MISSING_RUNS_BEFORE_REMOVAL = 3
+KNOWN_SEED = json.loads((Path(__file__).parent / "known_seed.json").read_text(encoding="utf-8")) if (Path(__file__).parent / "known_seed.json").exists() else {}  # offres retirées avant que le robot ne garde leur date d'origine
 LIFE = {}
 NOW = datetime.now(timezone.utc)
 # passage complet (sites ouverts dans un navigateur) seulement 3 fois par jour, sinon passage rapide (API)
@@ -341,6 +342,11 @@ def norm_city(location, title):
     if re.match(r"^\s*\d+\s+(locations|lieux|sites)", loc, re.I):
         return "Plusieurs villes"
     loc = re.sub(r"^(?:stage|cdi|cdd|offre du moment|alternance)\s+", "", loc, flags=re.I)
+    m = re.match(r"[A-ZÀ-Ýa-zà-ÿ'’.]+(?:-[A-ZÀ-Ýa-zà-ÿ'’.]+)+(?=\s*(?:$|[,;|/(–:]| - ))", loc)  # « Bois-le-Duc », « Gujan-Mestras » : nom composé gardé entier
+    if m and (re.search(r"-(?:l[eao]s?|l[èe]s|sur|sous|en|du|de|des|d|aux?|et|am|an|der|im|op|on|upon|y|del?|den|het)-", m.group(), re.I)
+              or re.match(r"(?i)(?:saint|sainte|sankt|san|sant|santa|mont|villeneuve|neuilly|bad|baden|den|la|le|les|baie|bourg|pont|val)-", m.group())
+              or re.search(r"(?i)france|belgi|canada|qu[ée]bec|suisse|pays-bas|netherlands", loc[m.end():])) and not COUNTRY_RE.search(" " + m.group().split("-")[-1]):
+        return "-".join(w if w.islower() else w.capitalize() if w.isupper() else w for w in m.group().split("-"))
     part = re.split(r"[,;|/(\-–:]| - ", loc)[0].strip()
     part = COUNTRY_RE.sub("", part).strip()
     if len(part) < 3 or NOT_PLACE_RE.search(part) or len(part) > 28 or len(part.split()) > 3 or re.search(r"\d", part):
@@ -458,6 +464,59 @@ def classify(title: str, extra: str, location: str) -> dict:
 
 
 PUPIL_RE = re.compile(r"sch[üu]ler|stage d.observation|stage de (?:3e|troisi[èe]me|seconde)|coll[ée]gien|lyc[ée]en", re.I)
+
+
+# Preuve qu'une offre est un stage, une alternance, un VIE ou un job étudiant : intitulé, type de contrat ou texte de l'annonce
+STAGE_TITLE_RE = re.compile(
+    r"(?i)\bintern(?:s|ships?|e|es)?\b|\binterns?hip|\bstages?\b|\bstagi?aires?\b|\bstage[ur]|\bstagist|altern(?:an|ie)|apprenti|\bappr\.|(?-i:\bV\.?\s?I\.?\s?E\b)|"
+    r"\bbec(?:a|as|ario|aria|arios)\b|pr[áa]cticas|praktik|werkstud|werksstud|student|[ée]tudiant|studium|tiroc|est[áa]gi|\bsummer\b|off[- ]?cycle|placement|co-?op\b|"
+    r"spring (?:week|insight)|\binsight|ausbildung|azubi|dual(?:es)? stud|c[ée]sure|gap year|starp|sta[żz](?:yst)?|стаж|\bSTA\b|rechtsreferendar|aprendiz|jovem|industrial trainee")
+STAGE_TYPE_RE = re.compile(r"(?i)^(?:stage|interns?(?:hip)?|vie|alternance|apprenti\w*|job [ée]tudiant|student|working student|trainee / internship)\b")
+JOB_TYPE_RE = re.compile(r"(?i)^(?:cdi|cdd|graduate programme|zero hours|permanent)\b")
+STAGE_TEXT_RE = re.compile(
+    r"(?i)\b(?:this|our|the|your|an?|paid|\d+[- ]?months?|month|weeks?|summer|winter|cycle|full[- ]time|academic|curricular)[\s-]+(?:\w+[ -]+){0,2}?(?:internship|industrial placement|work placement)s?\b"
+    r"(?!\W{0,2}(?:experience|or (?:work|job|relevant|professional)|exp\b))|\bas an? (?:\w+ ){0,2}intern\b|\binternship (?:program(?:me)?|position|contract|period|duration|will|is|offer|opportunit)|"
+    r"\b(?:interns? will|the intern|our interns?)\b|intern and apprentice|job (?:type|family|sub type):? ?intern|traineeship contract|"
+    r"\b(?:ce|ton|votre|notre|du|le|ces) stages?\b(?! pr[ée]c)|\bstage de (?:\d|fin|six|quatre|trois)|recherch\w+ (?:un|son|votre)?\s?stag|\bstagiaires?\b|contrat (?:d['’])?(?:en )?(?:alternance|apprentissage)|"
+    r"(?-i:\bV\.?I\.?E\b)|volontariat international|apprenticeship|\bapprentices? (?:will|engaged)|\bco-?op (?:term|student|program)|"
+    r"\b(?:das|dein|deines|ihr|ihres|unser|pflicht|im) ?praktik(?:um|ums)\b|werkstudent\w*|working student|contratto:? stage|tirocinio (?:curr|extra|di)|\bbecari[oa]\b|"
+    r"pr[áa]cticas (?:profesionales|en|remun|acad)|contrato de aprendi")
+STAGE_TEXT_NO = re.compile(r"(?i)previous|prior|relevant|completed|\bpast\b|earlier|similar|former|[ée]ventuel|premi[èe]re?|pr[ée]c[ée]dent|convert|returning|a plus")
+
+
+def contract_type(src, extra):
+    """Type de contrat donné par la liste du site : « stage », « emploi » ou None."""
+    if src.get("type_first"):  # BNP : la carte commence par « Stage », « CDI », « CDD »…
+        x = clean(extra or "")
+        x = re.sub(r"^(?:.{0,180}?\s)??(?=(?:CDI|CDD|Stage|VIE|Alternance|Job étudiant|Graduate Programme|Zero Hours)\b)", "", x, count=1)
+        return "stage" if STAGE_TYPE_RE.match(x) else "emploi" if JOB_TYPE_RE.match(x) else None
+    if src.get("all_internships"):  # liste filtrée « stage » par le site lui-même
+        return "stage"
+    if src.get("extra_fields") and re.search(r"(?i)\binternship\b", extra or ""):  # Jane Street : « Summer Internship »
+        return "stage"
+    return None
+
+
+def stage_text(text, html=""):
+    """L'annonce confirme-t-elle un stage ? True / False (emploi, ou rien d'écrit)."""
+    et = re.findall(r'employmentType"\s*:\s*\[?\s*"([^"]+)', html or "")
+    if any(STAGE_TYPE_RE.match(x) for x in et):
+        return True
+    if any(JOB_TYPE_RE.match(x) for x in et):
+        return False
+    for m in STAGE_TEXT_RE.finditer(text or ""):
+        if not STAGE_TEXT_NO.search(text[max(0, m.start() - 40):m.end()]):
+            return True
+    return False
+
+
+def confirm_stage(o):
+    """Marque « unconf » les offres que rien ne confirme comme stage : ni affichées, ni notifiées (page « Écartées »)."""
+    ok = bool(STAGE_TITLE_RE.search(o.get("title") or "")) or o.get("ct") == "stage" or bool((o.get("rd") or {}).get("i")) or is_event_title(o.get("title") or "")
+    if ok:
+        o.pop("unconf", None)
+    else:
+        o["unconf"] = True
 
 
 def is_internship(title: str, extra: str, all_internships: bool) -> bool:
@@ -857,6 +916,8 @@ _PER += [(r"\b(?:early|d[ée]but|beginning of|start of|anfang|inizio|principios 
          (r"\b(?:rentr[ée]e|back[- ]to[- ]school)(?: de)?(?: septembre)?", "Rentrée {y}", 9, 2)]
 PERIOD_RES = [(re.compile(rx + _OF + r"(" + _Y + r")(?!\d)", re.I), lab, m, n) for rx, lab, m, n in _PER]
 PERIOD_RES += [(re.compile(r"(?<!\d)(" + _Y + r")[\s/|-]*" + rx + r"\b(?!\s*20\d)", re.I), lab, m, n) for rx, lab, m, n in _PER[:6] + _PER[9:13]]
+_SW = r"(spring|printemps|summer|[ée]t[ée]|autumn|fall|automne|winter|hiver)"
+SEASONS_RE = re.compile(r"\b" + _SW + r"\s*(?:and|&|or|et|ou|/)\s*" + _SW + r"\s*(" + _Y + r")(?!\d)", re.I)
 WINTER2_RE = re.compile(r"\b(?:winter|hiver)\s*(20\d\d)\s*[/-]\s*(?:20)?(\d\d)\b", re.I)
 QLIST_RE = re.compile(r"\b([qts])\s?([1-4])\s*(-|–|to|or|ou|and|et|/|&|,|à)\s*[qts]?\s?([1-4])\s*(?:of |de |,|/)?\s*(" + _Y + r")|(?<!\d)(" + _Y + r")\s*([qts])\s?([1-4])\s*(-|–|to|or|ou|and|et|/|&|,|à)\s*[qts]?\s?([1-4])\b", re.I)
 ASAP2_RE = re.compile(r"\b(?:as soon as possible|asap|a\.s\.a\.p|d[èe]s que possible|imm[ée]diate(?:ment|ly)?|imm[ée]diat|ab sofort|sofort|schnellstm[öo]glich|n[äa]chstm[öo]glich\w*|au plus (?:t[ôo]t|vite)|"
@@ -921,6 +982,15 @@ def _date_tokens(t, title_year=None, us=False, in_title=False):
             continue
         rng = re.search(r"-|–|to|à", sp)
         put(m.start(), m.end(), multi=[(f"{c}{q} {y} ({_ML[n * q - n]}–{_ML[n * q - 1]})", _span(y, n * q - n + 1, n)) for q in (range(a, b + 1) if rng else (a, b))], months=_span(y, n * a - n + 1, n), label=f"{c}{a} {y}")
+    for m in SEASONS_RE.finditer(t):  # « spring and summer 2027 »
+        y = _yy(m.group(3))
+        ms = []
+        for w in (m.group(1), m.group(2)):
+            hit = next(((lab, m0, n) for rx, lab, m0, n in _PER[9:13] if re.fullmatch(rx, w, re.I)), None)
+            if hit:
+                ms.append((f"{hit[0].format(y=y)} ({_ML[hit[1] - 1]}–{_ML[hit[1] + hit[2] - 2]})", _span(y, hit[1], hit[2])))
+        if len(ms) == 2:
+            put(m.start(), m.end(), multi=ms, months=ms[0][1], label=ms[0][0], field=bool(re.search(r"(?i)(?:available|open|opportunit\w+)\W+(?:\w+\W+){0,3}$", t[max(0, m.start() - 40):m.start()])))
     for m in WINTER2_RE.finditer(t):
         y = int(m.group(1))
         put(m.start(), m.end(), months=_span(y, 12, 3), label=f"Hiver {y}-{(y + 1) % 100:02d} (déc.–févr.)")
@@ -949,6 +1019,10 @@ def _date_tokens(t, title_year=None, us=False, in_title=False):
             if not y2 and not y1:
                 ya = re.search(r"\b20(2[4-9])\b", t[m.end():m.end() + 80])
                 yy2 = 2000 + int(ya.group(1)) if ya else title_year
+                if not yy2 and RANGE_WORDS.search(sep) and re.search(r"(?i)internship\W{0,3}$", t[max(0, m.start() - 14):m.start()]):
+                    yy2 = NOW.year if k1 >= NOW.month - 3 else NOW.year + 1  # « Summer Internship May-August » : le prochain été
+                    put(m.start(), m.end(), months=[_ym(yy2, k1)], range=(k2 - k1) % 12 + 1, end=_ym(*_add(yy2, k1, (k2 - k1) % 12)), field=True)
+                    continue
                 if not yy2:
                     continue
                 Y1 = Y2 = yy2
@@ -1103,7 +1177,7 @@ def read_start(title, desc, full="", ref=None, us=False):
             c = START_CTX.search(l)
             strong = bool(ADJ.search(l) or (c and not CTX_WEAK.search(c.group(0))))
             near = INTERN_NEAR.search(l[-70:]) or INTERN_NEAR.search(r_[:45])
-            good = strong or (not strict and ((c and near) or START_AFTER.search(r_) or (k.get("range") and near)))
+            good = strong or k.get("field") or (not strict and ((c and near) or START_AFTER.search(r_) or (k.get("range") and near)))
             if not good and prev is not None and k["a"] - prev <= 22 and not re.search(r"[.;!?\n]", t[prev:k["a"]]):
                 good = True  # « un en mars 2027, deux en juillet 2027 et un en septembre 2027 »
                 strong = got[-1][0]
@@ -1330,6 +1404,17 @@ def page_no_links(html):
     return clean(body)[:30000]
 
 
+def _label_months(lab):
+    """Mois couverts par un libellé affiché (« T3 2027 (juil.–sept.) », « Juillet 2027 », « Juin à août 2027 »)."""
+    y = re.search(r"20\d\d", lab)
+    m = re.search(r"\((\S+)–(\S+)\)", lab)
+    if y and m and m.group(1) in _ML and m.group(2) in _ML:
+        a, b = _ML.index(m.group(1)) + 1, _ML.index(m.group(2)) + 1
+        return _span(int(y.group()), a, b - a + 1) if b >= a else []
+    f = [i + 1 for i, n in enumerate(_MF) if re.search(rf"(?i)\b{n}\b", lab)]
+    return _span(int(y.group()), f[0], f[-1] - f[0] + 1) if y and f else []
+
+
 def apply_dates(o):
     """Début et durée affichés : l'annonce relue d'abord, puis la liste du site, puis le titre. Rien n'est deviné."""
     rd, ls = o.get("rd"), o.get("ls")
@@ -1346,6 +1431,9 @@ def apply_dates(o):
     o["start"] = ""
     if s_:
         o.update({k: s_[k] for k in ("start", "starts", "start_p", "start_m") if s_.get(k)})
+        if o.get("start_m") and any(x.startswith("Été ") for x in o.get("start_p") or []):
+            autres = {x for lab in o["start_p"] if not lab.startswith("Été ") for x in _label_months(lab)}
+            o["start_m"] = [x for x in o["start_m"] if x[5:] not in ("07", "08") or x in autres]
         o["start_src"] = "title" if s_.get("src") == "title" else "liste" if s_ is ls else "page"
     d = (rd or {}).get("d") or list(read_duration(o.get("title", ""), "", "", s_ if s_ and s_.get("dur") else None))
     if rd or not o.get("duration") or o.get("dur_est"):
@@ -1406,6 +1494,7 @@ async def refine_starts(offers):
             o["start_fail"], o["fail_retry"] = 2, today_s
     todo = [o for o in offers if not o.get("missing") and o.get("start_fail", 0) < 3
             and ((not o.get("start") and o.get("start_v", 0) < START_VERSION) or o.get("detail_v", 0) < DETAIL_VERSION or (o.get("rd") or {}).get("v", 0) < DATES_V
+                 or ("i" not in (o.get("rd") or {}) and (not o.get("start") or (not STAGE_TITLE_RE.search(o.get("title") or "") and o.get("ct") != "stage")))
                  or (o.get("city") == "Non précisée" and o.get("city_checked", 0) < 2))]
     todo.sort(key=lambda o: (not o.get("front_office"), o.get("first_seen", "")), reverse=False)
     todo = todo[:100000 if MANUAL else START_CHECKS_PER_RUN]
@@ -1463,7 +1552,8 @@ async def refine_starts(offers):
                 full_ = (page_no_links(raw) if raw else (full or "")) + job_fields(raw)
                 desc_ = f"{desc}\n{full_}" if any(h in o["url"] for h in ONE_OFFER) else desc
                 st_ = read_start(o.get("title", ""), desc_, full_, first_ref(o), zone_of(o) == "Amérique du Nord")
-                o["rd"] = {"v": DATES_V, "s": st_, "d": list(read_duration(o.get("title", ""), desc_, full_, st_))}
+                o["rd"] = {"v": DATES_V, "s": st_, "d": list(read_duration(o.get("title", ""), desc_, full_, st_)),
+                           "i": stage_text(f"{desc}\n{full_}", raw)}
                 found += bool(st_)
                 if not o.get("deadline"):
                     dl = find_deadline(desc or "", full or "", _DESC_HTML.get(o["url"]) or _PAGE_CACHE.get(o["url"], ""))
@@ -1865,6 +1955,8 @@ async def fetch_links(ctx, src, cfg):
         try:
             await page.goto(url, wait_until="domcontentloaded", timeout=45000)
             await page.wait_for_timeout(3500)
+            if src.get("pages") and url != urls[0] and "page=" not in page.url:
+                break  # après la dernière page, BNP renvoie vers la liste complète sans le filtre « Stage » : on s'arrête
             await settle(page, src["name"])
             await prepare_page(page)
             if re.search(r"application est en cours de maintenance|site (?:est )?en (?:cours de )?maintenance", await page.inner_text("body"), re.I):
@@ -2286,7 +2378,12 @@ async def run() -> int:
 
     user_back = []
 
-    async def handle(src, coro, limit=240):
+    prev_n = {}
+    for o in old.values():
+        if not o.get("missing"):
+            prev_n[o["company"]] = prev_n.get(o["company"], 0) + 1
+
+    async def handle(src, coro, limit=240, again=None):
         name = src["name"]
         t1 = time.monotonic()
         if user_back:
@@ -2300,6 +2397,13 @@ async def run() -> int:
             return
         try:
             raw = await asyncio.wait_for(coro, timeout=limit)
+            if again and prev_n.get(name, 0) >= 8 and len(raw) < 0.75 * prev_n[name] and not user_back:
+                print(f"[RELU]   {name:28} {len(raw)} offres au lieu de {prev_n[name]} : deuxième lecture")
+                try:
+                    seen_u = {r["url"] for r in raw}
+                    raw = list(raw) + [r for r in await asyncio.wait_for(again(), timeout=limit) if r["url"] not in seen_u]
+                except Exception as e:
+                    print(f"         deuxième lecture impossible : {str(e)[:80]}")
             kept = []
             for r in raw:
                 title = clean(r["title"])
@@ -2309,8 +2413,11 @@ async def run() -> int:
                 if r.get("city"):
                     c["city"] = r["city"]
                 cid = offer_id(r["url"])
+                ct = contract_type(src, r.get("extra", ""))
+                if ct == "emploi" and not STAGE_TITLE_RE.search(title):
+                    continue  # CDI, CDD… : pas un stage
                 kept.append({"id": cid if cid in old else alias.get(cid, cid), "title": title, "url": r["url"],
-                             "company": name, "structure": src["structure"],
+                             "company": name, "structure": src["structure"], **({"ct": ct} if ct else {}),
                              "published": r.get("published") or find_date(r.get("extra", "")), **c,
                              **({"pub30": True} if r.get("pub30") else {}), **({"pub_rel": True} if r.get("pub_rel") else {})})
             results[name] = kept
@@ -2329,7 +2436,7 @@ async def run() -> int:
 
     # 1) API en parallèle
     api_src = [s for s in sources if s["type"] in API and s["type"] not in BROWSER]
-    await asyncio.gather(*(handle(s, asyncio.to_thread(API[s["type"]], s, cfg)) for s in api_src))
+    await asyncio.gather(*(handle(s, asyncio.to_thread(API[s["type"]], s, cfg), again=lambda s=s: asyncio.to_thread(API[s["type"]], s, cfg)) for s in api_src))
 
     # 2) sites à ouvrir dans un navigateur
     async def browser_chain():
@@ -2370,7 +2477,8 @@ async def run() -> int:
 
             async def chain(items):
                 for s in items:
-                    await handle(s, BROWSER[s["type"]](ctx, s, cfg), limit=600 if s.get("detail_city") else 300 if len(s.get("urls", [])) > 10 else 180)
+                    await handle(s, BROWSER[s["type"]](ctx, s, cfg), limit=600 if s.get("detail_city") else 300 if len(s.get("urls", [])) > 10 or s.get("pages") else 180,
+                                 again=lambda s=s: BROWSER[s["type"]](ctx, s, cfg))
             # quatre files en parallèle (deux Workday, deux pour les autres sites) : passage ~2x plus court sur le Mac
             wd = [s for s in br_src if s["type"] == "workday"]
             ot = [s for s in br_src if s["type"] != "workday"]
@@ -2390,7 +2498,7 @@ async def run() -> int:
         for o in (o for v in results.values() for o in v):  # ce qu'on sait déjà de l'offre (date de début, sales…)
             p = old.get(o["id"]) or {}
             for k in ("date_tries", "date_src", "page_checked", "page_role", "page_start", "sales_checked", "sales_page",
-                      "start_v", "start_src", "start_fail", "sales_fail", "detail_v", "duration", "dur_m", "langs", "page_city", "city_checked", "ai", "ai_v", "ai_err", "deadline", "dl_notified", "starts", "skills", "visa", "pub_fixed", "missions", "profil", "fav_dl_notified", "fav30_notified", "title_fr", "title_lang", "tr_v", "deadline_src", "alive_checked", "dur_est", "missions_fr", "profil_fr", "sec_tr", "desk_desc", "detail_err", "fail_retry", "rd"):
+                      "start_v", "start_src", "start_fail", "sales_fail", "detail_v", "duration", "dur_m", "langs", "page_city", "city_checked", "ai", "ai_v", "ai_err", "deadline", "dl_notified", "starts", "skills", "visa", "pub_fixed", "missions", "profil", "fav_dl_notified", "fav30_notified", "title_fr", "title_lang", "tr_v", "deadline_src", "alive_checked", "dur_est", "missions_fr", "profil_fr", "sec_tr", "desk_desc", "detail_err", "fail_retry", "rd", "ct"):
                 if p.get(k) and not o.get(k):
                     o[k] = p[k]
         await enrich_dates([o for v in results.values() for o in v])
@@ -2436,6 +2544,7 @@ async def run() -> int:
             st["error"] = "Mac : " + mac_err[st["company"]] + (" · GitHub : " + st["error"] if st.get("error") else "")
     # 3) fusion avec l'historique
     offers, seen, new = [], set(), []
+    known = {k: v for k, v in {**KNOWN_SEED, **(prev.get("known") or {})}.items() if v >= (NOW - timedelta(days=240)).isoformat()}
     ok_companies = {s["company"] for s in status if s["ok"] and not s.get("carried")}
     prev_count = {}
     for o in old.values():
@@ -2445,7 +2554,7 @@ async def run() -> int:
     prev_st = {p["company"]: p for p in prev.get("status", [])}
     for st in status:  # une source qui perd d'un coup plus de la moitié de ses offres : on garde les anciennes et on prévient (une seule fois)
         n_prev, n_now = prev_count.get(st["company"], 0), len(results.get(st["company"], []))
-        if st["company"] in ok_companies and n_prev >= 6 and n_now < 0.5 * n_prev:
+        if st["company"] in ok_companies and ((n_prev >= 6 and n_now < 0.5 * n_prev) or (n_prev >= 8 and n_now < 0.75 * n_prev)):
             since = prev_st.get(st["company"], {}).get("drop_since")
             if since and since < (NOW - timedelta(hours=24)).isoformat():  # baisse confirmée depuis 24 h : c'est réel, on l'accepte
                 accepted.append((st["company"], n_now, n_prev))
@@ -2470,18 +2579,19 @@ async def run() -> int:
                 o["id"] = alias[offer_id(o["url"])]
                 p = old[o["id"]]
             seen.add(o["id"])
-            o["first_seen"] = p["first_seen"] if p else now
+            back = known.get(o["id"]) if not p else None  # déjà connue, retirée puis remise en ligne : jamais « Nouveau »
+            o["first_seen"] = p["first_seen"] if p else back or now
             if p and p.get("published") and (o.get("pub30") or o.get("pub_rel")):  # dates relatives (« Posted Today », « 30+ jours ») : la 1re date reste
                 o["published"] = p["published"]
             o["published"] = o["published"] or (p or {}).get("published")
             if p:
-                for k in ("date_tries", "date_src", "page_checked", "page_role", "page_start", "sales_checked", "sales_page", "start_v", "start_src", "start_fail", "sales_fail", "detail_v", "duration", "dur_m", "langs", "page_city", "city_checked", "ai", "ai_v", "ai_err", "deadline", "dl_notified", "starts", "skills", "visa", "pub_fixed", "missions", "profil", "fav_dl_notified", "fav30_notified", "title_fr", "title_lang", "tr_v", "deadline_src", "alive_checked", "dur_est", "missions_fr", "profil_fr", "sec_tr", "detail_err", "fail_retry", "rd"):
+                for k in ("date_tries", "date_src", "page_checked", "page_role", "page_start", "sales_checked", "sales_page", "start_v", "start_src", "start_fail", "sales_fail", "detail_v", "duration", "dur_m", "langs", "page_city", "city_checked", "ai", "ai_v", "ai_err", "deadline", "dl_notified", "starts", "skills", "visa", "pub_fixed", "missions", "profil", "fav_dl_notified", "fav30_notified", "title_fr", "title_lang", "tr_v", "deadline_src", "alive_checked", "dur_est", "missions_fr", "profil_fr", "sec_tr", "detail_err", "fail_retry", "rd", "ct"):
                     if p.get(k):
                         o[k] = p[k]
             # offre déjà en ligne au tout premier passage sur cette société : on ne connaît pas sa vraie date
             o["baseline"] = p.get("baseline", False) if p else (name not in companies_known)
             o["missing"] = 0
-            if not p and not o["baseline"]:
+            if not p and not o["baseline"] and not back:
                 new.append(o)
             offers.append(o)
     gone = []
@@ -2547,6 +2657,7 @@ async def run() -> int:
                     except Exception:
                         pass
             if o["missing"] >= MISSING_RUNS_BEFORE_REMOVAL:
+                known[oid] = o.get("first_seen") or now
                 continue
         offers.append(o)
     await enrich_dates(offers)
@@ -2586,6 +2697,7 @@ async def run() -> int:
                 o[k2] = val
     fixes = user_alerts().get("fixes") or {}
     for o in offers:
+        confirm_stage(o)
         a = o.get("ai") or {}
         if a.get("sales"):
             o["role"] = "Sales"
@@ -2687,7 +2799,7 @@ async def run() -> int:
         notify_deadlines(offers)  # avant l'enregistrement, pour ne prévenir qu'une fois
         notify_favs(offers)
     OFFERS_FILE.parent.mkdir(parents=True, exist_ok=True)
-    OFFERS_FILE.write_text(json.dumps({"updated": now, "mac_updated": mac_updated, "status": status, "offers": offers},
+    OFFERS_FILE.write_text(json.dumps({"updated": now, "mac_updated": mac_updated, "status": status, "known": known, "offers": offers},
                                       ensure_ascii=False, separators=(",", ":")), encoding="utf-8")
     print(f"\n{len(offers)} offres, dont {sum(bool(o.get('front_office')) for o in offers)} front office, {len(new)} nouvelles.")
     if old:
@@ -3479,7 +3591,8 @@ def ntfy_send(topic, title, body, click=None, priority=None, tags="briefcase", a
         return 200 <= r.status < 300
 
 
-RELU_AVANT = "2026-12-24T11:09:00+00:00"  # offres repérées avant la relecture générale des dates : déjà traitées
+RELU_AVANT = "2026-12-24T23:26:00+00:00"  # offres repérées avant la relecture générale des dates : déjà traitées
+NOTIF_ERREUR = {"b948036d356d"}  # BNP « Sales Support Officer » (CDD) : n'aurait jamais dû être notifiée
 SNAP_KEYS = ("title", "title_fr", "company", "city", "url", "start", "starts", "start_p", "duration", "role", "structure", "first_seen", "published")
 # offres notifiées puis retirées avant que le journal ne garde leur fiche (relues dans l'historique du dépôt)
 NOTIF_SEED = {
@@ -3497,6 +3610,8 @@ def journal_entries(journal, offers):
     by = {o["id"]: o for o in offers}
     out = {}
     for k, v in journal.items():
+        if k in NOTIF_ERREUR:
+            continue
         v = {"t": v} if isinstance(v, str) else dict(v)
         if v["t"].startswith("2026-12-22T00:26:03"):
             v["old"] = 1  # envoyées par l'ancien système : date exacte non gardée
@@ -3524,7 +3639,7 @@ def notify_journal(offers):
     recent = (NOW - timedelta(days=4)).isoformat()
     cand = []
     for o in offers:
-        if o.get("baseline") or o.get("missing") or (o.get("first_seen") or "") < max(recent, RELU_AVANT):
+        if o.get("unconf") or o.get("baseline") or o.get("missing") or (o.get("first_seen") or "") < max(recent, RELU_AVANT):
             continue
         why = None
         st_all = [x for x in start_months(o) if x != "asap"]
@@ -3625,7 +3740,7 @@ def notify(new):
         al = {}
     sel = []
     for o in new:
-        if o.get("baseline") or o.get("past_prog") or o.get("is_event"):
+        if o.get("baseline") or o.get("past_prog") or o.get("is_event") or o.get("unconf"):
             continue
         # césure finie en juin 2028 : pas d'alerte pour un stage qui commence en juin 2028 ou après (ex. TD « Summer 2028 »)
         st_ = [x for x in (o.get("starts") or [o.get("start")]) if x and x != "asap"]

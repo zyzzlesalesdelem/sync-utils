@@ -21,7 +21,7 @@ def main():
     delais = [["Société", "Intitulé", "Ville", "Publiée le", "Début du stage", "Écart (jours)", "Poste", "Date utilisée"]]
     sales = [["Société", "Intitulé", "Ville", "Poste", "Compétences citées"]]
     for o in offers:
-        if o.get("missing"):
+        if o.get("missing") or o.get("unconf"):
             continue
         pub = (o.get("published") or "")[:10] if not o.get("pub30") else ""
         src = "Publication"
