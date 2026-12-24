@@ -100,11 +100,14 @@ aside{border-left:1px solid var(--line);padding:22px 22px 40px;position:sticky;t
 .msb:hover{border-color:var(--line3)}.ms.on .msb{border-color:var(--accent-l);color:var(--accent2)}
 .msp{position:absolute;z-index:35;left:0;top:calc(100% + 6px);width:max(100%,260px);background:var(--panel2);border:1px solid var(--line2);border-radius:12px;padding:6px;box-shadow:0 24px 60px rgba(0,0,0,.6);text-transform:none;letter-spacing:0}
 .mss{width:100%;height:34px;background:var(--bg2);border:1px solid var(--line2);border-radius:8px;padding:0 10px;outline:none;font-size:13px;margin-bottom:4px}
-.msl{max-height:280px;overflow:auto}
+.msp.rt{left:auto;right:0}
+.msl{max-height:min(280px,38vh);overflow:auto}
 .mso{display:flex;align-items:center;gap:9px;padding:6px 8px;border-radius:7px;cursor:pointer;font-size:13px;color:var(--text2)}
 .mso:hover{background:var(--raise);color:var(--text)}
 .sel .mso input{accent-color:var(--accent);width:15px;height:15px;padding:0;border:0;appearance:auto;-webkit-appearance:auto;flex:none;background:none}
 .mso[hidden]{display:none}
+.msx{display:flex;align-items:center;gap:9px;padding:8px;border-top:1px solid var(--line);margin-top:4px;cursor:pointer;font-size:13px;color:var(--text)}
+.sel .msx input{accent-color:var(--accent);width:15px;height:15px;padding:0;border:0;appearance:auto;-webkit-appearance:auto;flex:none;background:none}
 .mso span{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .mso b{font-family:var(--mono);font-weight:400;font-size:13px;color:var(--faint)}
 .msf{display:flex;justify-content:flex-end;border-top:1px solid var(--line);margin-top:4px;padding-top:4px}
@@ -282,7 +285,7 @@ code{background:var(--bg2);border:1px solid var(--line2);border-radius:5px;paddi
 .letterbox{margin:12px 0;display:flex;flex-direction:column;gap:8px}.ltxt{width:100%;background:var(--bg2);color:inherit;border:1px solid var(--line2);border-radius:10px;padding:10px;font:inherit;font-size:13px;line-height:1.5}
 
 /* version partagée */
-.shared #bAlerts,.shared #bSettings,.shared label:has(#tCesure),.shared .perso{display:none!important}
+.shared #bAlerts,.shared #bSettings,.shared .perso{display:none!important}
 .shared .brand small{display:inline}
 
 @media (max-width:1480px){.grid2{grid-template-columns:repeat(4,minmax(0,1fr))}}
@@ -306,10 +309,6 @@ code{background:var(--bg2);border:1px solid var(--line2);border-radius:5px;paddi
 .fixbox{border:1px dashed var(--line2);border-radius:12px;padding:12px;margin:12px 0;display:none}.fixbox.open{display:block}
 .fixbox .row{display:grid;grid-template-columns:1fr 1fr;gap:8px}.fixbox label{font-size:12px;color:var(--muted);display:block}.fixbox input,.fixbox select{width:100%;margin-top:3px}
 .tag.me{border-color:rgba(232,193,112,.5);color:#e8c170}
-.plan{overflow-x:auto}.plan table{border-collapse:collapse;width:100%;min-width:760px;font-size:13px}.plan th{font-weight:500;color:var(--muted);padding:4px 2px;text-align:center}
-.plan td{padding:3px 2px;border-top:1px solid var(--line)}.plan td.lab{max-width:260px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;padding-right:10px}
-.plan .cell{height:20px;border-radius:4px}.plan .on{background:rgba(232,193,112,.55)}.plan .on.ok{background:rgba(110,200,140,.6)}.plan .on.maybe{background:rgba(143,178,255,.45)}
-.plan .cov td{font-weight:600;text-align:center}.plan .gap{color:var(--red)}
 .msgbox{width:100%;min-height:86px;margin-top:6px;font-size:13px}
 .shared .perso{display:none!important}
 .orig{font-size:12px;color:var(--muted);margin-top:2px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.d-head .orig{white-space:normal}
@@ -352,7 +351,6 @@ code{background:var(--bg2);border:1px solid var(--line2);border-radius:5px;paddi
   <symbol id="i-arrow" viewBox="0 0 24 24"><path d="M7 17 17 7M8 7h9v9"/></symbol>
   <symbol id="i-sliders" viewBox="0 0 24 24"><path d="M4 21v-7M4 10V3M12 21v-9M12 8V3M20 21v-5M20 12V3M1 14h6M9 8h6M17 16h6"/></symbol>
   <symbol id="i-eyeoff" viewBox="0 0 24 24"><path d="M17.9 17.9A10 10 0 0 1 12 20c-7 0-10-8-10-8a18 18 0 0 1 5.1-5.9M9.9 4.2A9 9 0 0 1 12 4c7 0 10 8 10 8a18 18 0 0 1-2.2 3.2M14.1 14.1a3 3 0 1 1-4.2-4.2M2 2l20 20"/></symbol>
-  <symbol id="i-route" viewBox="0 0 24 24"><circle cx="6" cy="19" r="3"/><circle cx="18" cy="5" r="3"/><path d="M9 19h8.5a3.5 3.5 0 0 0 0-7h-11a3.5 3.5 0 0 1 0-7H15"/></symbol>
   <symbol id="i-theme" viewBox="0 0 24 24"><circle cx="12" cy="12" r="4.5"/><path d="M12 2v2.5M12 19.5V22M4.2 4.2l1.8 1.8M18 18l1.8 1.8M2 12h2.5M19.5 12H22M4.2 19.8 6 18M18 6l1.8-1.8"/></symbol>
   <symbol id="i-dots" viewBox="0 0 24 24"><circle cx="5" cy="12" r="1.5" fill="currentColor"/><circle cx="12" cy="12" r="1.5" fill="currentColor"/><circle cx="19" cy="12" r="1.5" fill="currentColor"/></symbol>
   <symbol id="i-grid" viewBox="0 0 24 24"><rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><rect x="14" y="14" width="7" height="7" rx="1"/></symbol>
@@ -367,7 +365,6 @@ code{background:var(--bg2);border:1px solid var(--line2);border-radius:5px;paddi
     <button class="btn" id="bCos" data-more><svg class="ico"><use href="#i-bank"/></svg><span>Sociétés</span></button>
     <button class="btn" id="bApps"><svg class="ico"><use href="#i-doc"/></svg><span>Candidatures</span> <b class="badge" id="appBadge" hidden></b></button>
     <button class="btn perso" id="bEv"><svg class="ico"><use href="#i-cal"/></svg><span>Événements</span> <b class="badge" id="evBadge" hidden></b></button>
-    <button class="btn perso" id="bPlan"><svg class="ico"><use href="#i-route"/></svg><span>Ma césure</span></button>
     <button class="btn" id="bDisc" data-more><svg class="ico"><use href="#i-eyeoff"/></svg><span>Écartées</span></button>
     <button class="btn" id="bAlerts" data-more><svg class="ico"><use href="#i-bell"/></svg><span>Alertes</span> <b class="badge" id="alertBadge" hidden></b></button>
     <button class="btn" id="bTheme" data-more title="Passer en mode clair ou sombre"><svg class="ico"><use href="#i-theme"/></svg><span>Mode clair</span></button>
@@ -394,7 +391,7 @@ code{background:var(--bg2);border:1px solid var(--line2);border-radius:5px;paddi
         <div class="f">Poste<div class="sel ms" data-ms="fRole" data-all="Tous"><input type="hidden" id="fRole"><button type="button" class="msb">Tous</button><div class="msp" hidden></div></div></div>
         <label class="f">Langue de l’offre<div class="sel"><select id="fLang"><option value="">Toutes</option><option value="fr">Français</option><option value="en">Anglais</option></select></div></label>
         <label class="f">Durée du stage<div class="sel"><select id="fDur"><option value="">Peu importe</option><option value="6">6 mois</option><option value="lt6">Moins de 6 mois</option><option value="gt6">Plus de 6 mois (VIE, 12 mois…)</option><option value="none">Durée non précisée</option></select></div></label>
-        <label class="f">Début du stage<div class="sel"><select id="fStart"><option value="">Peu importe</option></select></div></label>
+        <div class="f">Début du stage<div class="sel ms" data-ms="fStart" data-all="Peu importe"><input type="hidden" id="fStart"><button type="button" class="msb">Peu importe</button><div class="msp" hidden><label class="msx"><input type="checkbox" id="tStartNone"><span>Inclure les débuts non précisés</span></label></div></div></div>
         <div class="f">Ville<div class="sel ms" data-ms="fCity" data-all="Toutes"><input type="hidden" id="fCity"><button type="button" class="msb">Toutes</button><div class="msp" hidden></div></div></div>
         <label class="f">Division<div class="sel"><select id="fDiv"><option value="">Toutes</option></select></div></label>
         <label class="f">Programme<div class="sel"><select id="fProg"><option value="">Tous</option></select></div></label>
@@ -411,10 +408,9 @@ code{background:var(--bg2);border:1px solid var(--line2);border-radius:5px;paddi
         <label class="tog"><input type="checkbox" id="tUnread"><span></span>Non lues</label>
         <label class="tog"><input type="checkbox" id="tSales"><span></span>Sales uniquement</label>
         <label class="tog"><input type="checkbox" id="tNoLang"><span></span>Sans autre langue exigée</label>
-        <label class="tog" title="Début entre juillet et septembre 2027, 6 mois (ou durée non précisée)"><input type="checkbox" id="tCesure"><span></span>Ma césure</label>
         </div>
         <div class="factions">
-          <button class="btn ghost" id="seeAll" title="Retirer « Sales uniquement » et « Ma césure » (garde le front office)">Tout voir</button>
+          <button class="btn ghost" id="seeAll" title="Retirer « Sales uniquement » (garde le front office)">Tout voir</button>
           <button class="btn ghost moreBtn" id="moreF" title="Afficher ou masquer les filtres détaillés"><svg class="ico"><use href="#i-sliders"/></svg><span id="moreFt">Moins de filtres</span></button>
           <div class="sel"><select id="views" title="Vues enregistrées"><option value="">Vues enregistrées</option></select></div>
           <button class="btn icon" id="saveView" title="Enregistrer ces filtres comme vue"><svg class="ico"><use href="#i-bookmark"/></svg></button>
@@ -460,7 +456,6 @@ code{background:var(--bg2);border:1px solid var(--line2);border-radius:5px;paddi
 <div class="modal" id="mEv"><div class="box wide evbox"><button class="btn icon x" data-close>✕</button><h2>Événements</h2><p class="sub">Journées découverte, insight days, webinaires, forums des sociétés suivies. Seulement à venir, le plus proche d’abord. Aucune date n’est devinée : sans date écrite, « date à confirmer ».</p>
 <div class="evf"><select id="evCo"><option value="">Toutes les sociétés</option></select><select id="evMode"><option value="">En ligne et sur place</option><option value="on">En ligne</option><option value="off">Sur place</option></select><label class="tog"><input type="checkbox" id="evMe" checked><span></span>Ouvert à mon profil</label></div>
 <div id="evBody"></div></div></div>
-<div class="modal" id="mPlan"><div class="box wide" style="width:min(1100px,100%)"><button class="btn icon x" data-close>✕</button><h2>Planificateur de césure</h2><p class="sub">12 mois de césure (<a href="#" id="planFrom">changer le premier mois</a>). Tes favoris et candidatures placés sur l’année (durée de 6 mois si l’annonce ne la donne pas). Vert = postulé ou plus loin, doré = favori, bleu = début incertain.</p><div id="planBody"></div></div></div>
 <div class="modal" id="mDisc"><div class="box wide" style="width:min(1000px,100%)"><button class="btn icon x" data-close>✕</button><h2>Offres écartées</h2><p class="sub">Ce qui n’apparaît pas dans ta liste, et pourquoi. Tu peux tout remettre.</p><div id="discBody"></div></div></div>
 <div class="modal" id="mCos"><div class="box" style="width:min(980px,100%)"><button class="btn icon x" data-close>✕</button><h2 id="cosTitle">Sociétés suivies</h2><p class="sub" id="cosSub"></p><div id="manual" class="manualbox"></div>
   <table><thead><tr><th>Société</th><th>Offres</th><th>Principales divisions</th><th>Source</th></tr></thead><tbody id="cosBody"></tbody></table></div></div>
@@ -483,15 +478,15 @@ let readSet=new Set(store.get('read',[])), favT=store.get('favT',{}), appDel=sto
 const lastVisit=store.get('lastVisit',0);
 const STATUSES=['À postuler','Postulé','Tests en ligne','Entretien','Offre reçue','Refusé'];
 const STATUS_COL={'À postuler':'#9aa3b2','Postulé':'#6ea8fe','Tests en ligne':'#b48cf2','Entretien':'#e3b341','Offre reçue':'#3fb27f','Refusé':'#e5534b'};
-function pastStart(o){const st=starts(o).filter(x=>x&&x!=='asap');return st.length>0&&st.every(x=>x<new Date().toISOString().slice(0,7))}
+function pastStart(o){const st=startMonths(o).filter(x=>x&&x!=='asap');return st.length>0&&st.every(x=>x<new Date().toISOString().slice(0,7))}
 function checkedLabel(o){const m=META[o.company];const t=m&&(m.via==='mac'&&m.checked||/^Mac :/.test(m.error||'')&&m.last_ok);if(!t)return '';const d=new Date(t),n=new Date();const hm=d.getHours()+' h '+String(d.getMinutes()).padStart(2,'0');const y=new Date(n);y.setDate(n.getDate()-1);
   const day=d.toDateString()===n.toDateString()?'':d.toDateString()===y.toDateString()?'hier ':'le '+d.toLocaleDateString('fr-FR',{day:'numeric',month:'short'})+' ';return 'Vérifié '+day+'à '+hm}
-function keylineLite(o){const st=starts(o);return`<span class="kl"><svg class="ico"><use href="#i-cal"/></svg>${st.length?st.map(x=>esc(startLabel(x))).join(' ou '):'<i>Début non précisé</i>'}</span><span class="kl"><svg class="ico"><use href="#i-clock"/></svg>${o.duration?esc(o.duration):'<i>Durée non précisée</i>'}</span>`}
+function keylineLite(o){const st=starts(o);return`<span class="kl"><svg class="ico"><use href="#i-cal"/></svg>${st.length?startTexts(o).map(x=>esc(x)).join(' ou '):'<i>Début non précisé</i>'}</span><span class="kl"><svg class="ico"><use href="#i-clock"/></svg>${o.duration?esc(o.duration):'<i>Durée non précisée</i>'}</span>`}
 // une seule date sur la carte : la date limite si elle existe, sinon la publication (ou le repérage)
 function oneDate(o){const d=dlLeft(o);if(d!==null&&d>=0)return`<span class="pubd ${d<=7?'fresh':'week'}" title="Date limite de candidature">Limite ${fd(o.deadline)}${d<=7?' · J-'+d:''}</span>`;if(o.published)return`<span class="pubd ${pubClass(o)}" title="Date de publication par la société : ${esc(fdt(o.published))}">${pubFull(o)}</span>`;return`<span class="seen" title="Vue pour la première fois par le robot : ${esc(fdt(o.first_seen))}">${o.baseline?'Déjà en ligne au 1er passage':'Repérée '+ago(o.first_seen)}</span>`}
-function keyline(o){const st=starts(o);const a=[`<span class="kl"><svg class="ico"><use href="#i-cal"/></svg>${st.length?st.map(x=>esc(startLabel(x))).join(' ou '):'<i>Début non précisé</i>'}</span>`,`<span class="kl"><svg class="ico"><use href="#i-clock"/></svg>${o.duration?esc(o.duration):'<i>Durée non précisée</i>'}</span>`];if(pastStart(o))a.unshift('<span class="kl past">Début passé</span>');const ck=checkedLabel(o);if(ck)a.push(`<span class="kl" title="Ce site est lu par ton Mac : dernière lecture réussie"><i>${esc(ck)}</i></span>`);return a.join('')}
+function keyline(o){const st=starts(o);const a=[`<span class="kl"><svg class="ico"><use href="#i-cal"/></svg>${st.length?startTexts(o).map(x=>esc(x)).join(' ou '):'<i>Début non précisé</i>'}</span>`,`<span class="kl"><svg class="ico"><use href="#i-clock"/></svg>${o.duration?esc(o.duration):'<i>Durée non précisée</i>'}</span>`];if(pastStart(o))a.unshift('<span class="kl past">Début passé</span>');const ck=checkedLabel(o);if(ck)a.push(`<span class="kl" title="Ce site est lu par ton Mac : dernière lecture réussie"><i>${esc(ck)}</i></span>`);return a.join('')}
 const FIELDS=['q','fCo','fMetier','fStruct','fRole','fLang','fDur','fStart','fCity','fDiv','fProg','fYear','fZone','fVisa','fDesk','fSort'];
-const TOGS=['tFO','tFav','tHid','tNew','tUnread','tSales','tNoLang','tCesure'];
+const TOGS=['tFO','tFav','tHid','tNew','tUnread','tSales','tNoLang','tStartNone'];
 
 function ago(iso){if(!iso)return'';const m=(Date.now()-new Date(iso))/6e4;if(m<60)return`il y a ${Math.max(1,Math.round(m))} min`;const h=m/60;if(h<24)return`il y a ${Math.round(h)} h`;const d=h/24;if(d<30)return`il y a ${Math.round(d)} j`;return`il y a ${Math.round(d/30)} mois`}
 function fdate(iso){return iso?new Date(iso).toLocaleDateString('fr-FR',{day:'numeric',month:'short'}):''}
@@ -510,6 +505,8 @@ function pubClass(o){if(!o.published)return'unk';const d=(Date.now()-new Date(o.
 function seenText(o){const f=new Date(o.first_seen);return o.baseline?`Repérée le ${f.toLocaleDateString('fr-FR',{day:'numeric',month:'short'})} (déjà en ligne)`:'Repérée '+ago(o.first_seen)}
 function fdt(iso){return iso?new Date(iso).toLocaleString('fr-FR',{day:'numeric',month:'long',year:'numeric',hour:'2-digit',minute:'2-digit'}):''}
 function starts(o){return o.starts&&o.starts.length?o.starts:(o.start?[o.start]:[])}
+function startMonths(o){return[...new Set([...(o.start_p?[]:starts(o)),...(o.start_m||[])])]}
+function startTexts(o){return o.start_p&&o.start_p.length?o.start_p:starts(o).map(startLabel)}
 function startLabel(v){if(!v)return'';if(v==='asap')return'Dès que possible';const[y,m]=v.split('-');const t=new Date(+y,+m-1,1).toLocaleDateString('fr-FR',{month:'long',year:'numeric'});return t[0].toUpperCase()+t.slice(1)}
 function hue(n){let h=0;for(const c of n)h=(h*31+c.charCodeAt(0))%360;return h}
 function initials(n){const w=n.replace(/\(.*?\)/g,'').replace(/[^\p{L}\p{N}\s&]/gu,' ').split(/\s+/).filter(x=>x&&!/^(de|du|des|la|le|et|&|the|of|and|group|groupe|bank|banque|sa|ag|plc|inc|llc)$/i.test(x));return(w.length>1?w[0][0]+w[1][0]:(w[0]||n).slice(0,2)).toUpperCase()}
@@ -521,10 +518,10 @@ function logoFail(img){const d=img.parentNode;if(!d)return;d.classList.add('mono
 function logo(name){const m=META[name]||{};const ini=esc(initials(name||'?'));const st=`style="--hue:${hue(name||'')}"`;return m.domain?`<div class="logo" ${st} data-ini="${ini}"><img loading="lazy" data-d="${esc(m.domain)}" src="${esc(logoSrcs(m.domain)[0])}" alt="" onerror="logoNext(this)" onload="logoChk(this)"></div>`:`<div class="logo mono" ${st}>${ini}</div>`}
 function abbr(n){const w=n.replace(/[^\w\s&.]/g,'').split(/\s+/).filter(Boolean);return w.length>1?w.map(x=>x[0]).join('').toUpperCase().slice(0,3):n.slice(0,10)}
 function star(on,id){return`<button class="star ${on?'on':''}" data-fav="${id}" title="Favori"><svg class="ico"><use href="#i-star"/></svg></button>`}
-function tags(o,card){const r=o.role&&o.role!=='Autre'?o.role:'';return[card?'':o.start?`<span class="tag st" title="Début du stage${starts(o).length>1?' : plusieurs sessions':''}">${starts(o).map(x=>esc(startLabel(x))).join(' ou ')}</span>`:'',!card&&o.duration?`<span class="tag du" title="Durée">${esc(o.duration)}</span>`:'',o.visa==='visa'?'<span class="tag vz">Visa sponsorisé</span>':'',...(o.desks||[]).slice(0,2).map(d=>`<span class="tag" title="Desk">${esc(d)}</span>`),dlLeft(o)!==null&&dlLeft(o)>=0?`<span class="tag dl">Clôture ${esc(fd(o.deadline))}</span>`:'',(o.langs||[]).length?`<span class="tag lg" title="Langue exigée dans l’annonce">${esc(o.langs.join(', '))} requis</span>`:(o.title_lang?`<span class="tag lg" title="Annonce rédigée dans cette langue : elle sera sans doute exigée">Annonce en ${esc((LANG_NAMES[o.title_lang]||'').toLowerCase())}</span>`:''),r?`<span class="tag g">${esc(r)}</span>`:(o.division&&`<span class="tag">${esc(o.division)}</span>`),`<span class="tag">${esc(o.programme)}</span>`,o.start?'':(o.year&&`<span class="tag">${esc(o.year)}</span>`),o.start||!$('tCesure').checked?'':`<span class="tag" style="color:var(--warn)">Début à vérifier</span>`].filter(Boolean).join('')}
+function tags(o,card){const r=o.role&&o.role!=='Autre'?o.role:'';return[card?'':o.start?`<span class="tag st" title="Début du stage${starts(o).length>1?' : plusieurs sessions':''}">${startTexts(o).map(x=>esc(x)).join(' ou ')}</span>`:'',!card&&o.duration?`<span class="tag du" title="Durée">${esc(o.duration)}</span>`:'',o.visa==='visa'?'<span class="tag vz">Visa sponsorisé</span>':'',...(o.desks||[]).slice(0,2).map(d=>`<span class="tag" title="Desk">${esc(d)}</span>`),dlLeft(o)!==null&&dlLeft(o)>=0?`<span class="tag dl">Clôture ${esc(fd(o.deadline))}</span>`:'',(o.langs||[]).length?`<span class="tag lg" title="Langue exigée dans l’annonce">${esc(o.langs.join(', '))} requis</span>`:(o.title_lang?`<span class="tag lg" title="Annonce rédigée dans cette langue : elle sera sans doute exigée">Annonce en ${esc((LANG_NAMES[o.title_lang]||'').toLowerCase())}</span>`:''),r?`<span class="tag g">${esc(r)}</span>`:(o.division&&`<span class="tag">${esc(o.division)}</span>`),`<span class="tag">${esc(o.programme)}</span>`,o.start?'':(o.year&&`<span class="tag">${esc(o.year)}</span>`),].filter(Boolean).join('')}
 
 function state(){const s={};FIELDS.forEach(f=>s[f]=$(f).value);TOGS.forEach(t=>s[t]=$(t).checked);return s}
-function setState(s){FIELDS.forEach(f=>$(f).value=s[f]??($(f).tagName==='SELECT'?$(f).options[0].value:''));TOGS.forEach(t=>$(t).checked=!!s[t]);MS.forEach(msSync);page=1;render()}
+function setState(s){if(s.tCesure&&!s.fStart)s={...s,fStart:'2027-07|2027-08|2027-09',tStartNone:true};FIELDS.forEach(f=>$(f).value=s[f]??($(f).tagName==='SELECT'?$(f).options[0].value:''));TOGS.forEach(t=>$(t).checked=!!s[t]);MS.forEach(msSync);page=1;render()}
 const norm=t=>String(t||'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase().replace(/[’'`]/g,' ');
 const SYN=[['geneve','geneva','genf'],['londres','london'],['stage','stages','internship','internships','intern','interns','stagiaire','praktikum','praktikant','tirocinio','placement','off-cycle','off cycle'],
  ['actions','equities','equity','aktien'],['taux','rates','fixed income','obligataire','bonds'],['change','fx','forex','foreign exchange','devises'],['matieres premieres','commodities','commodity','energie','energy'],
@@ -548,7 +545,7 @@ function match(o,s){
   if(s.fMetier&&o.metier!==s.fMetier)return false;
   if(s.fStruct&&o.structure!==s.fStruct)return false;
   if(s.fRole&&!s.fRole.split('|').includes(o.role))return false;
-  if(s.fStart&&!starts(o).includes(s.fStart))return false;
+  if(s.fStart){const w=s.fStart.split('|'),m=startMonths(o);if(m.length?!m.some(x=>w.includes(x)):!s.tStartNone)return false}
   if(s.fCity&&!s.fCity.split('|').includes(o.city))return false;
   if(s.fDiv&&o.division!==s.fDiv)return false;
   if(s.fProg&&o.programme!==s.fProg)return false;
@@ -564,7 +561,6 @@ function match(o,s){
   if(s.tSales&&!isSales(o))return false;
   if(s.fLang&&langOf(o)!==s.fLang)return false;
   if(s.tNoLang&&(o.langs||[]).length)return false;
-  if(s.tCesure&&!((starts(o).some(x=>/^2027-0[789]$/.test(x))||!o.start)&&(!o.dur_m||(o.dur_m>=5.5&&o.dur_m<=6.5))))return false;
   if(s.fDur){const m=o.dur_m;if(s.fDur==='none'){if(m)return false}else if(!m)return false;else if(s.fDur==='6'&&!(m>=5.5&&m<=6.5))return false;else if(s.fDur==='lt6'&&!(m<5.5))return false;else if(s.fDur==='gt6'&&!(m>6.5))return false}
   if(s.fSort==='24h'&&age(o)>DAY)return false;
   if(s.fSort==='7d'&&age(o)>7*DAY)return false;
@@ -579,7 +575,7 @@ function filtered(s=state()){
   else if(s.fSort==='seen24')r.sort((a,b)=>new Date(b.first_seen)-new Date(a.first_seen));
   else if(s.fSort==='az')r.sort((a,b)=>a.company.localeCompare(b.company,'fr')||t(b)-t(a));
   else r.sort((a,b)=>t(b)-t(a));
-  if(s.tCesure)r.sort((a,b)=>(!a.start)-(!b.start));  // dates confirmées d'abord, puis « début à vérifier »
+  if(s.fStart&&s.tStartNone)r.sort((a,b)=>(!a.start)-(!b.start));  // débuts connus d'abord, puis « non précisé »
   r.sort((a,b)=>pastStart(a)-pastStart(b));
   r.sort((a,b)=>isGone(a)-isGone(b));  // « Plus en ligne » tout en bas  // stages dont tous les débuts sont passés : en bas de liste
   return r;
@@ -593,8 +589,8 @@ function render(){
   $('count').innerHTML=`${rows.length} offre${rows.length>1?'s':''} · ${unread} non lue${unread>1?'s':''} · page ${page}/${pages}`+(unread?` · <a href="#" id="markAll" style="color:var(--accent)">Tout marquer comme lu</a>`:'');
   const ma=$('markAll');if(ma)ma.onclick=ev=>{ev.preventDefault();if(!confirm(`Marquer les ${unread} offres affichées comme lues ?`))return;rows.forEach(o=>readSet.add(o.id));saveRead();render()};
   const slice=rows.slice((page-1)*PER_PAGE,page*PER_PAGE);
-  const sepAt=s.tCesure?slice.findIndex(o=>!o.start):-1;
-  $('list').innerHTML=slice.length?slice.map((o,i)=>(i===sepAt?`<div class="sepline">Début à vérifier <small>l’annonce ne donne pas de date : à confirmer sur l’offre</small></div>`:'')+`
+  const sepAt=s.fStart&&s.tStartNone?slice.findIndex(o=>!o.start):-1;
+  $('list').innerHTML=slice.length?slice.map((o,i)=>(i===sepAt?`<div class="sepline">Début non précisé <small>l’annonce ne donne pas de date : à confirmer sur l’offre</small></div>`:'')+`
     <article class="card ${selected===o.id?'active':''} ${readSet.has(o.id)?'read':''}" data-id="${o.id}">
       ${logo(o.company)}
       <div style="min-width:0"><div class="co"><span class="cn">${esc(o.company)}</span>${o.city?`<span class="sep"></span><span class="loc"><svg class="ico"><use href="#i-pin"/></svg>${esc(o.city)}</span>`:''}</div>
@@ -664,7 +660,7 @@ function showDetail(id,open=true){
     ${isGone(o)?`<div class="alertbar gone">Cette offre n’apparaît plus sur le site de ${esc(o.company)} depuis ${esc(ago(o.gone_since))} : les candidatures sont sans doute closes.</div>`:''}
     ${o.ai&&(o.ai.poste||o.ai.resume)?`<div class="aibox"><h5>En bref</h5><p><b>${esc(o.ai.poste||'')}</b>${o.ai.resume?' — '+esc(o.ai.resume):''}</p>${!SHARED&&(o.ai.atouts||[]).length?`<ul class="atouts">${o.ai.atouts.map(x=>`<li>${esc(x)}</li>`).join('')}</ul>`:''}${!SHARED&&(o.ai.mots_cles||[]).length?`<div class="kw">Mots-clés : ${o.ai.mots_cles.map(esc).join(' · ')}</div>`:''}</div>`:''}
     <div class="facts">
-      <div class="fact"><small>Début</small><div>${o.start?starts(o).map(x=>esc(startLabel(x))).join(' ou '):'<span style="color:var(--muted)">Non précisé</span>'}</div><div class="sub">${({title:'d’après le titre',page:'lu dans l’annonce',toi:'corrigé par toi'})[o.start_src]||(o.start?'':'pas écrit dans l’annonce')}${o.start_doubt?' · date douteuse écartée : '+esc(startLabel(o.start_doubt)):''}${o.start_note?'<br>'+esc(o.start_note):''}</div></div>
+      <div class="fact"><small>Début</small><div>${o.start?startTexts(o).map(x=>esc(x)).join(' ou '):'<span style="color:var(--muted)">Non précisé</span>'}</div><div class="sub">${({title:'d’après le titre',page:'lu dans l’annonce',toi:'corrigé par toi'})[o.start_src]||(o.start?'':'pas écrit dans l’annonce')}${o.start_doubt?' · date douteuse écartée : '+esc(startLabel(o.start_doubt)):''}${o.start_note?'<br>'+esc(o.start_note):''}</div></div>
       <div class="fact"><small>Durée</small><div>${o.duration?esc(o.duration)+(o.dur_est?'<div class="sub">non écrite dans l’annonce</div>':''):'<span style="color:var(--muted)">Non précisée</span>'}</div></div>
       <div class="fact"><small>Publiée</small><div>${o.pub30?'Il y a plus de 30 jours':o.published?esc(fdt(o.published)):'<span style="color:var(--muted)">Date inconnue</span>'}</div><div class="sub">${o.published?pubText(o):'non indiquée par la société'}</div></div>
       <div class="fact"><small>Repérée</small><div>${esc(fdt(o.first_seen))}</div>${o.baseline?'<div class="sub">déjà en ligne au 1er passage</div>':''}</div>
@@ -696,18 +692,19 @@ function showDetail(id,open=true){
   if(open&&innerWidth<=1150)$('detail').classList.add('open');
 }
 
-const MS=['fCity','fRole'];
+const MS=['fCity','fRole','fStart'];
+const msText=(id,k)=>id==='fStart'?startLabel(k):k;
 function msBox(id){return document.querySelector(`[data-ms="${id}"]`)}
 function msVals(id){return($(id).value||'').split('|').filter(Boolean)}
-function msLabel(id){const b=msBox(id),v=msVals(id);b.querySelector('.msb').textContent=v.length?(v.length===1?v[0]:`${v[0]} +${v.length-1}`):b.dataset.all;b.classList.toggle('on',v.length>0)}
+function msLabel(id){const b=msBox(id),v=msVals(id);b.querySelector('.msb').textContent=v.length?(v.length===1?msText(id,v[0]):`${msText(id,v[0])} +${v.length-1}`):b.dataset.all;b.classList.toggle('on',v.length>0)}
 function msSync(id){const v=new Set(msVals(id));msBox(id).querySelectorAll('.mso input').forEach(x=>x.checked=v.has(x.value));msLabel(id)}
-function msFill(id,keys,c){const p=msBox(id).querySelector('.msp'),v=new Set(msVals(id)),q=p.querySelector('.mss')?.value||'';
-  p.innerHTML=`<input class="mss" placeholder="Filtrer la liste…" value="${esc(q)}"><div class="msl">${keys.map(k=>`<label class="mso"><input type="checkbox" value="${esc(k)}" ${v.has(k)?'checked':''}><span>${esc(k)}</span><b>${c[k]}</b></label>`).join('')}</div><div class="msf"><button type="button" class="btn ghost" data-msclear>Tout effacer</button></div>`;msLabel(id)}
+function msFill(id,keys,c){const p=msBox(id).querySelector('.msp'),ex=p.querySelector('.msx'),v=new Set(msVals(id)),q=p.querySelector('.mss')?.value||'';
+  p.innerHTML=`<input class="mss" placeholder="Filtrer la liste…" value="${esc(q)}"><div class="msl">${keys.map(k=>`<label class="mso"><input type="checkbox" value="${esc(k)}" ${v.has(k)?'checked':''}><span>${esc(msText(id,k))}</span><b>${c[k]}</b></label>`).join('')}</div><div class="msf"><button type="button" class="btn ghost" data-msclear>Tout effacer</button></div>`;if(ex)p.insertBefore(ex,p.querySelector('.msf'));msLabel(id)}
 function msChange(id){$(id).value=[...msBox(id).querySelectorAll('.mso input:checked')].map(x=>x.value).join('|');msLabel(id);$(id).dispatchEvent(new Event('input'))}
 document.addEventListener('click',e=>{const b=e.target.closest('.msb'),box=e.target.closest('.ms');
   document.querySelectorAll('.ms .msp').forEach(p=>{if(!box||p.parentNode!==box)p.hidden=true});
-  if(b){const p=box.querySelector('.msp');p.hidden=!p.hidden;if(!p.hidden)p.querySelector('.mss')?.focus()}
-  if(e.target.closest('[data-msclear]')){box.querySelectorAll('.mso input').forEach(x=>x.checked=false);msChange(box.dataset.ms)}});
+  if(b){const p=box.querySelector('.msp');p.hidden=!p.hidden;p.classList.remove('rt');if(!p.hidden){if(p.getBoundingClientRect().right>innerWidth-8)p.classList.add('rt');if(innerWidth>760)p.querySelector('.mss')?.focus()}}
+  if(e.target.closest('[data-msclear]')){box.querySelectorAll('.mso input').forEach(x=>x.checked=false);if(box.dataset.ms==='fStart')$('tStartNone').checked=false;msChange(box.dataset.ms)}});
 document.addEventListener('change',e=>{const x=e.target.closest('.mso input');if(x)msChange(x.closest('.ms').dataset.ms)});
 document.addEventListener('input',e=>{if(e.target.classList.contains('mss')){const q=e.target.value.toLowerCase();e.target.parentNode.querySelectorAll('.mso').forEach(l=>l.hidden=!l.textContent.toLowerCase().includes(q))}});
 function fill(id,vals,order){if(MS.includes(id)){const c={};vals.filter(Boolean).forEach(v=>c[v]=(c[v]||0)+1);const keys=Object.keys(c).sort(order||((a,b)=>c[b]-c[a]||a.localeCompare(b,'fr')));msFill(id,keys,c);return}
@@ -832,11 +829,9 @@ $('appExport').onclick=exportApps;
 $('bMore').onclick=e=>{e.stopPropagation();const m=$('moreMenu');m.innerHTML=[...document.querySelectorAll('nav [data-more]')].filter(b=>getComputedStyle(b).display!=='none'||true).filter(b=>!(SHARED&&b.classList.contains('perso'))).map(b=>`<button data-target="${b.id}">${b.querySelector('svg').outerHTML}<span>${b.querySelector('span').textContent}</span></button>`).join('');m.hidden=!m.hidden};
 $('moreMenu').onclick=e=>{const t=e.target.closest('[data-target]');if(t){$('moreMenu').hidden=true;$(t.dataset.target).click()}};
 document.addEventListener('click',e=>{if(!e.target.closest('#moreMenu,#bMore'))$('moreMenu').hidden=true});
-$('bPlan').onclick=()=>{renderPlan();$('mPlan').classList.add('open')};
 $('bEv').onclick=async()=>{if(!EV)await loadEvents();renderEvents();$('mEv').classList.add('open');store.set('evSeenT',new Date().toISOString());$('evBadge').hidden=true};
 ['evCo','evMode','evMe'].forEach(i=>$(i).onchange=renderEvents);
 if(!SHARED)loadEvents();
-$('planFrom').onclick=e=>{e.preventDefault();const v=prompt('Premier mois de ta césure (AAAA-MM) :',PLAN_FROM);if(v&&/^\d{4}-\d{2}$/.test(v)){store.set('cesureFrom',v);location.reload()}};
 $('bDisc').onclick=()=>{renderDisc();$('mDisc').classList.add('open')};
 $('bAlerts').onclick=()=>{renderAlerts();$('mAlerts').classList.add('open')};
 const REPO='zyzzlesalesdelem/sync-utils';
@@ -935,9 +930,8 @@ $('bCos').onclick=()=>{renderCos();$('mCos').classList.add('open')};
 FIELDS.concat(TOGS).forEach(f=>$(f).addEventListener('input',()=>{page=1;render()}));
 (function(){const f=document.querySelector('.filters'),t=$('moreFt');const set=c=>{f.classList.toggle('compact',c);t.textContent=c?'Plus de filtres':'Moins de filtres'};set(store.get('fCompact',innerWidth<1100));$('moreF').onclick=()=>{const c=!f.classList.contains('compact');store.set('fCompact',c);set(c)}})();
 document.addEventListener('keydown',e=>{if(e.key==='/'&&!/INPUT|TEXTAREA|SELECT/.test(document.activeElement.tagName)){e.preventDefault();$('q').focus()}});
-if(SHARED&&$('tCesure'))$('tCesure').checked=false;  // version partagée : pas de filtre « Ma césure »
 $('seeAll').onclick=()=>{setState({tFO:true,fSort:$('fSort').value})};
-const _seeAllSync=()=>{$('seeAll').style.display=($('tSales').checked||$('tCesure').checked)?'':'none'};['tSales','tCesure'].forEach(t=>$(t).addEventListener('change',_seeAllSync));_seeAllSync();
+const _seeAllSync=()=>{$('seeAll').style.display=$('tSales').checked?'':'none'};$('tSales').addEventListener('change',_seeAllSync);_seeAllSync();
 function setTheme(t){const L=t==='light';if(L)document.documentElement.dataset.theme='light';else delete document.documentElement.dataset.theme;store.set('theme',L?'light':'dark');
   const m=document.querySelector('meta[name=theme-color]');if(m)m.content=L?'#f5f6f8':'#07080b';const b=$('bTheme');if(b)b.querySelector('span').textContent=L?'Mode sombre':'Mode clair'}
 setTheme(store.get('theme','dark'));$('bTheme').onclick=()=>setTheme(document.documentElement.dataset.theme==='light'?'dark':'light');
@@ -966,10 +960,10 @@ async function cacheGet(){try{const m=await(await caches.open('sr-data')).match(
 function cachePut(d){try{caches.open('sr-data').then(c=>c.put('offers',new Response(JSON.stringify(d)))).catch(()=>{})}catch(e){}}
 // ===== Corrections manuelles (version perso) : passent toujours avant le robot, synchronisées et envoyées au robot
 let fixT=store.get('fixT',{});
-const RKEYS=['start','starts','start_src','duration','dur_m','city','zone','sales_level','role','front_office','metier','excluded'];
+const RKEYS=['start','starts','start_p','start_m','start_src','duration','dur_m','city','zone','sales_level','role','front_office','metier','excluded'];
 function applyFixes(){if(!D||!D.offers)return;for(const o of D.offers){if(!o._r){o._r={};RKEYS.forEach(k=>o._r[k]=o[k])}else RKEYS.forEach(k=>{if(o._r[k]===undefined)delete o[k];else o[k]=o._r[k]})
   const f=fixT[o.id];if(!f||SHARED)continue;
-  if(f.start){o.start=f.start;delete o.starts}
+  if(f.start){o.start=f.start;delete o.starts;delete o.start_p;delete o.start_m}
   if(f.dur){o.duration=f.dur;const m=/(\d+)/.exec(f.dur);if(m)o.dur_m=+m[1]}
   if(f.city)o.city=f.city;
   if(f.sales==='yes'){o.sales_level='sales';o.front_office=true;o.metier='Front office';o.role=/trad/i.test(o.title)?'Sales & Trading':'Sales';delete o.excluded}
@@ -993,38 +987,6 @@ const APPLIED=['Postulé','Tests en ligne','Entretien','Offre reçue','Refusé']
 function favOpen(){return[...favs].filter(id=>!(apps[id]&&APPLIED.includes(apps[id].st)))}
 function liMsg(o){const d=(o.desks||[])[0];const intro=store.get('liIntro','')||'Bonjour, je suis étudiant(e) en école de commerce et je prépare un stage en finance de marché.';const sign=store.get('liSign','');
   return `${intro} Je vais postuler au stage « ${o.title.slice(0,70)} » chez ${o.company}${o.city&&!/Non précisée|Plusieurs/.test(o.city)?' à '+o.city:''}. Auriez-vous 10 minutes pour me parler de votre équipe${d?' '+d:''} ? Merci beaucoup${sign?', '+sign:''}`}
-// ===== Planificateur de césure (juillet 2027 → juin 2028)
-const PLAN_FROM=(()=>{const c=store.get('cesureFrom','');if(/^\d{4}-\d{2}$/.test(c))return c;const n=new Date();return (n.getMonth()>=6?n.getFullYear()+1:n.getFullYear())+'-07'})();
-const PLAN_M=Array.from({length:12},(_,i)=>{const[y,m]=PLAN_FROM.split('-').map(Number);return new Date(Date.UTC(y,m-1+i,1)).toISOString().slice(0,7)});
-function startIn(o,win){const s=starts(o).filter(x=>x&&x!=='asap');return s.find(x=>win.includes(x))||s[0]}  // offre à plusieurs débuts : celui qui tombe dans la césure
-function monthsOf(o){const s=startIn(o,PLAN_M);if(!s)return null;const n=o.dur_m||((/(\d+)\s*(?:mois|months?)/i.exec(o.duration||'')||[])[1]|0)||6;const[y,m]=s.split('-').map(Number);return Array.from({length:n},(_,i)=>new Date(Date.UTC(y,m-1+i,1)).toISOString().slice(0,7))}
-function renderPlan(){const by={};D.offers.forEach(o=>by[o.id]=o);
-  const ids=[...new Set([...favs,...Object.keys(apps).filter(k=>apps[k].st&&apps[k].st!=='Refusé')])].filter(id=>by[id]);
-  const rows=ids.map(id=>{const o=by[id],ms=monthsOf(o);return{o,ms,st:(apps[id]||{}).st||'Favori'}}).sort((a,b)=>((a.ms||['9'])[0]).localeCompare((b.ms||['9'])[0]));
-  const cov={};PLAN_M.forEach(m=>cov[m]=0);rows.forEach(r=>(r.ms||[]).forEach(m=>{if(m in cov&&APPLIED.slice(0,4).includes(r.st))cov[m]++}));
-  const lab=m=>new Date(m+'-15').toLocaleDateString('fr-FR',{month:'short'}).replace('.','')+(m.endsWith('-07')||m.endsWith('-01')?' '+m.slice(2,4):'');
-  const gaps=PLAN_M.filter(m=>!cov[m]);
-  const WIN=PLAN_M.slice(0,7);  // stages qui commencent entre le 1er mois de césure et janvier
-  const st0=o=>startIn(o,WIN);
-  const durOf=o=>o.dur_m||(+((/(\d+)\s*(?:mois|months?)/i.exec(o.duration||'')||[])[1])||(/summer|seasonal|august|septemb|été/i.test(o.title||'')?2:6));
-  const addM=(m,n)=>{const[y,mm]=m.split('-').map(Number);return new Date(Date.UTC(y,mm-1+Math.round(n),1)).toISOString().slice(0,7)};
-  const cand=D.offers.filter(o=>!isGone(o)&&(isSales(o)||o.sales_level==='probable')&&!isHid(o)&&!o.is_event&&WIN.includes(st0(o)));
-  const sugg=cand.filter(o=>!ids.includes(o.id)).sort((a,b)=>st0(a).localeCompare(st0(b))||(b.first_seen||'').localeCompare(a.first_seen||'')).slice(0,10);
-  const pairs=[];const fav=o=>favs.has(o.id)?0:1;
-  for(const a of cand){const s0=st0(a);if(s0>WIN[3])continue;const end=addM(s0,durOf(a));
-    for(const b of cand){if(b.company===a.company)continue;const s1=st0(b);if(s1<addM(end,-1)||s1>addM(end,1)||s1>WIN[6])continue;
-      pairs.push({a,b,score:fav(a)+fav(b)+(s1===end?0:0.5)+(a.sales_level==='sales'?0:0.3)+(b.sales_level==='sales'?0:0.3)})}}
-  pairs.sort((x,y)=>x.score-y.score);const used=new Set();const best=[];
-  for(const p of pairs){if(used.has(p.a.id)||used.has(p.b.id))continue;best.push(p);used.add(p.a.id);used.add(p.b.id);if(best.length>=6)break}
-  const durKnown=o=>!!(o.dur_m||/(\d+)\s*(?:mois|months?)/i.test(o.duration||''));
-  const per=o=>{const s0=st0(o);return (durKnown(o)?lab(s0)+' → '+lab(addM(s0,durOf(o)-1)):lab(s0)+' · durée non précisée')+(isSales(o)?'':' · sales probable')};
-  $('planBody').innerHTML=`<div class="plan"><table><thead><tr><th></th>${PLAN_M.map(m=>`<th>${lab(m)}</th>`).join('')}</tr></thead><tbody>
-  ${rows.map(r=>`<tr><td class="lab"><a data-id="${r.o.id}" data-close>${esc(r.o.company)} — ${esc(r.o.title)}</a><br><small style="color:var(--muted)">${esc(r.st)}${r.ms?'':' · début inconnu'}</small></td>${PLAN_M.map(m=>`<td><div class="cell ${(r.ms||[]).includes(m)?'on '+(APPLIED.includes(r.st)?'ok':(r.o.start_src==='title'||!r.o.start)?'maybe':''):''}"></div></td>`).join('')}</tr>`).join('')||`<tr><td colspan="13" class="sub">Ajoute des offres en favori pour les voir ici.</td></tr>`}
-  <tr class="cov"><td class="lab">Mois couverts (candidatures envoyées)</td>${PLAN_M.map(m=>`<td class="${cov[m]?'':'gap'}">${cov[m]||'—'}</td>`).join('')}</tr></tbody></table></div>
-  <div class="d-sec">Enchaînements possibles de deux stages (sales, début entre ${lab(WIN[0])} et ${lab(WIN[6])})</div>
-  ${best.length?`<div class="others">${best.map(p=>`<div style="padding:8px 0;border-bottom:1px solid var(--line)"><a data-id="${p.a.id}" data-close>1. ${esc(p.a.company)} — ${esc(p.a.title_fr||p.a.title)} <span>${per(p.a)}</span></a><a data-id="${p.b.id}" data-close>2. ${esc(p.b.company)} — ${esc(p.b.title_fr||p.b.title)} <span>${per(p.b)}</span></a></div>`).join('')}</div>`:'<p class="sub">Pas encore deux stages sales qui s’enchaînent dans cette fenêtre.</p>'}
-  <div class="d-sec">Stages sales qui commencent dans la fenêtre</div>
-  ${sugg.length?`<div class="others">${sugg.map(o=>`<a data-id="${o.id}" data-close>${esc(o.company)} — ${esc(o.title_fr||o.title)} <span>${per(o)}</span></a>`).join('')}</div>`:'<p class="sub">Aucun pour l’instant.</p>'}`}
 // ===== Offres écartées
 function renderDisc(){
   const hid=D.offers.filter(o=>isHid(o)),exc=D.offers.filter(o=>o.excluded&&!o.front_office),past=D.discarded||[];
@@ -1077,7 +1039,7 @@ function applyData(){
   fill('fMetier',D.offers.map(o=>o.metier));fill('fStruct',D.offers.map(o=>o.structure));fill('fCity',D.offers.map(o=>o.city),(a,b)=>{const z=x=>/^(Non précisée|Plusieurs villes)$/.test(x)?1:0;return z(a)-z(b)||cityCount[b]-cityCount[a]||a.localeCompare(b,'fr')});
   {const lc={};D.offers.forEach(o=>{const l=langOf(o);lc[l]=(lc[l]||0)+1});const cur=$('fLang').value;$('fLang').innerHTML='<option value="">Toutes</option>'+Object.keys(lc).sort((a,b)=>lc[b]-lc[a]).map(l=>`<option value="${l}">${LANG_NAMES[l]||l} (${lc[l]})</option>`).join('');$('fLang').value=cur}
   fill('fRole',D.offers.map(o=>o.role!=='Autre'?o.role:''));
-  {const nowM=new Date().toISOString().slice(0,7);fill('fStart',D.offers.flatMap(o=>starts(o)).filter(v=>v==='asap'||v>=nowM),(a,b)=>a==='asap'?-1:b==='asap'?1:a.localeCompare(b))}[...$('fStart').options].forEach(op=>{if(op.value)op.text=op.text.replace(op.value,startLabel(op.value))});
+  {const nowM=new Date().toISOString().slice(0,7);fill('fStart',D.offers.flatMap(o=>startMonths(o)).filter(v=>v==='asap'||v>=nowM),(a,b)=>a==='asap'?-1:b==='asap'?1:a.localeCompare(b))}
   fill('fDiv',D.offers.map(o=>o.division));fill('fProg',D.offers.map(o=>o.programme));fill('fDesk',D.offers.flatMap(o=>o.desks||[]),(a,b)=>a.localeCompare(b,'fr'));fill('fZone',D.offers.map(o=>o.zone||'Non précisée'),(a,b)=>(a==='Non précisée')-(b==='Non précisée')||a.localeCompare(b,'fr'));fill('fYear',D.offers.map(o=>o.year),(a,b)=>a.replace(/\D/g,'').localeCompare(b.replace(/\D/g,'')));
   const blocked=D.status.filter(s=>/protégé|ferm/i.test(s.error||'')&&s.careers&&!(s.last_ok&&Date.now()-new Date(s.last_ok)<48*36e5));
   $('manual').innerHTML='';if(blocked.length)$('manual').innerHTML='<b>À consulter directement</b> (ces sites bloquent les robots) : '+blocked.map(s=>`<a href="${esc(s.careers)}" target="_blank" rel="noopener">${esc(s.company)} ↗</a>`).join(' ');
