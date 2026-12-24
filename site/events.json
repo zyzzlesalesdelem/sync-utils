@@ -1,5 +1,5 @@
 {
-"updated": "2026-12-23T19:58:57+00:00",
+"updated": "2026-12-24T02:39:48+00:00",
 "events": [
 {
 "id": "7ff3469e41a2",
@@ -322,7 +322,7 @@
 "online": false,
 "deadline": null,
 "reserved": "Black",
-"audience": null,
+"audience": "This is a fantastic opportunity for university students graduating in 2029 who are interested in our 2028 Corporate Finance Summer Financial Analyst programs in the UK",
 "url": "https://hl.wd1.myworkdayjobs.com/en-US/Campus/job/London-UK/XMLNAME-2027-Black-Heritage-M-A-Insight-Day_R3837",
 "src": "offre",
 "profile_ok": false,
@@ -342,22 +342,6 @@
 "url": "https://job-boards.eu.greenhouse.io/imc/jobs/4787218101",
 "src": "offre",
 "profile_ok": null,
-"kind": "evenement",
-"first_seen": "2026-12-22T20:59:00+00:00"
-},
-{
-"id": "77a58106f88d",
-"company": "MUFG",
-"title": "2027 MUFG Insight Event - Breaking Barriers: Social Mobility Insight Day (in person)",
-"date": null,
-"place": "Londres",
-"online": false,
-"deadline": null,
-"reserved": "Social Mobility",
-"audience": null,
-"url": "https://mufgub.wd3.myworkdayjobs.com/en-US/MUFG-Careers/job/London/XMLNAME-2027-MUFG-Insight-Event---Breaking-Barriers--Social-Mobility-Insight-Day--in-person-_10078593-WD-1",
-"src": "offre",
-"profile_ok": false,
 "kind": "evenement",
 "first_seen": "2026-12-22T20:59:00+00:00"
 },
