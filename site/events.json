@@ -1,5 +1,5 @@
 {
-"updated": "2026-12-24T07:28:07+00:00",
+"updated": "2026-12-24T13:22:33+00:00",
 "events": [
 {
 "id": "7ff3469e41a2",
@@ -215,22 +215,6 @@
 "profile_ok": null,
 "kind": "evenement",
 "first_seen": "2026-12-22T23:53:53+00:00"
-},
-{
-"id": "3d7a007e56d8",
-"company": "Nomura",
-"title": "2027 - Discover Nomura Programme - Insight Programme",
-"date": "2027-04-06",
-"place": "Londres",
-"online": false,
-"deadline": null,
-"reserved": null,
-"audience": "f you are an ambitious, high achieving candidate in your first year of university or second year of a four-year course (graduating in 2029), and would like a unique insight into the exciting career opportunities at a leading global investme",
-"url": "https://nomuracampus.tal.net/vx/lang-en-GB/mobile-0/appcentre-1/brand-4/candidate/so/pm/1/pl/1/opp/1478-2027-Discover-Nomura-Programme-Insight-Programme/en-GB",
-"src": "offre",
-"profile_ok": null,
-"kind": "evenement",
-"first_seen": "2026-12-22T20:59:00+00:00"
 },
 {
 "id": "003f7730f4a0",
