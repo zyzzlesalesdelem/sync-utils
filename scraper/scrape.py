@@ -3031,6 +3031,34 @@ def ntfy_send(topic, title, body, click=None, priority=None, tags="briefcase", a
         return 200 <= r.status < 300
 
 
+SNAP_KEYS = ("title", "title_fr", "company", "city", "url", "start", "starts", "start_p", "duration", "role", "structure", "first_seen", "published")
+# offres notifiées puis retirées avant que le journal ne garde leur fiche (relues dans l'historique du dépôt)
+NOTIF_SEED = {
+    "42f95632e8e5": {"title": "Internship – Fixed Income Sales and Trading (f/m/x)", "company": "Deutsche Bank", "city": "Zurich", "duration": "3-6 mois",
+                     "url": "https://db.wd3.myworkdayjobs.com/en-US/DBWebsite/job/Zrich-Uraniastrasse-9/Internship---Fixed-Income-Sales-and-Trading--f-m-x-_R0457690",
+                     "first_seen": "2026-12-21T18:31:44+00:00"},
+    "c8367690dd3b": {"title": "2028 Summer Analyst Program – Global Markets Sales, Trading (New York)", "company": "TD", "city": "New York",
+                     "url": "https://td.wd3.myworkdayjobs.com/en-US/TD_Bank_Careers/job/New-York-New-York/XMLNAME-2028-Summer-Analyst-Program---Global-Markets-Sales--Trading--New-York-_R_1526976-1",
+                     "first_seen": "2026-12-23T15:59:04+00:00"},
+}
+
+
+def journal_entries(journal, offers):
+    """Chaque notif : {"t": date d'envoi, "o": fiche courte}. La fiche suit l'offre tant qu'elle est là, puis reste telle quelle."""
+    by = {o["id"]: o for o in offers}
+    out = {}
+    for k, v in journal.items():
+        v = {"t": v} if isinstance(v, str) else dict(v)
+        if v["t"].startswith("2026-12-22T00:26:03"):
+            v["old"] = 1  # envoyées par l'ancien système : date exacte non gardée
+        if k in by:
+            v["o"] = {x: by[k][x] for x in SNAP_KEYS if by[k].get(x)}
+        elif not v.get("o") and k in NOTIF_SEED:
+            v["o"] = NOTIF_SEED[k]
+        out[k] = v
+    return out
+
+
 def notify_journal(offers):
     """Notifie après l'enregistrement, d'après un journal (site/notified.json) : une seule notif par offre,
     réessai au passage suivant si l'envoi échoue. Les sales qui peuvent débuter en juillet-septembre 2027 passent en priorité haute."""
@@ -3088,14 +3116,13 @@ def notify_journal(offers):
             ntfy_send(topic, ("★ " if prio else "") + (o.get("title_fr") or o["title"]), body, click=offer_link(o),
                       actions=f"view, Annonce, {o['url']}" if SITE_URL else None,
                       priority=5 if prio else None, tags="rotating_light,moneybag" if prio else "briefcase")
-            journal[o["id"]] = iso(NOW)
+            journal[o["id"]] = {"t": iso(NOW), "why": why}
             sent += 1
         except Exception as e:
             failed += 1
             print(f"ntfy : {e} (réessai au prochain passage)")
-    cutoff = (NOW - timedelta(days=90)).isoformat()
-    journal = {k: v for k, v in journal.items() if v >= cutoff}
-    NOTIFIED_FILE.write_text(json.dumps(journal, separators=(",", ":")), encoding="utf-8")
+    journal = journal_entries(journal, offers)  # historique gardé en entier (bouton « Alertes » du site)
+    NOTIFIED_FILE.write_text(json.dumps(journal, ensure_ascii=False, separators=(",", ":")), encoding="utf-8")
     print(f"Notifications : {sent} envoyées, {failed} en échec, {max(0, len(todo) - 25)} reportées" + (" (livrées à 7 h)" if quiet_headers() else ""))
 
 
