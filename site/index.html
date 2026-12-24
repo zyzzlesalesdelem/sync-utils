@@ -733,7 +733,7 @@ function renderNotifs(){const R=notifRows();
   $('notifList').innerHTML=R.length?R.map(({n,o,live,past})=>{const note=`<div class="nwhen">🔔 ${n.old?'Notif envoyée avant le 22 décembre':'Notif du '+esc(notifWhen(n).toLocaleDateString('fr-FR',{weekday:'short',day:'numeric',month:'long'})+' à '+notifWhen(n).toLocaleTimeString('fr-FR',{hour:'2-digit',minute:'2-digit'}))}${n.why?' · '+esc(n.why):''}</div>`;
     if(live)return cardHtml(o,{close:true,note});
     return`<article class="card read gonec">${logo(o.company)}<div style="min-width:0"><div class="co"><span class="cn">${esc(o.company)}</span>${o.city?`<span class="sep"></span><span class="loc"><svg class="ico"><use href="#i-pin"/></svg>${esc(o.city)}</span>`:''}</div>
-      <div class="ti">${esc(o.title_fr||o.title)}</div><div class="keyline">${keylineLite(o)}</div>${note}<div class="tags"><span class="tag gone">${past?'Programme passé':'Plus en ligne'}</span></div></div>
+      <div class="ti">${esc(o.title_fr||o.title)}</div><div class="keyline">${keylineLite(o)}</div>${note}<div class="tags"><span class="tag gone">${past?(o.unconf?'Pas confirmé comme stage':'Programme passé'):'Plus en ligne'}</span></div></div>
       <div class="right"><div class="rbtns"><a class="btn" href="${esc(o.url)}" target="_blank" rel="noopener">Lien</a></div></div></article>`}).join(''):'<p class="sub">'+(NOTIF?'Aucune notif pour l’instant.':'Historique indisponible : vérifie ta connexion.')+'</p>'}
 function openAlerts(){renderNotifs();$('mAlerts').classList.add('open');loadNotifs().then(()=>{renderNotifs();const t=(NOTIF||[]).reduce((m,n)=>n.t>m?n.t:m,'');if(t&&t>(store.get('alSeen','')||'')){store.set('alSeen',t);syncSoon()}notifBadge()})}
 function renderAlerts(){if(typeof renderSync==='function')renderSync();
@@ -1009,12 +1009,13 @@ function liMsg(o){const d=(o.desks||[])[0];const intro=store.get('liIntro','')||
   return `${intro} Je vais postuler au stage « ${o.title.slice(0,70)} » chez ${o.company}${o.city&&!/Non précisée|Plusieurs/.test(o.city)?' à '+o.city:''}. Auriez-vous 10 minutes pour me parler de votre équipe${d?' '+d:''} ? Merci beaucoup${sign?', '+sign:''}`}
 // ===== Offres écartées
 function renderDisc(){
-  const hid=D.offers.filter(o=>isHid(o)),exc=D.offers.filter(o=>o.excluded&&!o.front_office),past=D.discarded||[];
+  const hid=D.offers.filter(o=>isHid(o)),exc=D.offers.filter(o=>o.excluded&&!o.front_office),past=(D.discarded||[]).filter(o=>!o.unconf),unc=(D.discarded||[]).filter(o=>o.unconf);
   const row=(o,why,btn)=>`<tr><td><a data-id="${o.id}" data-close><b>${esc(o.title)}</b></a><br><small>${esc(o.company)}${o.city?' · '+esc(o.city):''}</small></td><td><span class="tag">${esc(why)}</span></td><td style="white-space:nowrap">${btn}</td></tr>`;
   const tbl=(t,l,f)=>`<div class="d-sec">${t} <span>${l.length}</span></div>${l.length?`<table class="apptbl"><tbody>${l.slice(0,300).map(f).join('')}</tbody></table>`:'<p class="sub">Aucune.</p>'}`;
   $('discBody').innerHTML=(SHARED?'':tbl('Masquées par toi',hid,o=>row(o,'Masquée',`<button class="btn" data-unhide="${o.id}">Remettre</button>`)))
    +tbl('Écartées du front office par le robot',exc,o=>row(o,o.excluded,SHARED?'':`<button class="btn" data-refo="${o.id}">Remettre en front office</button>`))
-   +tbl('Programmes d’une année passée (fermés)',past,o=>row(o,'Programme passé',`<a class="btn" href="${esc(o.url)}" target="_blank" rel="noopener">Lien</a>`))}
+   +tbl('Programmes d’une année passée (fermés)',past,o=>row(o,'Programme passé',`<a class="btn" href="${esc(o.url)}" target="_blank" rel="noopener">Lien</a>`))
+   +tbl('Pas confirmées comme stage',unc,o=>row(o,'Pas un stage',`<a class="btn" href="${esc(o.url)}" target="_blank" rel="noopener">Lien</a>`))}
 document.addEventListener('click',e=>{const u=e.target.closest('[data-unhide]');if(u){setHidden(u.dataset.unhide,false);render();renderDisc();return}
   const f=e.target.closest('[data-refo]');if(f){const id=f.dataset.refo;fixT[id]={...(fixT[id]||{}),fo:true,t:Date.now()};store.set('fixT',fixT);applyFixes();syncSoon();syncTracked();render();renderDisc();toast('Remise en front office')}});
 // ===== Événements (version perso)
@@ -1050,7 +1051,7 @@ function renderEvents(){const E=(EV&&EV.events)||[],seen=store.get('evSeenT','')
   +(opens.length?`<div class="d-sec">Ouvertures de candidatures</div>`+opens.map(e=>evCard(e,seen,today)).join(''):'')
   +`<div class="d-sec">Pages événements des banques</div><p class="evp">${((EV&&EV.pages)||[]).map(p=>`<a href="${esc(p.url)}" target="_blank" rel="noopener">${esc(p.company)} ↗</a>${p.ok?'':'<small>(à consulter directement)</small>'}`).join(' ')}</p>`}
 function applyData(){
-  D.discarded=D.offers.filter(o=>o.past_prog);D.offers=D.offers.filter(o=>!o.past_prog&&!o.is_event);sigCount();applyFixes();
+  D.discarded=D.offers.filter(o=>o.past_prog||o.unconf);D.offers=D.offers.filter(o=>!o.past_prog&&!o.unconf&&!o.is_event);sigCount();applyFixes();
   for(const k in META)delete META[k];
   D.status.forEach(s=>META[s.company]=s);
   $('maj').textContent=D.updated?'Maj '+ago(D.updated):'—';$('maj').title=D.updated?new Date(D.updated).toLocaleString('fr-FR'):'';
