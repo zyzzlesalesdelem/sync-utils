@@ -709,7 +709,18 @@ def detail_text(o):
             parts = parts[1:]
         tenant = u.netloc.split(".")[0]
         api = f"https://{u.netloc}/wday/cxs/{tenant}/{parts[0]}/" + "/".join(parts[1:])
-        j = json.loads(fetch_page(api, accept="application/json")).get("jobPostingInfo", {})
+        try:
+            j = json.loads(fetch_page(api, accept="application/json")).get("jobPostingInfo", {})
+        except urllib.error.HTTPError as e:
+            if e.code != 429:
+                raise
+            h = fetch_page(url)  # l'API refuse : la page elle-même contient l'annonce (données JobPosting)
+            m = PAGE_DESC_RE.search(h)
+            if not m:
+                raise RuntimeError("HTTP Error 429 (API) et page sans annonce")
+            t = clean(json.loads('"' + m.group(1) + '"'))
+            _DESC_HTML[url] = "<p>" + re.sub(r"\s*(•|·|\n)\s*", "</p><p>", _html.escape(t)) + "</p>"
+            return t, t
         _DESC_HTML[url] = j.get("jobDescription", "")
         t = clean(j.get("jobDescription", ""))
         return t, t
@@ -822,8 +833,8 @@ def find_duration(*texts):
 
 # ============================================================ début et durée du stage : lecture de toute l'annonce
 # Tout ce qui est renvoyé est écrit dans l'annonce ; une période (« Q1 2027 ») reste une période, sans mois inventé.
-DATES_V = 1
-ONE_OFFER = ("greenhouse.io", "altays-progiciels.com", "lever.co", "point72.com", "euronext.com", "recruitment.macquarie.com", "jobs.ubs.com", "optiver.com", "jefferies.tal.net")  # la page ne contient que cette annonce : tout le texte compte
+DATES_V = 2
+ONE_OFFER = ("greenhouse.io", "altays-progiciels.com", "lever.co", "point72.com", "euronext.com", "recruitment.macquarie.com", "jobs.ubs.com", "optiver.com", "jefferies.tal.net", "careers.bankofamerica.com")  # la page ne contient que cette annonce : tout le texte compte
 _ML = ["janv.", "févr.", "mars", "avr.", "mai", "juin", "juil.", "août", "sept.", "oct.", "nov.", "déc."]
 _MF = ["Janvier", "Février", "Mars", "Avril", "Mai", "Juin", "Juillet", "Août", "Septembre", "Octobre", "Novembre", "Décembre"]
 _MM = dict(START_MONTHS, **{"sett": 9, "gen": 1, "ene": 1, "ago": 8, "dic": 12, "januari": 1, "februari": 2, "maart": 3, "mei": 5, "augustus": 8, "september": 9,
@@ -987,7 +998,8 @@ def _date_tokens(t, title_year=None, us=False, in_title=False):
 
 def _trap(l, r_):
     """Date de diplôme, de clôture, de publication… : pas un début. « applications for an internship from January 2027 » en est un."""
-    l = l[-75:]
+    m = re.search(r"(?i)\bavailable (?:to|from|for)\b[^.;]{0,50}$", l)
+    l = l[m.start():] if m else l[-75:]
     if DATE_TRAP.search(r_[:28]):
         return True
     return any(not (re.match(r"(?i)appl|candidat", m.group(0)) and re.search(r"(?i)\bintern|\bstage", l[m.end():]) and ADJ_FROM.search(l)) for m in DATE_TRAP.finditer(l))
@@ -1116,6 +1128,8 @@ def read_start(title, desc, full="", ref=None, us=False):
                 k.update(window=True, range=(y2 * 12 + m2) - (y * 12 + m) + 1, months=k["months"][:1])
             got.append((strong, k))
             prev = k["b"]
+        if any(not k.get("noyear") for _, k in got):
+            got = [(x, k) for x, k in got if not k.get("noyear")]  # une date complète l'emporte sur un mois sans année
         if got:
             sure = [k for s, k in got if s] or [k for _, k in got]
             if len({x for k in sure for x in k["months"]}) > 9:
@@ -1134,7 +1148,7 @@ def read_start(title, desc, full="", ref=None, us=False):
             break
     if not asap and re.search(r"(?i)(?:\bstart|\bbeginn|eintritt|zeitraum)\w*\W{1,3}(?:\w+ ){0,3}(?:ab )?sofort|\bab sofort\b|d[èe]s que possible", (full or "")[:20000]):
         asap = True
-    m = START_NOYEAR_RE.search(t)
+    m = START_NOYEAR_RE.search(t) or re.search(r"(?i)\b(?:in|from) (" + _MON + r")\b(?= or later| onwards)", t)
     if m:  # « à partir de janvier » sans année : le prochain janvier
         l, r_ = _sentence(t, m.start(), m.end(), 60, 30)
         mon = START_MONTHS[m.group(1).lower().rstrip(".")]
