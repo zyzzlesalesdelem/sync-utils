@@ -1,5 +1,5 @@
 {
-"updated": "2026-12-25T14:44:18+00:00",
+"updated": "2026-12-25T14:52:13+00:00",
 "events": [
 {
 "date": "2026-10-05",
@@ -55,6 +55,7 @@
 "src": "page",
 "reserved": null,
 "profile_ok": false,
+"pub": "invitation",
 "type": "Insight day",
 "month": "2027-01",
 "kind": "evenement",
