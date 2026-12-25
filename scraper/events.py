@@ -327,7 +327,7 @@ def from_deutsche():
                     "country": {"United States": "États-Unis", "United Kingdom": "Royaume-Uni", "Germany": "Allemagne"}.get(g("country"), g("country")),
                     "deadline": dl[0][1] if dl and dl[0][1] <= d else None, "audience": S.clean(a.group(0))[:240] if a else ("Étudiants de l'université qui accueille l'événement" if campus else None),
                     "url": g("signup_link") or "https://careers.db.com/students-graduates/events/", "src": "page", "reserved": reserved(title) or reserved(desc[:600]),
-                    "profile_ok": False if campus else profile_ok(title + " " + desc, title), **({"pub": "ecole"} if campus else {})})
+                    "profile_ok": False if campus else profile_ok(title + " " + desc, title), **({"pub": "ecole"} if campus else {"pub": "invitation"} if re.search(r"(?i)invitation[- ]only|personally selected", desc) else {})})
     return out
 
 
@@ -494,7 +494,7 @@ def complete(e):
             e["pub"] = "reserve"
     if e["type"] == "Spring week" and e.get("profile_ok") and e.get("src") in ("offre", "page"):
         e["profile_ok"] = None  # souvent réservé aux premières années d'université : à vérifier sur la page
-    if e.get("pub") in ("lyceens", "apprentis", "ecole", "candidats"):
+    if e.get("pub") in ("lyceens", "apprentis", "ecole", "candidats", "invitation"):
         e["profile_ok"] = False
     return e
 
