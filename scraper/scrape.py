@@ -833,13 +833,13 @@ _S_MISS = re.compile(r"(?i)^(?:what you(?:[’']ll| will)? do\b|what you will be
                      r".{0,60}(?:tasks|responsibilities) (?:will )?include\W*$|what you[’']ll get up to\W*$|als praktikant.{0,70}wirst du\W*$|jij en je functie\W*$|das erwartet dich.{0,20}$|throughout the programme you will\W*$|what you[’']ll be doing\W*$|as our dws\W*$|investment real estate intern, you will\W*$|what[’']s the role\W*$|.{0,40}(?:as an? |the )?(?:dws )?intern,? you will\W*$)")
 _S_PROF = re.compile(r"(?i)^(?:what you bring\b|.{0,60}(?:teams?|team is|we) (?:are|is|re|[’']re) looking for\W*$|.{0,30}looking for\W*$|you(?:[’']ll| will)? need to have\W*$|you[’']ll need.*|what we(?:[’']re| are)? look(?:ing)? for\W*$|eligibility\W*$|"
                      r"your profile\W*$|you have\W*$|skills(?:,? (?:and |knowledge|experience|qualifications).{0,40})?\W*$|qualifications\b.{0,30}$|requirements\W*$|who you are\W*$|about you\W*$|you and your talent\W*$|you[’']ll need to have\W*$|"
-                     r"¿?qu[ée] buscamos.*|requisitos\b.{0,40}$|perfil\W*$|tu perfil\W*$|(?:the )?ideal candidate\W*$|jouw profiel\W*$|wie ben jij.*|dit ben jij.*|dit breng je mee.*|knowledge, experience and qualifications\W*$|we(?:[’']d| would) love to see\W*$|"
+                     r"¿?qu[ée] buscamos.*|requisitos\b.{0,40}$|¿?cu[áa]les son los requisitos\W*$|perfil\W*$|tu perfil\W*$|(?:the )?ideal candidate\W*$|jouw profiel\W*$|wie ben jij.*|dit ben jij.*|dit breng je mee.*|knowledge, experience and qualifications\W*$|we(?:[’']d| would) love to see\W*$|"
                      r"what are we looking for\W*$|the knowledge, experience and qualifications you need.*|the knowledge, experience and qualifications that will help.*|to be considered for .{0,60}you must have\W*$|what do you bring\W*$|das bringst du mit\W*$|required skills and capabilities\W*$|what you[’']ll be like\W*$|(?:the )?knowledge, (?:qualifications and experience|experience and qualifications) (?:you|we).{0,25}$|must[- ]haves?\W*$|met jouw talenten\W*$|das team sucht.*|.{0,60}team (?:is looking|sucht)\b.{0,40}$)")
 _S_STOP = re.compile(r"(?i)^(?:what we offer|we offer|our offer|ai (?:&|and) future skills|our application process|application process|our commitment|about (?:dws|allianz|bloomberg|rabobank|bbva|schroders|the (?:team|dws internship|job))|"
                      r"how to apply|good to know|to support our recruiters|skills that will be acquired|does this sound like you|why bloomberg|discover what makes|start date|apply by|apply now|back to|¿te interesa|¿qu[ée] te ofrecemos|"
                      r"¿qu[ée] aprender|ubicaci[óo]n|skills$|benefits|your benefits|you can expect|compensation|salary|what(?:[’']s| is) in it for you|who we[’']re looking for.{40,}|wat (?:bieden|krijg)|solliciteren|a good match|questions about|location\W*$|"
                      r"we are an equal|we[’']re an equal|equal opportunit|the base|about us|our (?:shared )?(?:future|culture|values)|contract\W*$|contacts?\W*$|further information|we recognise|we.{0,10}schroders|private wealth coverage germany|xtrackers sales strategy|"
-                     r"digital distribution$|ccd wholesale|if this sounds like you|come as you are|together we|you and the application|more about|selection procedure|please note|resumes must|our commitment to you|laten we elkaar|dit is wat|samen bereiken|ki (?:&|und) zukunft|das bieten wir|mit der abgabe|über schroders|the team\W*$|the right to live|¿?te interesa|this internship provides|if you want to begin|unser bewerbung|unser engagement|what you[’']ll learn|internship overview|goed om te weten|what[’']s it like|what is bloomberg|about the .{0,40}team\W*$)")
+                     r"digital distribution$|ccd wholesale|if this sounds like you|come as you are|together we|you and the application|more about|selection procedure|please note|resumes must|our commitment to you|laten we elkaar|dit is wat|samen bereiken|ki (?:&|und) zukunft|das bieten wir|¿?qu[ée] (?:te )?ofrecemos|¿?qu[ée] aprender[áa]s|seguro que tienes|⚠|nota:|mit der abgabe|über schroders|the team\W*$|the right to live|¿?te interesa|this internship provides|if you want to begin|unser bewerbung|unser engagement|what you[’']ll learn|internship overview|goed om te weten|what[’']s it like|what is bloomberg|about the .{0,40}team\W*$)")
 
 
 def ld_description(html):
@@ -1538,7 +1538,7 @@ def langs_soc(text):
     return out[:3]
 
 
-LECT_V = 2  # à augmenter pour relire toutes les annonces des sociétés de LECTURE_SOC
+LECT_V = 3  # à augmenter pour relire toutes les annonces des sociétés de LECTURE_SOC
 START_CHECKS_PER_RUN = 500
 DETAIL_VERSION = 9  # 3 : plusieurs dates de début ; 4 : visa / droit de travail, fin de période ≠ début
 START_VERSION = 5  # 5 : « will commence in January 2027 »
@@ -2996,7 +2996,7 @@ async def run() -> int:
     for o in offers:  # missions / profil : seulement des tâches et critères fiables
         for k in ("missions", "profil"):
             if o.get(k):
-                c = clean_section(o[k]) or (o[k] if o.get("company") in FICHE_SOC and len(o[k]) == 1 and k == "missions" else None)
+                c = clean_section(o[k]) or (o[k] if (o.get("company") in FICHE_SOC and len(o[k]) == 1 and k == "missions") or o.get("company") == "BBVA" else None)
                 if c:
                     if c != o[k]:
                         o.pop(k + "_fr", None)  # texte nettoyé : l'ancienne traduction ne correspond plus
