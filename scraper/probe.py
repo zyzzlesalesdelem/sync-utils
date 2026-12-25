@@ -1,11 +1,15 @@
-"""Exploration (à la demande) : teste des sources candidates. N'écrit rien sur le site. (rendered_html)"""
-import sys, traceback
+"""Exploration (à la demande) : teste la recherche web de la semaine. N'écrit rien sur le site."""
+import sys, json, traceback, io, contextlib
 from pathlib import Path
 sys.path.insert(0, str(Path(__file__).parent))
-import essai_events as E
+import events_web as W
 OUT = Path("/tmp/essai"); OUT.mkdir(exist_ok=True)
-E.OUT = OUT / "events.json"
-try: E.main(); r = "ok"
-except Exception: r = traceback.format_exc()
-h = E.rendered_html("https://em-lyon.com/fr/agenda"); i = h.find("/fr/agenda/")
-(OUT / "essai2.txt").write_text(r + "\n" + h[max(0, i - 1500):i + 6000], encoding="utf-8")
+b = io.StringIO(); L = []
+_o = W.officiel
+def off(u, d):
+    r = _o(u, d); L.append(f"{r} {u}"); return r
+W.officiel = off
+with contextlib.redirect_stdout(b):
+    try: r = W.main(); print(json.dumps(r, ensure_ascii=False, indent=1))
+    except Exception: print(traceback.format_exc())
+(OUT / "essai2.txt").write_text(b.getvalue() + "\n" + "\n".join(L), encoding="utf-8")
