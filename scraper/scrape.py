@@ -3587,6 +3587,101 @@ def still_online(o):
     return all(w in low for w in key) if key else True
 
 
+# Fiches BBVA relues à la main dans les annonces le 25/12/2026 (le site limite les lectures du robot)
+VERIFIED.update({
+ "https://bbva.wd3.myworkdayjobs.com/en-US/BBVA/job/28050-MADRID-Madrid/Prcticas-en-Supervisin---Depositara": {
+  "missions": [
+   "Realizar la conciliación de títulos y la valoración de activos.",
+   "Manejar y transformar ficheros procedentes de Bloomberg y otras fuentes en la aplicación de supervisión.",
+   "Ejecutar el contraste de datos con las entidades gestoras.",
+   "Participar en procesos de auditoría para los fondos de inversión y pensiones."
+  ],
+  "profil": [
+   "Perfil financiero, preferiblemente cursando ADE, Economía o titulaciones afines.",
+   "Conocimientos de productos y mercados financieros.",
+   "Imprescindible manejo de Microsoft Office a nivel usuario avanzado (especialmente Excel).",
+   "Inglés al menos nivel B2."
+  ],
+  "missions_fr": [
+   "Rapprocher les titres et valoriser les actifs.",
+   "Traiter des fichiers venant de Bloomberg et d'autres sources dans l'application de supervision.",
+   "Comparer les données avec les sociétés de gestion.",
+   "Participer aux audits des fonds d'investissement et de pension."
+  ],
+  "profil_fr": [
+   "Profil financier, de préférence en gestion, économie ou formation proche.",
+   "Connaissance des produits et des marchés financiers.",
+   "Maîtrise avancée de Microsoft Office indispensable (surtout Excel).",
+   "Anglais : au moins B2."
+  ]
+ },
+ "https://bbva.wd3.myworkdayjobs.com/en-US/BBVA/job/28050-MADRID-Madrid/XMLNAME----Prcticas-Educativas-BBVA-rea-de-Auditora-Interna": {
+  "profil": [
+   "Estudiantes o recién titulados de grado o postgrado en economía, finanzas, empresa, tecnología, matemáticas, data o similar.",
+   "Disponibilidad para incorporarse a finales de enero de 2027.",
+   "Nivel de inglés equivalente a un B2 o superior."
+  ],
+  "profil_fr": [
+   "Étudiants ou jeunes diplômés (licence ou master) en économie, finance, gestion, technologie, maths, data ou équivalent.",
+   "Disponible fin janvier 2027.",
+   "Anglais : B2 ou plus."
+  ]
+ },
+ "https://bbva.wd3.myworkdayjobs.com/en-US/BBVA/job/28050-MADRID-Madrid/BECA-EN-CONTROL-INTERNO-DE-RIESGOS": {
+  "missions": [
+   "Construir nuevos indicadores de riesgos y control, así como automatizar los ya existentes.",
+   "Desarrollar asistentes de IA orientados a evaluar el marco de control de Riesgos España."
+  ],
+  "profil": [
+   "Perfil tecnológico, preferiblemente cursando Ingeniería de Software, Data Science o titulaciones técnicas afines.",
+   "Conocimientos en lenguajes de programación: Python, PySpark y SQL.",
+   "Conocimientos en herramientas de AWS (S3, Athena, SageMaker) y uso de repositorios de código (GitHub).",
+   "Conocimientos de IA aplicada al desarrollo, análisis y validación de datos.",
+   "Inglés: nivel B2 valorable (no imprescindible)."
+  ],
+  "missions_fr": [
+   "Créer de nouveaux indicateurs de risque et de contrôle, et automatiser ceux qui existent.",
+   "Développer des assistants IA pour évaluer le dispositif de contrôle des risques en Espagne."
+  ],
+  "profil_fr": [
+   "Profil technologique, de préférence en génie logiciel, data science ou formation technique proche.",
+   "Langages de programmation : Python, PySpark et SQL.",
+   "Outils AWS (S3, Athena, SageMaker) et dépôts de code (GitHub).",
+   "Connaissances en IA appliquée au développement, à l'analyse et à la validation de données.",
+   "Anglais B2 apprécié (pas indispensable)."
+  ]
+ },
+ "https://bbva.wd3.myworkdayjobs.com/en-US/BBVA/job/28050-MADRID-Madrid/BECA-EN-ASSET-AND-LIABILITY-MANAGEMENT": {
+  "missions": [
+   "Colaborar en el análisis y optimización de la sensibilidad del balance (margen financiero y valor económico).",
+   "Realizar seguimiento de curvas de tipos de interés, spreads soberanos, pendientes de curvas y previsiones de políticas monetarias.",
+   "Apoyar en la valoración de carteras de bonos y productos derivados de cobertura.",
+   "Participar activamente en la automatización de procesos de cálculo y generación de reportes."
+  ],
+  "profil": [
+   "Estudiantes de últimos cursos en Finanzas, Matemáticas (con minor en Finanzas), ADE, Economía o titulaciones cuantitativas/financieras afines.",
+   "Base en productos financieros de renta fija (bonos, sensibilidad, duración) e interés por productos derivados de cobertura (swaps, FRAs).",
+   "Dominio de Excel avanzado y conocimientos de Python.",
+   "Se valorará muy positivamente experiencia o conocimiento de Bloomberg.",
+   "Inglés nivel B2–C1."
+  ],
+  "missions_fr": [
+   "Aider à analyser et à optimiser la sensibilité du bilan (marge financière et valeur économique).",
+   "Suivre les courbes de taux, les spreads souverains et les prévisions de politique monétaire.",
+   "Aider à valoriser les portefeuilles d'obligations et les dérivés de couverture.",
+   "Participer à l'automatisation des calculs et des reportings."
+  ],
+  "profil_fr": [
+   "Étudiants en fin de cursus en finance, maths (mineure finance), gestion, économie ou formation quantitative proche.",
+   "Bases en produits de taux (obligations, sensibilité, duration) et intérêt pour les dérivés de couverture (swaps, FRA).",
+   "Excel avancé et notions de Python.",
+   "Bloomberg : connaissance très appréciée.",
+   "Anglais : B2 à C1."
+  ]
+ }
+})
+
+
 def user_alerts():
     try:
         return json.loads((OFFERS_FILE.parent / "alerts.json").read_text(encoding="utf-8"))
