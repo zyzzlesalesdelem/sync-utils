@@ -505,7 +505,13 @@ aside{padding:26px 28px 60px}.d-title{font-size:22px;line-height:1.28}.d-tags{ma
  .card,.card.read,#notifList .card{grid-template-columns:42px minmax(0,1fr) 30px;gap:0 14px;padding:17px 16px;margin-bottom:12px;min-height:0}.card .logo{width:42px;height:42px}.ti{font-size:16px}.card .co{margin:5px 0 7px}.cell{line-height:1.6}
  aside{padding:calc(16px + env(safe-area-inset-top)) 20px 50px}.modal .box{padding:24px 18px 34px}.rail .tog,.rail .mso,.rail .msx{min-height:40px}.rail{padding:calc(14px + env(safe-area-inset-top)) 20px 100px}}
 header .brand,.brand{display:flex;align-items:center;letter-spacing:-.01em;white-space:nowrap}.brand svg{width:28px;height:28px;color:var(--accent);flex:none;margin-right:11px}
-#bGest{text-decoration:none}#bGest[hidden]{display:none!important}</style>
+#bGest{text-decoration:none}#bGest[hidden]{display:none!important}
+.rail .mso[hidden],.mso[hidden]{display:none!important}.msv{padding:12px 8px;color:var(--faint);font-size:14px}.msv[hidden]{display:none}.ms:not(.inl) .msf{justify-content:flex-start}
+@media(min-width:761px){.rail{z-index:6}.rail .ms:not(.inl) .msp:not([hidden]){position:fixed;right:auto;width:320px;display:flex;flex-direction:column;padding:12px}
+.rail .ms:not(.inl) .mss{height:42px;flex:none;margin:0 0 8px;font-size:14.5px}.rail .ms:not(.inl) .msl{flex:1;min-height:0;max-height:none;overscroll-behavior:contain;scrollbar-width:thin}
+.rail .ms:not(.inl) .mso{min-height:36px;padding:0 8px;border-radius:6px}.rail .ms:not(.inl) .mso:hover{background:var(--raise)}
+.rail .ms:not(.inl) .msf{flex:none;margin-top:8px;padding-top:8px}.rail .ms:not(.inl) .msf .btn{height:34px}}
+</style>
 </head>
 <body>
 <svg width="0" height="0" style="position:absolute">
@@ -896,16 +902,22 @@ function msVals(id){return($(id).value||'').split('|').filter(Boolean)}
 function msLabel(id){const b=msBox(id),v=msVals(id);b.querySelector('.msb').textContent=v.length?(v.length===1?msText(id,v[0]):`${msText(id,v[0])} +${v.length-1}`):b.dataset.all;b.classList.toggle('on',v.length>0);const x=document.querySelector(`[data-inlclear="${id}"]`);if(x)x.hidden=!v.length}
 function msSync(id){const v=new Set(msVals(id));msBox(id).querySelectorAll('.mso input').forEach(x=>x.checked=v.has(x.value));msLabel(id)}
 function msFill(id,keys,c){const p=msBox(id).querySelector('.msp'),ex=p.querySelector('.msx'),v=new Set(msVals(id)),q=p.querySelector('.mss')?.value||'';
-  p.innerHTML=`<input class="mss" placeholder="Filtrer la liste…" value="${esc(q)}"><div class="msl">${keys.map((k,i)=>`<label class="mso${i>=(+msBox(id).dataset.max||1e9)?' xt':''}"><input type="checkbox" value="${esc(k)}" ${v.has(k)?'checked':''}><span>${esc(msText(id,k))}</span><b>${c[k]}</b></label>`).join('')}</div><div class="msf"><button type="button" class="btn ghost" data-msclear>Tout effacer</button></div>${keys.length>(+msBox(id).dataset.max||1e9)?`<button type="button" class="linkb" data-msmore>${msBox(id).classList.contains('more')?'Réduire':'Tout afficher'}</button>`:''}`;if(ex)p.insertBefore(ex,p.querySelector('.msf'));msLabel(id)}
+  p.innerHTML=`<input class="mss" placeholder="${id==="fCity"?"Chercher une ville…":"Chercher un poste…"}" value="${esc(q)}"><div class="msl">${keys.map((k,i)=>`<label class="mso${i>=(+msBox(id).dataset.max||1e9)?' xt':''}"><input type="checkbox" value="${esc(k)}" ${v.has(k)?'checked':''}><span>${esc(msText(id,k))}</span><b>${c[k]}</b></label>`).join('')}</div><div class="msf"><button type="button" class="btn ghost" data-msclear>Tout effacer</button></div>${keys.length>(+msBox(id).dataset.max||1e9)?`<button type="button" class="linkb" data-msmore>${msBox(id).classList.contains('more')?'Réduire':'Tout afficher'}</button>`:''}`;if(ex)p.insertBefore(ex,p.querySelector('.msf'));msLabel(id)}
 function msChange(id){$(id).value=[...msBox(id).querySelectorAll('.mso input:checked')].map(x=>x.value).join('|');msLabel(id);$(id).dispatchEvent(new Event('input'))}
 document.addEventListener('click',e=>{const b=e.target.closest('.msb'),box=e.target.closest('.ms');
   document.querySelectorAll('.ms:not(.inl) .msp').forEach(p=>{if(!box||p.parentNode!==box)p.hidden=true});
-  if(b){const p=box.querySelector('.msp');p.hidden=!p.hidden;p.classList.remove('rt');if(!p.hidden){if(p.getBoundingClientRect().right>innerWidth-8)p.classList.add('rt');if(innerWidth>760)p.querySelector('.mss')?.focus()}}
+  if(b){const p=box.querySelector('.msp');p.hidden=!p.hidden;p.classList.remove('rt');if(!p.hidden){const z=p.querySelector('.mss');if(z&&z.value){z.value='';msCherche(p)}msPlace(p);if(p.getBoundingClientRect().right>innerWidth-8)p.classList.add('rt');if(innerWidth>760)p.querySelector('.mss')?.focus()}}
   const mm=e.target.closest('[data-msmore]');if(mm)mm.textContent=box.classList.toggle('more')?'Réduire':'Tout afficher';
   const ic=e.target.closest('[data-inlclear]');if(ic){const id=ic.dataset.inlclear;msBox(id).querySelectorAll('.mso input').forEach(x=>x.checked=false);if(id==='fStart')$('tStartNone').checked=false;msChange(id)}
-  if(e.target.closest('[data-msclear]')){box.querySelectorAll('.mso input').forEach(x=>x.checked=false);if(box.dataset.ms==='fStart')$('tStartNone').checked=false;msChange(box.dataset.ms)}});
+  if(e.target.closest('[data-msclear]')){const z=box.querySelector('.mss');if(z){z.value='';msCherche(z.closest('.msp'))}box.querySelectorAll('.mso input').forEach(x=>x.checked=false);if(box.dataset.ms==='fStart')$('tStartNone').checked=false;msChange(box.dataset.ms)}});
 document.addEventListener('change',e=>{const x=e.target.closest('.mso input');if(x)msChange(x.closest('.ms').dataset.ms)});
-document.addEventListener('input',e=>{if(e.target.classList.contains('mss')){const q=e.target.value.toLowerCase();e.target.parentNode.querySelectorAll('.mso').forEach(l=>l.hidden=!l.textContent.toLowerCase().includes(q))}});
+const plat=t=>t.normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase().replace(/[-’']/g,' ').trim();  // recherche sans accents, tirets ni majuscules
+function msCherche(p){const q=plat(p.querySelector('.mss').value);let n=0;p.querySelectorAll('.mso').forEach(l=>{l.hidden=!plat(l.querySelector('span').textContent).includes(q);n+=!l.hidden});let v=p.querySelector('.msv');if(!v){v=document.createElement('p');v.className='msv';v.textContent='Aucun résultat';p.querySelector('.msl').append(v)}v.hidden=n>0;p.querySelector('.msl').scrollTop=0}
+document.addEventListener('input',e=>{if(e.target.classList.contains('mss'))msCherche(e.target.closest('.msp'))});
+function msPlace(p){const r=p.parentNode.querySelector('.msb').getBoundingClientRect();p.style.cssText='';if(innerWidth<=760||!p.closest('.rail'))return;const l=innerHeight-r.bottom-20,cote=l<300,h=Math.min(430,cote?innerHeight-84:l),y=cote?Math.max(66,Math.min(r.top,innerHeight-h-14)):r.bottom+6;p.style.cssText=`left:${cote?r.right+10:r.left}px;top:${y}px;max-height:${h}px`}  // sous le bouton, ou à côté s'il manque de place
+const msFerme=()=>document.querySelectorAll('.ms:not(.inl) .msp').forEach(p=>p.hidden=true);
+document.addEventListener('keydown',e=>{if(e.key==='Escape')msFerme();if(e.key==='Enter'&&e.target.classList.contains('mss')){e.preventDefault();e.target.closest('.msp').querySelector('.mso:not([hidden]) input')?.click()}});
+addEventListener('resize',()=>{if(innerWidth>760)msFerme()});document.addEventListener('scroll',e=>{if(innerWidth>760&&e.target.classList?.contains('rail'))document.querySelectorAll('.rail .ms:not(.inl) .msp:not([hidden])').forEach(p=>{const r=p.parentNode.getBoundingClientRect();if(r.bottom<60||r.top>innerHeight)p.hidden=true;else msPlace(p)})},true);
 const FIN={'Autre':1,'Plusieurs villes':2,'Non précisée':3,'Non précisé':3},alpha=(a,b)=>(FIN[a]||0)-(FIN[b]||0)||a.localeCompare(b,'fr',{numeric:true,sensitivity:'base'});  // listes : ordre alphabétique ou croissant, « non précisé » à la fin
 function fill(id,vals,order){if(MS.includes(id)){const c={};vals.filter(Boolean).forEach(v=>c[v]=(c[v]||0)+1);const keys=Object.keys(c).sort(order||alpha);msFill(id,keys,c);return}
   const sel=$(id),c={},keep=sel.value;while(sel.options.length>1)sel.remove(1);vals.filter(Boolean).forEach(v=>c[v]=(c[v]||0)+1);let keys=Object.keys(c);keys.sort(order||alpha);keys.forEach(v=>sel.add(new Option(`${v} (${c[v]})`,v)));if(keep)sel.value=keep}
