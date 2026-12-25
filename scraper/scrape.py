@@ -2810,9 +2810,17 @@ async def run() -> int:
     OFFERS_FILE.parent.mkdir(parents=True, exist_ok=True)
     OFFERS_FILE.write_text(json.dumps({"updated": now, "mac_updated": mac_updated, "status": status, "known": known, "offers": offers},
                                       ensure_ascii=False, separators=(",", ":")), encoding="utf-8")
+    try:
+        write_home(offers, status)
+    except Exception as e:
+        print(f"Aperçu de l'entrée : {e}")
     print(f"\n{len(offers)} offres, dont {sum(bool(o.get('front_office')) for o in offers)} front office, {len(new)} nouvelles.")
     if old:
         notify_journal(offers)
+        try:
+            notify_guests(offers)
+        except Exception as e:
+            print(f"Invités : {type(e).__name__}")
         notify_gone(gone)
         notify_broken(newly_broken)
         notify_drops(dropped, accepted)
@@ -3363,10 +3371,20 @@ def alert_match(o, f):
     if co and o["company"] != co and co.lower() not in o["company"].lower():
         return False
     for key, field in (("fMetier", "metier"), ("fStruct", "structure"), ("fCity", "city"), ("fDiv", "division"),
-                       ("fProg", "programme"), ("fYear", "year"), ("fRole", "role"), ("fStart", "start")):
-        vals = (start_months(o) or [""]) if key == "fStart" else [str(o.get(field) or "")]
+                       ("fProg", "programme"), ("fYear", "year"), ("fRole", "role"), ("fStart", "start"), ("fZone", "zone")):
+        vals = (start_months(o) or [""]) if key == "fStart" else [str(o.get(field) or ("Non précisée" if key == "fZone" else ""))]
+        if key == "fStart" and vals == [""] and f.get("tStartNone"):
+            continue
         if f.get(key) and not set(vals) & set(str(f[key]).split("|")):  # plusieurs choix possibles (« Paris|Londres »)
             return False
+    m, d = o.get("dur_m"), f.get("fDur")
+    if d and not {"none": not m, "6": bool(m) and 5.5 <= m <= 6.5, "lt6": bool(m) and m < 5.5, "gt6": bool(m) and m > 6.5}.get(d, True):
+        return False
+    if f.get("tSales") and o.get("sales_level") != "sales" or f.get("tNoLang") and o.get("langs"):
+        return False
+    v = f.get("fVisa")
+    if v and (o.get("visa") == "droit" if v == "nodroit" else o.get("visa") != v):
+        return False
     return not (f.get("tFO") and not o.get("front_office"))
 
 
@@ -3697,6 +3715,72 @@ def notify_journal(offers):
     journal = journal_entries(journal, offers)  # historique gardé en entier (bouton « Alertes » du site)
     NOTIFIED_FILE.write_text(json.dumps(journal, ensure_ascii=False, separators=(",", ":")), encoding="utf-8")
     print(f"Notifications : {sent} envoyées, {failed} en échec, {max(0, len(todo) - 25)} reportées" + (" (livrées à 7 h)" if quiet_headers() else ""))
+
+
+def write_home(offers, status):
+    """site/accueil.json : le petit aperçu affiché sur la page d'entrée."""
+    vis = [o for o in offers if not (o.get("unconf") or o.get("past_prog") or o.get("is_event") or o.get("missing"))]
+    mc = ["janv.", "févr.", "mars", "avr.", "mai", "juin", "juil.", "août", "sept.", "oct.", "nov.", "déc."]
+    out, seen = [], set()
+    for o in sorted((o for o in vis if o.get("front_office") and not o.get("baseline")), key=lambda o: o.get("first_seen") or "", reverse=True):
+        if o["company"] in seen or len(out) >= 8:
+            continue  # une offre par société : l'aperçu reste varié
+        seen.add(o["company"])
+        st = (o.get("start_p") or [""])[0].split(" (")[0] or (mc[int(o["start"][5:7]) - 1] + " " + o["start"][:4] if re.match(r"20\d\d-\d\d", o.get("start") or "") else "")
+        w = [x for x in re.sub(r"[^\w\s]", " ", o["company"]).split() if x.lower() not in ("de", "du", "la", "le", "et", "the", "of", "and", "group", "bank")] or [o["company"]]
+        out.append({"i": (w[0][0] + w[1][0] if len(w) > 1 else w[0][:2]).upper(), "t": (o.get("title_fr") or o["title"])[:110], "c": o["company"],
+                    "v": o.get("city") if o.get("city") not in ("Non précisée", "") else "", "d": st})
+    (OFFERS_FILE.parent / "accueil.json").write_text(json.dumps({"total": len(vis), "societes": len(status), "offres": out}, ensure_ascii=False), encoding="utf-8")
+
+
+def notify_guests(offers):
+    """Notifs des personnes invitées : chacune ses filtres et son canal. Rien de personnel n'est écrit dans le dépôt ni dans le journal du robot."""
+    base, ask, key = os.environ.get("ACCES_URL"), os.environ.get("ACTIONS_ID_TOKEN_REQUEST_URL"), os.environ.get("ACTIONS_ID_TOKEN_REQUEST_TOKEN")
+    if not (base and ask and key):
+        return
+    from zoneinfo import ZoneInfo
+    base = base.strip().rstrip("/")
+    try:  # GitHub signe un jeton qui prouve que c'est bien ce robot (aucune clé à garder)
+        req = urllib.request.Request(ask + "&audience=stage-radar", headers={"Authorization": "Bearer " + key})
+        tok = json.loads(urllib.request.urlopen(req, timeout=20).read())["value"]
+        hdr = {"Authorization": "Bearer " + tok, "User-Agent": "sync-utils", "Content-Type": "application/json"}
+        people = json.loads(urllib.request.urlopen(urllib.request.Request(base + "/robot", headers=hdr), timeout=30).read())
+    except Exception as e:
+        print(f"Invités : alertes illisibles ({type(e).__name__} {getattr(e, 'code', '')})")
+        return
+    recent, sent, n = (NOW - timedelta(days=4)).isoformat(), {}, 0
+    for g in people:
+        since = datetime.fromtimestamp(g.get("depuis", 0) / 1000, timezone.utc).isoformat()
+        done = set(g.get("deja") or [])
+        for o in offers:
+            if o["id"] in done or o.get("unconf") or o.get("past_prog") or o.get("is_event") or o.get("baseline") or o.get("missing") \
+                    or (o.get("first_seen") or "") < max(recent, RELU_AVANT, since):
+                continue
+            why = o["company"] if o["company"] in g["companies"] else next(
+                (str(f.get("name") or "alerte") for f in g["filters"] if alert_match(o, f.get("s") or {})), None)
+            if not why or len(sent.get(g["id"], {})) >= 15:
+                continue
+            start = " / ".join(o.get("start_p") or o.get("starts") or ([o["start"]] if o.get("start") else []))
+            pub = o.get("published")
+            body = f"{o['company']} · {o.get('city') or ''}" + (f" · début {start}" if start else "") + (f" · {o['duration']}" if o.get("duration") else "") + \
+                   "\n" + ("publiée le " + datetime.fromisoformat(pub).strftime("%d/%m") if pub else "date de publication inconnue") + \
+                   f" · repérée à {NOW.astimezone(ZoneInfo('Europe/Paris')).strftime('%H:%M')}\nAlerte : {why}"
+            try:
+                ntfy_send(g["canal"], o.get("title_fr") or o["title"], body, click=f"{base}/#o={o['id']}", actions=f"view, Annonce, {o['url']}", tags="briefcase")
+            except Exception as e:
+                print(f"Invités : envoi raté ({type(e).__name__}), réessai au prochain passage")
+                continue
+            sent.setdefault(g["id"], {})[o["id"]] = {"t": iso(NOW), "why": why, "o": {x: o[x] for x in SNAP_KEYS if o.get(x)}}
+            n += 1
+    if sent:
+        for k in range(3):
+            try:
+                urllib.request.urlopen(urllib.request.Request(base + "/robot", data=json.dumps(sent).encode(), method="POST", headers=hdr), timeout=30)
+                break
+            except Exception as e:
+                print(f"Invités : historique non enregistré ({type(e).__name__})")
+                time.sleep(3)
+    print(f"Invités : {len(people)} avec alertes, {n} notifs envoyées")
 
 
 def notify_drops(dropped, accepted=()):
