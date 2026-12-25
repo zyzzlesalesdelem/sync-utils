@@ -1436,6 +1436,8 @@ def apply_dates(o):
             o["start_m"] = [x for x in o["start_m"] if x[5:] not in ("07", "08") or x in autres]
         o["start_src"] = "title" if s_.get("src") == "title" else "liste" if s_ is ls else "page"
     d = (rd or {}).get("d") or list(read_duration(o.get("title", ""), "", "", s_ if s_ and s_.get("dur") else None))
+    if not d[0] and s_ and s_ is ls and s_.get("dur"):
+        d = s_["dur"]  # « June-September » dans la liste du site : 4 mois
     if rd or not o.get("duration") or o.get("dur_est"):
         for k in ("duration", "dur_m", "dur_est"):
             o.pop(k, None)
@@ -2377,6 +2379,7 @@ async def run() -> int:
     DEADLINE = 13 * 60  # au-delà, on saute les sociétés restantes pour toujours enregistrer le résultat
 
     user_back = []
+    REPORTE = "reporté : Mac utilisé, réessai au prochain passage"
 
     prev_n = {}
     for o in old.values():
@@ -2388,7 +2391,7 @@ async def run() -> int:
         t1 = time.monotonic()
         if user_back:
             coro.close()
-            status.append({"company": name, "ok": False, "found": 0, "kept": 0, "error": "reporté : Mac utilisé, réessai au prochain passage"})
+            status.append({"company": name, "ok": False, "found": 0, "kept": 0, "error": REPORTE})
             return
         if t1 - t0 > DEADLINE:
             coro.close()
@@ -2397,6 +2400,8 @@ async def run() -> int:
             return
         try:
             raw = await asyncio.wait_for(coro, timeout=limit)
+            if user_back and src["type"] in BROWSER:
+                raise RuntimeError(REPORTE)  # fenêtre fermée en pleine lecture : liste coupée, jamais enregistrée comme complète
             if again and prev_n.get(name, 0) >= 8 and len(raw) < 0.75 * prev_n[name] and not user_back:
                 print(f"[RELU]   {name:28} {len(raw)} offres au lieu de {prev_n[name]} : deuxième lecture")
                 try:
@@ -2430,7 +2435,7 @@ async def run() -> int:
         except Exception as e:
             err = "trop long" if isinstance(e, asyncio.TimeoutError) else (str(e) or type(e).__name__)[:200]
             if user_back:
-                err = "reporté : Mac utilisé, réessai au prochain passage"
+                err = REPORTE
             status.append({"company": name, "ok": False, "found": 0, "kept": 0, "error": err})
             print(f"[ERREUR] {name:28} {err}  ({time.monotonic()-t1:.0f}s)")
 
@@ -2439,8 +2444,8 @@ async def run() -> int:
     await asyncio.gather(*(handle(s, asyncio.to_thread(API[s["type"]], s, cfg), again=lambda s=s: asyncio.to_thread(API[s["type"]], s, cfg)) for s in api_src))
 
     # 2) sites à ouvrir dans un navigateur
-    async def browser_chain():
-        br_src = [s for s in sources if s["type"] in BROWSER]
+    async def browser_chain(noms=None, headed=LOCAL and os.environ.get("MAC_HEADED") == "1"):
+        br_src = [s for s in sources if s["type"] in BROWSER and (noms is None or s["name"] in noms)]
         if not FULL and not only:
             names = {s["name"] for s in br_src}
             status.extend({**st, "carried": True} for st in prev.get("status", []) if st["company"] in names)
@@ -2449,7 +2454,6 @@ async def run() -> int:
             return
         from playwright.async_api import async_playwright
         async with async_playwright() as p:
-            headed = LOCAL and os.environ.get("MAC_HEADED") == "1"
             # fenêtre placée hors de l'écran : rien de visible même quand elle est ouverte
             args = ["--window-size=420,320", "--window-position=-3000,-3000", "--disable-features=CalculateNativeWinOcclusion"]
             if LOCAL:  # sur le Mac : une vraie fenêtre Chrome, comme une visite normale
@@ -2467,7 +2471,7 @@ async def run() -> int:
                     await asyncio.sleep(1.5)
                     if mac_idle() < 20:
                         user_back.append(1)
-                        print("Mac utilisé : fenêtre fermée, la suite au prochain passage.")
+                        print("Mac utilisé : fenêtre fermée, la suite sans fenêtre.")
                         try:
                             await browser.close()
                         except Exception:
@@ -2492,6 +2496,11 @@ async def run() -> int:
                 pass
 
     await browser_chain()
+    if LOCAL and user_back:  # tu es revenu pendant la lecture : les sites restants sont lus sans aucune fenêtre
+        reste = {st["company"] for st in status if st.get("error") == REPORTE}
+        status[:] = [st for st in status if st.get("error") != REPORTE]
+        user_back.clear()
+        await browser_chain(reste, headed=False)
     print(f"Durée totale : {time.monotonic()-t0:.0f}s")
 
     if LOCAL:
