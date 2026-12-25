@@ -437,8 +437,16 @@ def regles_titre(o):
             poser("Middle / Back office", "Middle / Back office")
         elif re.search(r"(?i)credit advisory", t):
             o["role"] = "Financement / Crédit"
-        elif re.search(r"(?i)banquier priv[ée]", t):
+        elif re.search(r"(?i)banquier (?:priv[ée]|patrimonial)", t):
             poser("Banque privée / Wealth", "Front office")
+        if re.fullmatch(r"(?i)trainee|intern", t.strip()):  # intitulé vide de sens : poste lu à la main dans l'annonce
+            for cle, role in (("trainee-2298", "Sales"), ("trainee-1993", "Marchés de capitaux"), ("intern-567", "Trading")):
+                if cle in o["url"]:
+                    poser(role, "Front office")
+                    if role == "Sales":
+                        o["sales_level"] = "sales"
+            if "trainee-716" in o["url"]:
+                poser("Finance / Contrôle", "Autre")
         if re.search(r"(?i)\bkorea\b", t):  # la page ne donne pas de ville, seulement l'entité coréenne
             o["city"] = "Séoul" if re.search(r"(?i)^hr trainee", t) else "Corée du Sud"
             o.pop("page_city", None)
@@ -665,6 +673,15 @@ def parse_any_date(v: str):
 
 def date_from_html(html: str):
     """Date de publication d'une page d'offre : données structurées (JobPosting) puis texte 'Publiée le …'."""
+    if "careers.societegenerale.com" in html:  # la date écrite dans l'annonce, pas celle de la mise à jour du site
+        m = re.search(r'publication_date"[^>]*data-value="(20\d\d-\d\d-\d\d)', html)
+        if m:
+            return m.group(1) + "T12:00:00+00:00"
+        m = re.search(r"(?:Date de publication|Publication date)\W+(\d{1,4})/(\d{1,2})/(\d{1,4})", re.sub(r"<[^>]+>", " ", html))
+        if m:
+            a, b, c = m.groups()
+            return (f"{a}-{b:0>2}-{c:0>2}" if len(a) == 4 else f"{c}-{b:0>2}-{a:0>2}") + "T12:00:00+00:00"
+        return None
     for rx in (DATE_KEYS, META_DATE):
         for m in rx.finditer(html):
             d = parse_any_date(m.group(1))
@@ -1817,7 +1834,7 @@ def page_text(html: str, title: str) -> str:
 
 def apply_page_info(o):
     """Recopie ce qu'on a lu sur la page de l'offre (poste, date de début) quand l'intitulé ne suffisait pas."""
-    if (o.get("company") == "Société Générale" or o.get("company") in LECTURE_SOC) and o.get("page_role") and len(re.findall(r"\w{3,}", o.get("title", ""))) > 2:
+    if (o.get("company") == "Société Générale" or o.get("company") in LECTURE_SOC) and o.get("page_role"):
         if o.get("role_src") == "page":  # « structurer la documentation » n'est pas de la structuration
             c = classify(o.get("title", ""), "", o.get("city", ""))
             o["role"], o["front_office"], o["metier"] = c["role"], c["front_office"], c["metier"]
@@ -1836,6 +1853,8 @@ async def enrich_dates(offers):
     for o in offers:  # correction : anciennes dates lues à tort ("aujourd'hui" dans le texte de la page)
         if o.get("date_tries") and o.get("published") and not o.get("date_src") and o.get("baseline"):
             o["published"], o["date_tries"] = None, 0
+        if o.get("company") == "Société Générale" and ((o.get("published") or "")[:16] == "2026-12-24T00:00" or (o.get("baseline") and "in Korea" in o.get("title", "") and not o.get("sg_date"))):
+            o["published"], o["date_tries"], o["sg_date"] = None, 0, 1  # date de mise à jour du site prise pour la date de publication (25/12)
         if "role" not in o or "start" not in o:  # offres enregistrées avant l'ajout du poste / de la date de début
             c = classify(o.get("title", ""), "", o.get("city", ""))
             o.setdefault("role", c["role"])
@@ -2656,6 +2675,14 @@ async def run() -> int:
     if not LOCAL:
         for name in local_ok & local_names:
             results[name] = loc["results"].get(name, [])
+            src_ = next((x for x in cfg["sources"] if x["name"] == name), {})
+            if src_.get("dedupe"):  # relevé du Mac fait avant le tri des doublons (CIBC) : on trie aussi ici, sans toucher aux offres suivies
+                garde = sans_doublon(src_, results[name])
+                suivies = tracked_ids()
+                en_trop = {o["id"] for o in results[name]} - {o["id"] for o in garde} - suivies
+                results[name] = [o for o in results[name] if o["id"] not in en_trop]
+                for i in en_trop:
+                    old.pop(i, None)
             st = next(st for st in loc["status"] if st["company"] == name)
             status.append({**st, "via": "mac", "checked": st.get("checked") or loc["updated"]})
 
@@ -3917,7 +3944,7 @@ VILLES_A_CORRIGER = {"Montral": "Montréal", "Nijmegen\\": "Nijmegen", "Les ARCS
                      # métier, service ou code de bâtiment lu à la place de la ville
                      **dict.fromkeys(("Mufg", "Act", "Cdr", "Wp", "Bois", "Anti Financial Crime", "Financial Sanctions", "Rendicontazione ALM", "Quality Food Safety",
                                       "Gestion de patrimoine", "Services bancaires canadiens", "Digital"), "Non précisée")}
-ELARGI = {"Société Générale": "2026-12-26"}
+ELARGI = {"Société Générale": "2026-12-31"}
 RELU_AVANT = "2026-12-24T23:26:00+00:00"  # offres repérées avant la relecture générale des dates : déjà traitées
 NOTIF_ERREUR = {"b948036d356d"}  # BNP « Sales Support Officer » (CDD) : n'aurait jamais dû être notifiée
 SNAP_KEYS = ("title", "title_fr", "company", "city", "url", "start", "starts", "start_p", "duration", "role", "structure", "first_seen", "published")
