@@ -10,6 +10,12 @@
 
 keywords: [intern, internship, "summer analyst", stage, "off-cycle", trainee]
 
+# Sociétés sans liste lisible par le robot : affichées dans « À consulter directement », jamais contournées
+direct:
+- {name: Leonteq, careers: "https://www.leonteq.com/careers", why: "le site bloque les robots"}
+- {name: Mercuria, careers: "https://mercuria.com/careers/", why: "offres publiées seulement sur LinkedIn"}
+- {name: Tradition, careers: "https://www.tradition.com/careers/launching-your-career.aspx", why: "candidature par e-mail, aucune liste d'offres"}
+
 sources:
 
 # ============ Banques — France & Europe ============
@@ -58,7 +64,6 @@ sources:
 
 # ============ Brokers / marchés ============
 - {name: TP ICAP, structure: Broker, region: France & Europe, domain: tpicap.com, careers: "https://tpicap.com/tpicap/careers/opportunities", type: workday, verified: true, url: "https://tp.wd107.myworkdayjobs.com/TP-ICAP", keywords: [intern, internship, stage, trainee, graduate, off-cycle], local: true}
-- {name: Tradition, structure: Broker, region: France & Europe, domain: tradition.com, careers: "https://www.tradition.com/careers", type: smartrecruiters, board: tradition, verified: true}
 - {name: Clear Street, structure: Broker, region: Américaine, domain: clearstreet.io, careers: "https://clearstreet.io/careers", type: greenhouse, board: clearstreet, verified: true}
 
 # ============ Trading / market makers ============
@@ -164,3 +169,9 @@ sources:
 - {name: BP, structure: Commodities, region: Internationale, domain: bp.com, careers: "https://www.bp.com/en/global/corporate/careers.html", type: workday, verified: true, url: "https://bpinternational.wd3.myworkdayjobs.com/bpCareers", local: true}
 - {name: Euronext, structure: Autre, region: France & Europe, domain: euronext.com, careers: "https://www.euronext.com/en/about/careers/open-positions", type: links, verified: true, link_pattern: "/careers/job-offers/", urls: ["https://www.euronext.com/en/about/careers/open-positions", "https://www.euronext.com/en/about/careers/open-positions?page=1", "https://www.euronext.com/en/about/careers/open-positions?page=2"]}
 - {name: Vontobel, structure: Banque, region: France & Europe, domain: vontobel.com, careers: "https://www.vontobel.com/en/about-vontobel/careers/open-positions/", type: links, verified: true, link_pattern: "/careers/open-positions/\\d+-", urls: ["https://www.vontobel.com/en/about-vontobel/careers/open-positions/"]}
+# ============ Ajouts 25/12 : 1er groupe ============
+- {name: Bloomberg, structure: Autre, region: Internationale, domain: bloomberg.com, careers: "https://bloomberg.avature.net/careers/SearchJobs/intern", type: html, verified: true, link_pattern: "/careers/JobDetail/", urls: ["https://bloomberg.avature.net/careers/SearchJobs/intern", "https://bloomberg.avature.net/careers/SearchJobs/internship"], offset_param: jobOffset, offset_step: 12, max_pages: 20}
+- {name: Rabobank, structure: Banque, region: France & Europe, domain: rabobank.com, careers: "https://rabobank.jobs/en/jobs/", type: html, verified: true, link_pattern: "^/en/job/", urls: ["https://rabobank.jobs/en/jobs/"], page_param: page, max_pages: 12}
+- {name: Schroders, structure: Asset manager, region: Internationale, domain: schroders.com, careers: "https://ekbq.fa.em2.oraclecloud.com/hcmUI/CandidateExperience/en/sites/CX_2/jobs", type: oracle_hcm, verified: true, host: "https://ekbq.fa.em2.oraclecloud.com", site_number: CX_2, keywords: [""], paginate: true}
+- {name: Evercore, structure: Boutique, region: Américaine, domain: evercore.com, careers: "https://evercore.tal.net/vx/candidate/jobboard/vacancy/2/adv/", type: atom, verified: true, urls: ["https://evercore.tal.net/vx/candidate/jobboard/vacancy/2/feed"]}
+- {name: Moelis, structure: Boutique, region: Américaine, domain: moelis.com, careers: "https://moelis-careers.tal.net/vx/candidate/jobboard/vacancy/2/adv/", type: atom, verified: true, urls: ["https://moelis-careers.tal.net/vx/mobile-0/appcentre-1/brand-4/candidate/jobboard/vacancy/2/feed"]}

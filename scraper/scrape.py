@@ -1868,13 +1868,21 @@ def fetch_oracle_hcm(src, cfg):
     for kw in src.get("keywords", cfg["keywords"]):
         kwpart = f",keyword={kw}" if kw else ""
         finder = f"findReqs;siteNumber={src['site_number']}{kwpart},limit=200,sortBy=POSTING_DATES_DESC"
-        data = http_json(f"{src['host']}/hcmRestApi/resources/latest/recruitingCEJobRequisitions?onlyData=true"
-                         f"&expand=requisitionList&finder={urllib.parse.quote(finder, safe=';=,')}")
-        for block in data.get("items", []):
-            for j in block.get("requisitionList", []):
-                url = f"{src['host']}/hcmUI/CandidateExperience/en/sites/{src['site_number']}/job/{j['Id']}"
-                out[url] = {"title": j.get("Title", ""), "url": url, "location": j.get("PrimaryLocation", ""),
-                            "extra": "", "published": j.get("PostedDate")}
+        if src.get("paginate"):  # certains sites ne donnent que 25 offres par appel : on lit toutes les pages
+            finder = finder.replace("limit=200", "limit=25,offset=0")
+        for page in range(40):
+            data = http_json(f"{src['host']}/hcmRestApi/resources/latest/recruitingCEJobRequisitions?onlyData=true"
+                             f"&expand=requisitionList&finder={urllib.parse.quote(finder, safe=';=,')}")
+            got = 0
+            for block in data.get("items", []):
+                for j in block.get("requisitionList", []):
+                    got += 1
+                    url = f"{src['host']}/hcmUI/CandidateExperience/en/sites/{src['site_number']}/job/{j['Id']}"
+                    out[url] = {"title": j.get("Title", ""), "url": url, "location": j.get("PrimaryLocation", ""),
+                                "extra": "", "published": j.get("PostedDate")}
+            if not src.get("paginate") or got < 25:
+                break
+            finder = finder.replace(f"offset={page * 25},", f"offset={(page + 1) * 25},")
     return list(out.values())
 
 # ============================================================ connecteurs navigateur (Playwright)
@@ -1942,6 +1950,17 @@ async def settle(page, name):
 
 
 
+AGO_RE = re.compile(r"(?:posted )?(?:\d+\+? (?:minute|hour|day|week|month)s? ago|today|yesterday)", re.I)
+
+
+def ago_title(title, text):
+    """Certains sites (Vontobel) mettent « 4 days ago » en titre de carte : le vrai titre est le texte qui précède."""
+    if AGO_RE.fullmatch(title or ""):
+        real = clean(AGO_RE.split(clean(text), maxsplit=1)[0])
+        return (real or title), workday_posted(title)
+    return title, None
+
+
 async def fetch_links(ctx, src, cfg):
     pattern = re.compile(src["link_pattern"], re.I)
     found = {}
@@ -1985,12 +2004,13 @@ async def fetch_links(ctx, src, cfg):
                 if GENERIC_LINK.match(title or ""):
                     # lien du type "En savoir plus" : on prend la 1re ligne de la carte autour
                     title = clean((a["card"] or "").split("\n")[0])
+                title, pub_ago = ago_title(title, a["text"])
                 if len(title) < 4 or GENERIC_LINK.match(title):
                     continue
                 around = clean(a["around"] if len(clean(a["around"])) > len(title) + 5 else a["card"])[:400]
                 prev = found.get(href)
                 if prev is None or len(title) < len(prev["title"]):
-                    found[href] = {"title": title[:180], "url": href, "location": around, "extra": around, "published": None}
+                    found[href] = {"title": title[:180], "url": href, "location": around, "extra": around, "published": pub_ago}
             matched = any(pattern.search(urllib.parse.urlparse(a["href"]).path + ("?" + urllib.parse.urlparse(a["href"]).query if src.get("match_query") else "")) for a in anchors)
             if not matched:
                 body = clean(await page.inner_text("body"))[:160]
@@ -2193,7 +2213,55 @@ def fetch_successfactors(src, cfg):
     return list(out.values())
 
 
-API = {"talentbrew": fetch_talentbrew, "rss": fetch_rss, "json_post": fetch_json_post, "phenom": fetch_phenom, "successfactors": fetch_successfactors, "json_get": fetch_json_get, "eightfold": fetch_eightfold, "greenhouse": fetch_greenhouse, "lever": fetch_lever, "workday": fetch_workday, "oracle_hcm": fetch_oracle_hcm,
+def fetch_sf_xml(src, cfg):
+    """Ancien site SuccessFactors (career?company=…) : la société publie toute sa liste en XML."""
+    import xml.etree.ElementTree as ET
+    out = []
+    for url in src["urls"]:
+        root = ET.fromstring(fetch_page(url, timeout=60, accept="*/*").encode("utf-8"))
+        for j in root.iter("Job"):
+            f = {re.sub(r"[^a-z]", "", c.tag.lower()): clean(re.sub(r"<[^>]+>", " ", c.text or "")) for c in j}
+            rid = f.get("reqid") or f.get("jobreqid") or ""
+            lab = {}  # champs « label / value » du site : City, Country, Activity area…
+            for box in j.iter():
+                if box.find("label") is not None and box.find("value") is not None:
+                    lab[clean(box.findtext("label") or "").lower()] = clean(box.findtext("value") or "")
+            if not (f.get("jobtitle") and rid):
+                continue
+            base = url.split("?")[0]
+            company = urllib.parse.parse_qs(urllib.parse.urlparse(url).query).get("company", [""])[0]
+            out.append({"title": f["jobtitle"], "url": f"{base}?career_ns=job_listing&company={company}&navBarLevel=JOB_SEARCH&rcm_site_locale=en_GB&career_job_req_id={rid}",
+                        "location": ", ".join(x for x in (lab.get("city"), lab.get("country")) if x), "extra": (lab.get("activity area", "") + " " + f.get("jobdescription", ""))[:600],
+                        "published": parse_any_date(f.get("posteddate") or f.get("dateposted") or "")})
+    return out
+
+
+def fetch_phenom_unit(src, cfg):
+    """Site Phenom d'un groupe (Allianz) : seulement les offres d'une de ses sociétés (filtre « unit » du site)."""
+    out = {}
+    u = urllib.parse.urlparse(src["base"])
+    country, lang = u.path.strip("/").split("/")[:2]
+    for start in range(0, 1000, 50):
+        d = http_json(f"{u.scheme}://{u.netloc}/widgets", data={
+            "lang": f"{lang}_{country}", "deviceType": "desktop", "country": country, "pageName": "search-results", "ddoKey": "refineSearch",
+            "sortBy": "", "subsearch": "", "from": start, "jobs": True, "counts": True, "all_fields": ["unit"], "size": 50, "clearAll": False,
+            "jdsource": "facets", "isSliderEnable": False, "pageId": "page1", "siteType": "external", "keywords": "", "global": True,
+            "selected_fields": {"unit": [src["unit"]]}, "locationData": {}})
+        res = d.get("refineSearch") or {}
+        jobs = [j for j in (res.get("data") or {}).get("jobs") or []]
+        for j in jobs:
+            if j.get("unit") != src["unit"]:
+                continue
+            slug = re.sub(r"[^A-Za-z0-9]+", "-", j.get("title", "")).strip("-")
+            url = f"{src['base']}/job/{j.get('jobId') or j.get('reqId')}/{slug}"
+            out[url] = {"title": j.get("title", ""), "url": url, "location": j.get("location") or j.get("cityStateCountry", ""),
+                        "extra": " ".join(j.get("multi_category") or []) + " " + (j.get("jobLevel") or ""), "published": parse_any_date(j.get("postedDate") or "")}
+        if len(jobs) < 50 or start + 50 >= (res.get("totalHits") or 0):
+            break
+    return list(out.values())
+
+
+API = {"sf_xml": fetch_sf_xml, "phenom_unit": fetch_phenom_unit, "talentbrew": fetch_talentbrew, "rss": fetch_rss, "json_post": fetch_json_post, "phenom": fetch_phenom, "successfactors": fetch_successfactors, "json_get": fetch_json_get, "eightfold": fetch_eightfold, "greenhouse": fetch_greenhouse, "lever": fetch_lever, "workday": fetch_workday, "oracle_hcm": fetch_oracle_hcm,
        "smartrecruiters": fetch_smartrecruiters, "ashby": fetch_ashby, "atom": fetch_atom, "html": fetch_html}
 async def fetch_workday_browser(ctx, src, cfg):
     """Workday refuse les appels directs depuis GitHub (erreur 429) : on ouvre la page carrière comme
@@ -2412,7 +2480,8 @@ async def run() -> int:
             kept = []
             for r in raw:
                 title = clean(r["title"])
-                if not title or not (is_internship(title, r.get("extra", ""), src.get("all_internships", False)) or is_event_title(title)):
+                if not title or not (is_internship(title, r.get("extra", ""), src.get("all_internships", False)) or is_event_title(title)
+                                      or (src.get("intern_re") and re.search(src["intern_re"], title, re.I))):
                     continue
                 c = classify(title, r.get("extra", ""), r.get("location", ""))
                 if r.get("city"):
@@ -2810,7 +2879,7 @@ async def run() -> int:
         notify_deadlines(offers)  # avant l'enregistrement, pour ne prévenir qu'une fois
         notify_favs(offers)
     OFFERS_FILE.parent.mkdir(parents=True, exist_ok=True)
-    OFFERS_FILE.write_text(json.dumps({"updated": now, "mac_updated": mac_updated, "status": status, "known": known, "offers": offers},
+    OFFERS_FILE.write_text(json.dumps({"updated": now, "mac_updated": mac_updated, "status": status, "direct": cfg.get("direct", []), "known": known, "offers": offers},
                                       ensure_ascii=False, separators=(",", ":")), encoding="utf-8")
     try:
         write_home(offers, status)
