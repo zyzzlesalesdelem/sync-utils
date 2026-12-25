@@ -1707,7 +1707,7 @@ async def refine_starts(offers):
     wd = [o for o in todo if "myworkdayjobs" in o["url"]]  # Workday n'accepte qu'environ 4 lectures par minute : 24 par passage, jamais lues d'abord
     import random
     random.shuffle(wd)
-    wd.sort(key=lambda o: (bool(o.get("rd")), not o.get("front_office")))
+    wd.sort(key=lambda o: (not (o.get("company") in FICHE_SOC and o.get("lect_v", 0) < LECT_V), bool(o.get("rd")), not o.get("front_office")))
     skip = {id(o) for o in wd[24:]}
     todo = [o for o in todo if id(o) not in skip]
     sem, slow, slow_ko = asyncio.Semaphore(16), asyncio.Semaphore(1), [0]
