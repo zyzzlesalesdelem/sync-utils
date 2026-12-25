@@ -3756,9 +3756,16 @@ def notify_guests(offers):
         print(f"Invités : alertes illisibles ({type(e).__name__} {getattr(e, 'code', '')})")
         return
     recent, sent, n = (NOW - timedelta(days=4)).isoformat(), {}, 0
+    essais = []
     for g in people:
         since = datetime.fromtimestamp(g.get("depuis", 0) / 1000, timezone.utc).isoformat()
         done = set(g.get("deja") or [])
+        if g.get("essai"):  # la personne a cliqué sur « Envoyer un essai »
+            try:
+                ntfy_send(g["canal"], "Tes notifs marchent", "Tu recevras ici les nouvelles offres qui correspondent à tes alertes.", click=base, tags="white_check_mark")
+                essais.append(g["id"])
+            except Exception as e:
+                print(f"Invités : essai raté ({type(e).__name__}), réessai au prochain passage")
         for o in offers:
             if o["id"] in done or o.get("unconf") or o.get("past_prog") or o.get("is_event") or o.get("baseline") or o.get("missing") \
                     or (o.get("first_seen") or "") < max(recent, RELU_AVANT, since):
@@ -3779,15 +3786,15 @@ def notify_guests(offers):
                 continue
             sent.setdefault(g["id"], {})[o["id"]] = {"t": iso(NOW), "why": why, "o": {x: o[x] for x in SNAP_KEYS if o.get(x)}}
             n += 1
-    if sent:
+    if sent or essais:
         for k in range(3):
             try:
-                urllib.request.urlopen(urllib.request.Request(base + "/robot", data=json.dumps(sent).encode(), method="POST", headers=hdr), timeout=30)
+                urllib.request.urlopen(urllib.request.Request(base + "/robot", data=json.dumps({**sent, "_essais": essais}).encode(), method="POST", headers=hdr), timeout=30)
                 break
             except Exception as e:
                 print(f"Invités : historique non enregistré ({type(e).__name__})")
                 time.sleep(3)
-    print(f"Invités : {len(people)} avec alertes, {n} notifs envoyées")
+    print(f"Invités : {len(people)} avec alertes, {n} notifs envoyées, {len(essais)} essais")
 
 
 def notify_drops(dropped, accepted=()):
