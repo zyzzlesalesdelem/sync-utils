@@ -511,6 +511,9 @@ header .brand,.brand{display:flex;align-items:center;letter-spacing:-.01em;white
 .rail .ms:not(.inl) .mss{height:36px;margin:0 0 6px;font-size:14px;padding:0 10px;border-radius:6px}.rail .ms:not(.inl) .msl{max-height:264px;overscroll-behavior:contain;scrollbar-width:none}.rail .ms:not(.inl) .msl::-webkit-scrollbar{display:none}
 .rail .ms:not(.inl) .mso{min-height:33px;padding:5px 4px;border-radius:5px}.rail .ms:not(.inl) .mso span{white-space:normal;line-height:1.25}.rail .ms:not(.inl) .mso:hover{background:var(--raise)}
 .rail .ms:not(.inl) .msf{margin-top:6px;padding-top:6px}.rail .ms:not(.inl) .msf .btn{height:32px;width:100%;justify-content:center}}
+
+.evn{display:flex;align-items:center;gap:14px;flex-wrap:wrap;margin:0 0 6px;font-size:14px;color:var(--text2)}.evn .btn{height:34px}.evn .btn[hidden]{display:none}.evt{font-size:12px;border:1px solid var(--line2);border-radius:4px;padding:1px 7px;color:var(--text2);white-space:nowrap}.ev .evp{flex-wrap:wrap}
+.evf select{min-width:0;max-width:100%}@media(min-width:761px){.evf select{width:178px}}
 </style>
 </head>
 <body>
@@ -641,8 +644,9 @@ header .brand,.brand{display:flex;align-items:center;letter-spacing:-.01em;white
   <p>Une copie reste aussi sur cet appareil.</p>
   <div class="rowb"><button class="btn" id="sExport">Exporter</button><button class="btn" id="sImport">Importer</button><button class="btn" id="sReset">Tout effacer</button></div></div>
 </div></div>
-<div class="modal" id="mEv"><div class="box wide evbox"><button class="btn icon x" data-close>✕</button><h2>Événements</h2><p class="sub">Journées découverte, insight days, webinaires, forums des sociétés suivies. Seulement à venir, le plus proche d’abord. Aucune date n’est devinée : sans date écrite, « date à confirmer ».</p>
-<div class="evf"><select id="evCo"><option value="">Toutes les sociétés</option></select><select id="evMode"><option value="">En ligne et sur place</option><option value="on">En ligne</option><option value="off">Sur place</option></select><label class="tog perso"><input type="checkbox" id="evMe" checked><span></span>Ouvert à mon profil</label></div>
+<div class="modal" id="mEv"><div class="box wide evbox"><button class="btn icon x" data-close>✕</button><h2>Événements</h2><p class="sub">Forums, webinaires, insight days, spring weeks, soirées, conférences et concours, en marchés et en finance d’entreprise. Le plus proche d’abord. Tout vient d’une page officielle ; ce qui n’y est pas écrit est noté « à confirmer ».</p>
+<div class="evf"><select id="evType" aria-label="Type"><option value="">Tous les types</option></select><select id="evPays" aria-label="Pays ou en ligne"><option value="">Tous les lieux</option></select><select id="evMois" aria-label="Mois"><option value="">Tous les mois</option></select><select id="evCo" aria-label="Société"><option value="">Organisateur</option></select><label class="tog perso"><input type="checkbox" id="evMe"><span></span>Ouvert à mon profil</label></div>
+<div class="evn"><span id="evNb"></span><button class="btn" id="evTout" type="button"></button></div>
 <div id="evBody"></div></div></div>
 <div class="modal" id="mDisc"><div class="box wide" style="width:min(1000px,100%)"><button class="btn icon x" data-close>✕</button><h2>Offres écartées</h2><p class="sub">Ce qui n’apparaît pas dans ta liste, et pourquoi. Tu peux tout remettre.</p><div id="discBody"></div></div></div>
 <div class="modal" id="mCos"><div class="box" style="width:min(980px,100%)"><button class="btn icon x" data-close>✕</button><h2 id="cosTitle">Sociétés suivies</h2><p class="sub" id="cosSub"></p><div id="manual" class="manualbox"></div>
@@ -1055,7 +1059,7 @@ $('bMore').onclick=e=>{e.stopPropagation();const m=$('moreMenu');m.innerHTML=[..
 $('moreMenu').onclick=e=>{const t=e.target.closest('[data-target]');if(t){$('moreMenu').hidden=true;$(t.dataset.target).click()}};
 document.addEventListener('click',e=>{if(!e.target.closest('#moreMenu,#bMore'))$('moreMenu').hidden=true});
 $('bEv').onclick=async()=>{if(!EV)await loadEvents();renderEvents();$('mEv').classList.add('open');store.set('evSeenT',new Date().toISOString());$('evBadge').hidden=true};
-['evCo','evMode','evMe'].forEach(i=>$(i).onchange=renderEvents);
+['evType','evPays','evMois','evCo','evMe'].forEach(i=>$(i).onchange=renderEvents);$('evTout').onclick=()=>{evAll=!evAll;renderEvents()};
 loadEvents();
 setInterval(()=>{if(!document.hidden)loadNotifs()},5*60*1000);
 $('bDisc').onclick=()=>{renderDisc();$('mDisc').classList.add('open')};
@@ -1238,8 +1242,11 @@ document.addEventListener('click',e=>{const u=e.target.closest('[data-unhide]');
 let EV=null;
 async function loadEvents(){try{const r=await fetch(RAW_BASE()+'events.json?'+Math.floor(Date.now()/60000),{cache:'no-store'});if(r.ok)EV=await r.json()}catch(e){}
   if(!EV)try{EV=await(await fetch('events.json?'+Date.now())).json()}catch(e){EV={events:[],pages:[]}}
-  const seen=store.get('evSeenT','');const n=(EV.events||[]).filter(e=>!seen||e.first_seen>seen).length;$('evBadge').hidden=!n;$('evBadge').textContent=n}
+  const seen=store.get('evSeenT','');const n=(EV.events||[]).filter(e=>(!seen||e.first_seen>seen)&&!evCache(e)).length;$('evBadge').hidden=!n;$('evBadge').textContent=n}
 function RAW_BASE(){return SR.base||'https://raw.githubusercontent.com/zyzzlesalesdelem/sync-utils/main/site/'}
+const EV_PUB={lyceens:'réservé aux lycéens',apprentis:'réservé aux apprentis',ecole:'réservé à une autre école ou université',annee:'réservé aux premières années d’université',candidats:'pour les candidats à l’école'};let evAll=false;
+// masqué par défaut : lycéens et apprentis pour tout le monde ; sur ma version, aussi tout public dont je ne fais pas partie
+const evCache=e=>GUEST?['lyceens','apprentis'].includes(e.pub):e.profile_ok===false;
 function evDate(d){return d?new Date(d+'T12:00:00').toLocaleDateString('fr-FR',{weekday:'short',day:'numeric',month:'long',year:'numeric'}):'Date à confirmer'}
 function icsEsc(t){return String(t||'').replace(/[\\;,]/g,m=>'\\'+m).replace(/\n/g,'\\n')}
 function icsFor(e){const d=x=>x.replace(/-/g,'');const nx=x=>{const t=new Date(x+'T12:00:00Z');t.setUTCDate(t.getUTCDate()+1);return t.toISOString().slice(0,10)};
@@ -1253,19 +1260,24 @@ function dlIcs(id){const e=((EV&&EV.events)||[]).find(x=>x.id===id);if(!e)return
   a.download=(e.company+' '+e.title).normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/[^\w -]+/g,'').trim().slice(0,60)+'.ics';document.body.appendChild(a);a.click();setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove()},500)}
 document.addEventListener('click',ev=>{const t=ev.target.closest('[data-ics]');if(t){ev.preventDefault();dlIcs(t.dataset.ics)}});
 function evCard(e,seen,today){const dl=e.deadline?new Date(e.deadline+'T12:00:00').toLocaleDateString('fr-FR',{day:'numeric',month:'long',year:e.deadline.slice(0,4)!==today.slice(0,4)?'numeric':undefined}):'';const dlPast=e.deadline&&e.deadline<today;
-  const when=e.end&&e.end!==e.date?`du ${evDate(e.date)} au ${evDate(e.end)}`:evDate(e.date);
-  return`<div class="ev ${!seen||e.first_seen>seen?'nw':''}"><div class="evp">${logo(e.company)} <b>${esc(e.company)}</b>${!seen||e.first_seen>seen?' · <span style="color:var(--green)">nouveau</span>':''}</div>
-    <h4>${esc(e.title)}</h4><div class="meta"><span>${esc(when)}</span>${e.kind==='ouverture'?'':`<span>${esc(e.online?'En ligne':(e.place||'Lieu à confirmer'))}</span>`}<span>${e.kind==='ouverture'?'Ouverture des candidatures':dlPast?`<b style="color:var(--red)">Inscriptions annoncées closes le ${esc(dl)}</b>`:'Inscription : '+(dl?'jusqu’au '+esc(dl):'date limite non indiquée')}</span></div>
+  const when=!e.date&&e.when?e.when:e.end&&e.end!==e.date?`du ${evDate(e.date)} au ${evDate(e.end)}`:evDate(e.date);
+  return`<div class="ev ${!seen||e.first_seen>seen?'nw':''}"><div class="evp">${logo(e.company)} <b>${esc(e.company)}</b>${e.type&&e.type!=='Autre'?`<span class="evt">${esc(e.type)}</span>`:''}${!seen||e.first_seen>seen?' · <span style="color:var(--green)">nouveau</span>':''}</div>
+    <h4>${esc(e.title)}</h4><div class="meta"><span>${esc(when)}</span>${e.kind==='ouverture'?'':`<span>${esc(e.online?'En ligne':(e.place||'Lieu à confirmer')+(e.country&&!/·/.test(e.place||'')&&!(e.place||'').includes(e.country)&&!/kingdom|states|germany/i.test(e.place||'')?', '+e.country:''))}</span>`}<span>${e.kind==='ouverture'?'Ouverture des candidatures':dlPast?`<b style="color:var(--red)">Inscriptions annoncées closes le ${esc(dl)}</b>`:dl?'Inscription jusqu’au '+esc(dl):'Date limite à confirmer'}</span></div>
     ${e.note?`<div class="aud" style="color:var(--text)">${esc(e.note)}</div>`:''}
-    ${e.kind==='ouverture'?'':`<div class="aud">${e.reserved?`<span style="color:var(--red)">Réservé à un public précis (« ${esc(e.reserved)} »)</span> · `:''}Public : ${esc(e.audience||'non précisé dans l’annonce')}${e.reserved?'':GUEST?'':e.profile_ok===true?' · <span style="color:var(--green)">ouvert à ton profil</span>':e.profile_ok===false?' · <span style="color:var(--red)">pas pour ton profil</span>':' · à vérifier'}</div>`}
+    ${e.kind==='ouverture'?'':`<div class="aud">Public : ${esc(e.audience||(e.pub&&EV_PUB[e.pub]?EV_PUB[e.pub]:'à confirmer'))}${e.pub&&EV_PUB[e.pub]&&e.audience?` · <span style="color:var(--red)">${EV_PUB[e.pub]}</span>`:e.reserved?` · <span style="color:var(--red)">réservé à un public précis (« ${esc(e.reserved)} »)</span>`:GUEST?'':e.profile_ok===true?' · <span style="color:var(--green)">ouvert à ton profil</span>':e.profile_ok===false?' · <span style="color:var(--red)">pas pour ton profil</span>':' · à vérifier pour ton profil'}</div>`}
     <div style="margin-top:8px;display:flex;gap:8px;flex-wrap:wrap"><a class="btn" href="${esc(e.url)}" target="_blank" rel="noopener">Page officielle ↗</a>${e.date?`<button class="btn" data-ics="${esc(e.id)}" title="Ajouter à ton agenda (fichier .ics : Google Agenda, Apple Calendrier, Outlook)">Ajouter à l’agenda</button>`:''}</div></div>`}
 function renderEvents(){const E=(EV&&EV.events)||[],seen=store.get('evSeenT','');const today=new Date().toISOString().slice(0,10);
-  const cos=[...new Set(E.map(e=>e.company))].sort((a,b)=>a.localeCompare(b,'fr'));const cur=$('evCo').value;$('evCo').innerHTML='<option value="">Toutes les sociétés</option>'+cos.map(c=>`<option ${c===cur?'selected':''}>${esc(c)}</option>`).join('');
-  const l=E.filter(e=>(!(e.end||e.date)||(e.end||e.date)>=today)&&(!$('evCo').value||e.company===$('evCo').value)&&(!$('evMode').value||($('evMode').value==='on')===!!e.online)&&(!$('evMe').checked||e.profile_ok!==false));
+  const V=E.filter(e=>!(e.end||e.date)||(e.end||e.date)>=today),mo=e=>e.month?(e.month<today.slice(0,7)?today.slice(0,7):e.month):'',mois=m=>{const t=new Date(m+'-15T12:00:00').toLocaleDateString('fr-FR',{month:'long',year:'numeric'});return t[0].toUpperCase()+t.slice(1)};
+  const F=(id,tous,vals,nom)=>{const c=$(id).value,L=[...new Set(vals)].filter(Boolean);$(id).innerHTML=`<option value="">${tous}</option>`+L.map(v=>`<option value="${esc(v)}">${esc(nom?nom(v):v)}</option>`).join('');$(id).value=L.includes(c)?c:''};
+  F('evType','Tous les types',V.map(e=>e.type||'Autre').sort(alpha));F('evPays','Tous les lieux',[...V.some(e=>e.online)?['En ligne']:[],...V.filter(e=>!e.online).map(e=>e.country).sort(alpha)]);
+  F('evMois','Tous les mois',[...V.map(mo).filter(Boolean).sort(),...V.some(e=>!mo(e))?['?']:[]],v=>v==='?'?'Date à confirmer':mois(v));F('evCo','Organisateur',V.map(e=>e.company).sort(alpha));
+  const g=id=>$(id).value,l0=V.filter(e=>(!g('evType')||(e.type||'Autre')===g('evType'))&&(!g('evPays')||(g('evPays')==='En ligne'?!!e.online:!e.online&&e.country===g('evPays')))&&(!g('evMois')||(g('evMois')==='?'?!mo(e):mo(e)===g('evMois')))&&(!g('evCo')||e.company===g('evCo'))&&(!$('evMe').checked||e.profile_ok===true));
+  const cache=l0.filter(evCache).length,l=evAll?l0:l0.filter(e=>!evCache(e));
+  $('evNb').textContent=l.length+(l.length>1?' événements':' événement');$('evTout').hidden=!cache;$('evTout').textContent=evAll?'Masquer les événements réservés à d’autres':`Tout afficher (${cache} réservé${cache>1?'s':''} à d’autres)`;
   const evs=l.filter(e=>e.kind!=='ouverture'),opens=l.filter(e=>e.kind==='ouverture');
   $('evBody').innerHTML=(evs.length?evs.map(e=>evCard(e,seen,today)).join(''):'<p class="sub">Aucun événement à venir avec ces filtres.</p>')
   +(opens.length?`<div class="d-sec">Ouvertures de candidatures</div>`+opens.map(e=>evCard(e,seen,today)).join(''):'')
-  +`<div class="d-sec">Pages événements des banques</div><p class="evp">${((EV&&EV.pages)||[]).map(p=>`<a href="${esc(p.url)}" target="_blank" rel="noopener">${esc(p.company)} ↗</a>${p.ok?'':'<small>(à consulter directement)</small>'}`).join(' ')}</p>`}
+  +`<div class="d-sec">Pages événements officielles</div><p class="evp">${((EV&&EV.pages)||[]).map(p=>`<a href="${esc(p.url)}" target="_blank" rel="noopener">${esc(p.company)} ↗</a>${p.ok?'':'<small>(à consulter directement)</small>'}`).join(' ')}</p>`}
 function applyData(){
   D.discarded=D.offers.filter(o=>o.past_prog||o.unconf);D.offers=D.offers.filter(o=>!o.past_prog&&!o.unconf&&!o.is_event);sigCount();applyFixes();
   for(const k in META)delete META[k];
@@ -1279,7 +1291,8 @@ function applyData(){
   {const nowM=new Date().toISOString().slice(0,7);fill('fStart',D.offers.flatMap(o=>startMonths(o)).filter(v=>v==='asap'||v>=nowM),(a,b)=>a==='asap'?-1:b==='asap'?1:a.localeCompare(b))}
   fill('fDiv',D.offers.map(o=>o.division));fill('fProg',D.offers.map(o=>o.programme));fill('fDesk',D.offers.flatMap(o=>o.desks||[]),(a,b)=>a.localeCompare(b,'fr'));fill('fZone',D.offers.map(o=>o.zone||'Non précisée'),(a,b)=>(a==='Non précisée')-(b==='Non précisée')||a.localeCompare(b,'fr'));fill('fYear',D.offers.map(o=>o.year),(a,b)=>a.replace(/\D/g,'').localeCompare(b.replace(/\D/g,'')));
   const blocked=D.status.filter(s=>/protégé|ferm/i.test(s.error||'')&&s.careers&&!(s.last_ok&&Date.now()-new Date(s.last_ok)<48*36e5));
-  $('manual').innerHTML='';if(blocked.length)$('manual').innerHTML='<b>À consulter directement</b> (ces sites bloquent les robots) : '+blocked.map(s=>`<a href="${esc(s.careers)}" target="_blank" rel="noopener">${esc(s.company)} ↗</a>`).join(' ');
+  const dir=[...blocked.map(s=>({name:s.company,careers:s.careers,why:'le site bloque les robots'})),...(D.direct||[])].sort((a,b)=>alpha(a.name,b.name));
+  $('manual').innerHTML=dir.length?'<b>À consulter directement</b> (le robot ne peut pas lire leurs offres) : '+dir.map(x=>`<a href="${esc(x.careers)}" target="_blank" rel="noopener" title="${esc(x.why||'')}">${esc(x.name)} ↗</a>`).join(' '):'';
   normApps();store.set('apps',apps);updAppBadge();snapFavs();renderHealth();renderGone();
   {const sig=JSON.stringify([trackedIds().sort(),favOpen().sort(),fixesOut()]);if(store.get('ghtoken','')&&sig!==store.get('lastAlertSig','')){store.set('lastAlertSig',sig);syncAlerts()}}
   renderViews();renderAlerts();render();
@@ -1293,7 +1306,7 @@ let gSyncOn=false;
 async function syncInvite(){if(gSyncOn)return;gSyncOn=true;try{const R=await api('GET','etat');if(!R)return;const before=JSON.stringify(localState()),M=mergeState(localState(),R);applyState(M);
   if(JSON.stringify(localState())!==before){snapFavs();updAppBadge();render();renderGone();renderViews();if($('mApps').classList.contains('open'))renderApps()}
   if(!R.favT||JSON.stringify(mergeState(R,R))!==JSON.stringify(M))await api('PUT','etat',M)}finally{gSyncOn=false}}
-if(SR.chef){$('bGest').hidden=false;if(SR.avis){$('gestBadge').hidden=false;$('gestBadge').textContent=SR.avis}}if(GUEST){$('gAlList').appendChild($('alertsList'));$('gNom').textContent=SR.nom||'';$('gCh').textContent=SR.canal||'';$('evMe').checked=false;$('bDisc').querySelector('span').textContent='Masquées';
+if(SR.chef){$('bGest').hidden=false;if(SR.avis){$('gestBadge').hidden=false;$('gestBadge').textContent=SR.avis}}if(GUEST){$('gAlList').appendChild($('alertsList'));$('gNom').textContent=SR.nom||'';$('gCh').textContent=SR.canal||'';$('bDisc').querySelector('span').textContent='Masquées';
   document.querySelector('#mAlerts .sub').textContent='Choisis des filtres puis « Créer une alerte », ou ouvre une offre et clique sur la cloche pour suivre la société. Tu reçois une notif dès qu’une nouvelle offre correspond.';
   document.querySelector('#mDisc h2').textContent='Offres masquées';document.querySelector('#mDisc .sub').textContent='Les offres que tu as retirées de ta liste. Tu peux tout remettre.';
   $('gCopy').onclick=()=>navigator.clipboard.writeText(SR.canal).then(()=>toast('Canal copié'));
