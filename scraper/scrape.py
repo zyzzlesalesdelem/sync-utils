@@ -285,7 +285,7 @@ CITIES.update({
     "Stuttgart": r"stuttgart", "Mayence": r"mainz|mayence", "Bonn": r"\bbonn\b", "Wiesbaden": r"wiesbaden", "Wuppertal": r"wuppertal", "Nuremberg": r"nuremberg|n[üu]rnberg",
     "Vienne (Autriche)": r"vienna|\bwien\b", "Varsovie": r"warsaw|warszawa|varsovie", "Cracovie": r"krak[óo]w|cracovie",
     "Poznań": r"pozna[ńn]", "Prague": r"prague|praha", "Bratislava": r"bratislava", "Budapest": r"budapest", "Bucarest": r"bucharest|bucarest",
-    "Sofia": r"\bsofia\b", "Kiev": r"kyiv|kiev", "Rome": r"\brome\b|\broma\b", "Turin": r"turin|torino", "Bologne": r"bologna|bologne",
+    "Sofia": r"\bsofia\b", "Kiev": r"kyiv|kiev", "Rome": r"\brome\b|\broma\b", "Turin": r"\bturin\b|\btorino\b", "Bologne": r"bologna|bologne",
     "Florence": r"florence|firenze|scandicci", "Barcelone": r"barcelona|barcelone", "Porto": r"\bporto\b", "Bilbao": r"bilbao",
     "Copenhague": r"copenhagen|copenhague", "Oslo": r"\boslo\b", "Helsinki": r"helsinki", "Anvers": r"antwerp|anvers|turnhout|\bmol\b",
     "Rotterdam": r"rotterdam", "La Haye": r"the hague|den haag", "Utrecht": r"utrecht", "Édimbourg": r"edinburgh|[ée]dimbourg",
@@ -1835,12 +1835,26 @@ def workday_posted(text):
     return iso(NOW - timedelta(days=int(m.group(1)))) if m else None
 
 
+def sans_doublon(src, res):
+    """Même offre publiée sur deux sites Workday de la société (CIBC : campus et search) : on garde la première."""
+    if not src.get("dedupe"):
+        return res
+    vus, out = set(), []
+    for r in res:
+        k = re.search(r"_([A-Za-z]*-?\d{4,})(?:-\d{1,2})?$", r["url"])
+        k = k.group(1) if k else r["url"]
+        if k not in vus:
+            vus.add(k)
+            out.append(r)
+    return out
+
+
 def fetch_workday(src, cfg):
     if src.get("urls"):  # plusieurs sites Workday pour une même société (ex. Mizuho Amériques + Europe/Asie)
         out = []
         for url in src["urls"]:
             out += fetch_workday({**src, "urls": None, "url": url}, cfg)
-        return out
+        return sans_doublon(src, out)
     u = urllib.parse.urlparse(src["url"])
     tenant = u.netloc.split(".")[0]
     site = [p for p in u.path.split("/") if p and not re.match(r"^[a-z]{2}-[A-Z]{2}$", p)][0]
@@ -2270,7 +2284,7 @@ async def fetch_workday_browser(ctx, src, cfg):
         out = []
         for url in src["urls"]:
             out += await fetch_workday_browser(ctx, {**src, "urls": None, "url": url}, cfg)
-        return out
+        return sans_doublon(src, out)
     try:  # d'abord l'API directe (rapide) ; si Workday la refuse, on passe par la page
         res = await asyncio.to_thread(fetch_workday, {**src, "_retries": 0, "keywords": src.get("keywords", ["intern", "stage"])}, cfg)
         if res:
