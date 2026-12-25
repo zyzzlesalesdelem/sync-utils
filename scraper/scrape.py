@@ -2719,6 +2719,8 @@ async def run() -> int:
                               r"[a-z ]+ (?:risk|compliance|research|client advisory|information technology|technology|operations)", o["city"] or "")
                  or re.search(r"(?i)\b(risk|compliance|research|criterion|advisory|technology|operations|controlling|audit|treasury)\b", o["city"] or "")):
             o["city"] = "Non précisée"  # UBS met souvent un pays ou un métier à la place de la ville
+        if o.get("city") in VILLES_A_CORRIGER:
+            o["city"] = VILLES_A_CORRIGER[o["city"]]
         if is_true_sales(o.get("title", "")) and o.get("role") in (None, "", "Autre", "Recherche", "Structuration", "Trading", "Gestion d'actifs", "Banque privée / Wealth", "Marchés de capitaux"):
             o["role"] = "Sales" if not re.search(r"trad", o.get("title", ""), re.I) else "Sales & Trading"
             o["front_office"], o["metier"] = True, "Front office"
@@ -3618,6 +3620,11 @@ def ntfy_send(topic, title, body, click=None, priority=None, tags="briefcase", a
         return 200 <= r.status < 300
 
 
+VILLES_A_CORRIGER = {"Montral": "Montréal", "Nijmegen\\": "Nijmegen", "Les ARCS": "Les Arcs", "China": "Chine", "Colombia": "Colombie", "United Kingdom": "Royaume-Uni",
+                     "United States": "États-Unis", "US Company": "États-Unis", "North Carolina": "Caroline du Nord",
+                     # métier, service ou code de bâtiment lu à la place de la ville
+                     **dict.fromkeys(("Mufg", "Act", "Cdr", "Wp", "Bois", "Anti Financial Crime", "Financial Sanctions", "Rendicontazione ALM", "Quality Food Safety",
+                                      "Gestion de patrimoine", "Services bancaires canadiens", "Digital"), "Non précisée")}
 RELU_AVANT = "2026-12-24T23:26:00+00:00"  # offres repérées avant la relecture générale des dates : déjà traitées
 NOTIF_ERREUR = {"b948036d356d"}  # BNP « Sales Support Officer » (CDD) : n'aurait jamais dû être notifiée
 SNAP_KEYS = ("title", "title_fr", "company", "city", "url", "start", "starts", "start_p", "duration", "role", "structure", "first_seen", "published")
@@ -3756,7 +3763,14 @@ def notify_guests(offers):
         print(f"Invités : alertes illisibles ({type(e).__name__} {getattr(e, 'code', '')})")
         return
     recent, sent, n = (NOW - timedelta(days=4)).isoformat(), {}, 0
-    essais = []
+    essais, lus = [], []
+    try:  # avis laissés par les invités : notif sur le téléphone de l'administrateur (rien dans le journal)
+        for a in json.loads(urllib.request.urlopen(urllib.request.Request(base + "/robot?avis=1", headers=hdr), timeout=30).read()):
+            if os.environ.get("NTFY_TOPIC"):
+                ntfy_send(os.environ["NTFY_TOPIC"], f"Avis de {a['de']}", a["x"][:1500], click=base + "/gestion#avis", tags="speech_balloon")
+                lus.append(a["t"])
+    except Exception as e:
+        print(f"Avis : lecture ou envoi raté ({type(e).__name__}), réessai au prochain passage")
     for g in people:
         since = datetime.fromtimestamp(g.get("depuis", 0) / 1000, timezone.utc).isoformat()
         done = set(g.get("deja") or [])
@@ -3786,10 +3800,10 @@ def notify_guests(offers):
                 continue
             sent.setdefault(g["id"], {})[o["id"]] = {"t": iso(NOW), "why": why, "o": {x: o[x] for x in SNAP_KEYS if o.get(x)}}
             n += 1
-    if sent or essais:
+    if sent or essais or lus:
         for k in range(3):
             try:
-                urllib.request.urlopen(urllib.request.Request(base + "/robot", data=json.dumps({**sent, "_essais": essais}).encode(), method="POST", headers=hdr), timeout=30)
+                urllib.request.urlopen(urllib.request.Request(base + "/robot", data=json.dumps({**sent, "_essais": essais, "_avis": lus}).encode(), method="POST", headers=hdr), timeout=30)
                 break
             except Exception as e:
                 print(f"Invités : historique non enregistré ({type(e).__name__})")
