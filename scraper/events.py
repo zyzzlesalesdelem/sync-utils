@@ -278,7 +278,7 @@ def from_morgan_stanley():
         if aud and re.search(r"(?i)pre-university|school|apprentice", aud + " " + title):
             ok = False
         elif ok and aud and re.search(r"(?i)undergraduate", aud) and not re.search(r"(?i)postgraduate|master", aud):
-            ok = None  # réservé aux étudiants de licence/bachelor : à vérifier pour un étudiant en Grande École
+            ok = False  # réservé aux étudiants de licence / bachelor
         addr = re.sub(r"(?i)^\s*(?:location|lieu)\s*[:\-–]\s*", "", S.clean(x.get("eventAddress") or ""))
         if not addr or re.search(r"(?i)\bdate\b|\btime\b", addr) or len(addr) > 70:
             addr = x.get("eventCountry") or "Lieu à confirmer"
@@ -440,8 +440,50 @@ MANUAL = [
     {"company": "Bank of America", "title": "2027 Spring Insight – Global Markets – London", "date": "2027-04-14", "place": "Londres", "online": False,
      "deadline": "2026-12-06", "audience": "Étudiants (au moins 18 ans)", "profile_ok": None, "reserved": None,
      "url": "https://careers.bankofamerica.com/en-us/students/job-detail/15295/2027-spring-insight-x2013-global-markets-x2013-london-london-united-kingdom",
-     "note": "Job ID 15295 (JR-15295). Une journée sur le Global Markets à Londres. Candidatures annoncées jusqu'au 6 décembre 2026 : vérifie sur la page si elles sont encore ouvertes."},
+     "note": "Job ID 15295 (JR-15295). Une journée sur le Global Markets à Londres. Candidatures annoncées jusqu'au 6 décembre 2026."},
 ]
+# Relecture du 25/12/2026, page par page : qui peut s'inscrire. Clé = morceau de l'adresse (et du titre si la page en liste plusieurs).
+# « 2029 » : ouvert aux diplômés de 2029 ; l'événement reste signalé comme ouvert, avec la condition écrite.
+VERIF = [
+    ("tByXeK4dZJwh7lZ", "", {"profile_ok": False, "audience": "Diplômés entre janvier 2026 et juillet 2028, dans les bureaux de Hong Kong"}),
+    ("DdjSN5vhipIKMX6DOSB80w", "", {"profile_ok": True, "audience": "Étudiants de toutes les filières", "deadline": "2027-03-21", "note": "En ligne, présentation en allemand."}),
+    ("em-lyon.com/fr/agenda/conference", "", {"profile_ok": True, "audience": "Ouvert sur inscription, sans condition écrite ; soirée surtout pensée pour les futurs candidats Executive MBA"}),
+    ("jpmorganchase.com/careers/events", "", {"profile_ok": None, "audience": "Événement aux États-Unis ; la page ne dit pas qui peut s'inscrire"}),
+    ("rotman-international-trading-competition", "", {"profile_ok": True, "deadline": "2027-01-17", "audience": "Étudiants de licence ou de master, une seule équipe de 4 à 6 par université",
+     "note": "En équipe, avec l'école. De 2 000 à 2 400 $ CA par équipe, plus 13 % de taxe."}),
+    ("retc.luiss.it", "", {"profile_ok": True, "audience": "Équipes d'écoles et d'universités européennes"}),
+    ("research-challenge", "", {"profile_ok": False, "audience": "Équipes gagnantes des finales locales de cette année"}),
+    ("mcgillinvestmentclub", "", {"profile_ok": False, "audience": "Étudiants undergraduate (licence / bachelor) du monde entier, équipes de 1 à 4", "date": "2027-03-27",
+     "note": "Finale en ligne le 27 mars. Inscriptions à partir du 8 janvier."}),
+    ("discover-citadel/emea", "", {"profile_ok": False}),
+    ("fixed-income-macro-central-bank", "", {"profile_ok": False, "pub": "annee"}),
+    ("citadel-securities-quant-invitational", "", {"profile_ok": False}),
+    ("nomura.com/careers/early-careers/insight-programs", "Discover Nomura", {"profile_ok": True, "audience": "Ouvert à tous les candidats, sur le site de Nomura"}),
+    ("nomura.com/careers/early-careers/insight-programs", "Discover Nomura", {"note": "Deux jours, non payés. Candidatures étudiées au fil de l'eau. Peut mener à un entretien rapide pour le summer 2028."}),
+    ("fidelityinternational", "Spring Insight", {"profile_ok": False, "pub": "annee", "deadline": "2027-01-31",
+     "audience": "1re année d'un cursus de 3 ans ou 2e année d'un cursus de 4 ans, diplôme en 2029"}),
+    ("sustainableinvestingchallenge", "", {"profile_ok": True}),
+    ("programs/launchpad", "", {"profile_ok": False}),
+    ("futurefocus-quants", "", {"profile_ok": True, "note": "Ouvert seulement si ton diplôme est prévu en 2029."}),
+    ("imc/jobs/4787218101", "", {"profile_ok": None, "audience": "30 étudiants choisis par IMC ; la page ne donne pas d'autre critère"}),
+    ("janestreet.com/join-jane-street/programs-and-events/bridge", "", {"profile_ok": None, "date": "2027-04-01", "end": "2027-04-03", "deadline": "2027-01-03",
+     "audience": "1re et 2e année d'université, diplôme en 2029", "note": "Deux parcours à Londres, dont Institutional Sales and Trading. Voyage et logement payés. « 1re et 2e année » vise en principe la licence : à demander à Jane Street."}),
+    ("point72/jobs/8974521002", "", {"profile_ok": True, "audience": "Diplôme prévu entre décembre 2028 et juillet 2029", "note": "Ouvert seulement si ton diplôme tombe dans cette période. S'inscrire ne garantit pas d'être invité."}),
+    ("ga2027-uk-global-advisory-womens-horizon", "", {"deadline": "2026-11-01"}),
+]
+
+
+def relu(e):
+    """Applique la relecture : ce qui est écrit sur la page officielle passe avant la lecture automatique."""
+    for cle, titre, champs in VERIF:
+        if cle in (e.get("url") or "") and titre.lower() in (e.get("title") or "").lower():
+            e.update(champs)
+            if champs.get("date"):
+                e.pop("month", None)
+    if (e.get("company"), (e.get("title") or "")[:22]) == ("Morgan Stanley", "2027 Technology Spring"):
+        e["profile_ok"] = False
+
+
 OPEN_RE = re.compile(r"(?i)applications?\b.{0,80}\b(?:will )?(?:open|opening)\b|opening of applications|ouverture des candidatures|candidatures (?:ouvrent|ouvriront)|now open")
 
 
@@ -547,6 +589,9 @@ def main():
         evs.append(e)
     for e in evs:  # « Les candidatures ouvrent le… » : ce n'est pas un événement, rangé à part
         complete(e)
+        relu(e)
+        if e.get("date"):
+            e["month"] = e["date"][:7]
         e["kind"] = "ouverture" if OPEN_RE.search(e.get("title", "")) else "evenement"
     today = NOW.strftime("%Y-%m-%d")
     out, seen = [], set()
@@ -560,7 +605,8 @@ def main():
         seen.add(e["id"])
         e["first_seen"] = prev.get(e["id"], {}).get("first_seen") or NOW.isoformat(timespec="seconds")
         out.append(e)
-    out.sort(key=lambda e: (max(e["date"], today) if e.get("date") else (e["month"] + "-32") if e.get("month") else "9999", e["company"]))
+    # inscriptions closes : tout en bas
+    out.sort(key=lambda e: (bool(e.get("deadline") and e["deadline"] < today), max(e["date"], today) if e.get("date") else (e["month"] + "-32") if e.get("month") else "9999", e["company"]))
     OUT.write_text(json.dumps({"updated": NOW.isoformat(timespec="seconds"), "events": out, "pages": sorted(pages, key=lambda p: p["company"].lower())}, ensure_ascii=False, indent=0),
                    encoding="utf-8")
     print(f"Événements : {len(out)} ; pages lues : {sum(p['ok'] for p in pages)}/{len(pages)}")

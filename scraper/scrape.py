@@ -96,11 +96,11 @@ ROLES = [
     ("Marchés de capitaux", r"capital markets|\becm\b|\bdcm\b|syndicat|leveraged finance|acquisition finance|debt capital|equity capital"),
     ("Private equity / Dette privée", r"private equity|capital[- ]investissement|venture|\blbo\b|growth equity|private (debt|credit|markets)|buyout|infrastructure invest"),
     ("Gestion d'actifs", r"asset manag|gestion d.actifs|portfolio manag|gestion de portefeuille|investment manag|fund manag|\bopcvm\b|multi[- ]asset"),
-    ("Banque privée / Wealth", r"wealth|patrimoine|private bank|banque priv[ée]e"),
+    ("Banque privée / Wealth", r"wealth|patrimoine|private bank|banque priv[ée]e|banquier priv[ée]"),
     ("Financement / Crédit", r"credit analys|analyste cr[ée]dit|corporate banking|financement|lending|trade finance|project finance|real estate finance|\bcredit\b"),
     ("Risques", r"\brisk|risque"),
     ("Conformité / KYC", r"compliance|\bkyc\b|\baml\b|conformit|financial crime"),
-    ("Middle / Back office", r"operations|op[ée]rations|middle office|back office|settlement|onboarding|collateral"),
+    ("Middle / Back office", r"operations|op[ée]rations|middle office|back office|settlement|onboarding|collateral|depositar[íi]a|d[ée]positaire|depositary"),
     ("Tech / Data", r"software|engineer|developer|d[ée]veloppeu|\bdata\b|technolog|cyber|machine learning|\bai\b|\bit\b|informatique"),
     ("Finance / Contrôle", r"audit|accounting|comptab|controll|contr[ôo]le de gestion|product control|finance team|\bfp&a\b|tax|fiscal"),
     ("RH / Communication", r"\bhr\b|human resources|ressources humaines|recruit|talent|marketing|communication"),
@@ -378,7 +378,7 @@ COUNTRY_ZONE = [(re.compile(rx, re.I), z) for rx, z in (
     (r"france|germany|deutschland|united kingdom|\buk\b|england|ireland|spain|españa|italy|italia|switzerland|suisse|netherlands|belgium|"
      r"luxembourg|portugal|poland|austria|sweden|norway|denmark|finland|czech|hungary|romania|greece|slovakia|bulgaria|ukraine|monaco", "Europe"),
     (r"united states|\busa?\b|canada|\b(ny|nj|ma|ca|tx|il|fl|ct|nc|ga|wa|co|pa|oh)\b", "Amérique du Nord"),
-    (r"china|japan|india|singapore|hong kong|australia|korea|taiwan|malaysia|indonesia|philippines|thailand|vietnam|new zealand", "Asie-Pacifique"),
+    (r"china|japan|india|singapore|hong kong|australia|korea|corée|taiwan|malaysia|indonesia|philippines|thailand|vietnam|new zealand", "Asie-Pacifique"),
     (r"united arab emirates|\buae\b|qatar|saudi|israel|bahrain|kuwait|egypt|south africa|morocco|nigeria|kenya", "Moyen-Orient et Afrique"),
     (r"brazil|brasil|mexico|argentina|chile|colombia|peru", "Amérique latine"))]
 
@@ -392,6 +392,51 @@ def offer_id(url):
     u = _VOLATILE_Q.sub(r"\1", url).rstrip("?&")
     u = u.replace("talentview.io/jobs/", "talentview.io/en/jobs/")  # même identifiant qu'avant le changement d'adresse (Tikehau)
     return hashlib.sha1(u.encode()).hexdigest()[:12]
+
+
+def lieu_sg(title, loc):
+    """Carte Société Générale : « [date] intitulé Internship ville, région, pays [Hybrid] ». Sans ville, le texte des cartes suivantes
+    suivait (ex. « … Trainee in Korea » placé à Hong Kong) : on s'arrête à la carte de l'offre."""
+    i = (loc or "").find(title)
+    reste = (loc or "")[i + len(title):] if i >= 0 else (loc or "")
+    m = re.match(r"\s*(?:Internship|Stage)\s+(.*)", reste, re.S)
+    if not m:
+        return ""
+    lieu = m.group(1)
+    if re.search(r"\bInternship\b", lieu):  # plusieurs cartes : le lieu n'est sûr que s'il commence le texte
+        lieu = re.split(r"\bInternship\b", lieu)[0]
+        m = re.match(r"[A-ZÀ-Ý][\w'’. -]{1,40}(?:, [\w'’. -]{2,40}){1,2}(?= (?:Hybrid|Remote|On-site|Published)|$)|Hong Kong|Singapore|Monaco|Luxembourg", lieu)
+        lieu = m.group() if m else ""
+    return re.sub(r"\s+(?:Hybrid|Remote|On-site)\b.*$", "", lieu, flags=re.S).strip()
+
+
+def regles_titre(o):
+    """Corrections de classement qui tiennent à l'intitulé (retours du 25/12). Les corrections faites à la main passent après."""
+    t, co = o.get("title", ""), o.get("company")
+
+    def poser(role, metier):
+        o["role"], o["metier"], o["front_office"] = role, metier, metier == "Front office"
+        if metier != "Front office":
+            o["sales_level"] = None
+    if co == "Evercore" and re.search(r"(?i)digital infrastructure|generalist|internship programme \(frankfurt|investment banking|advisory", t):
+        poser("M&A / Advisory", "Front office")
+        o["sales_level"] = None
+    if re.search(r"(?i)depositar[íi]a|d[ée]positaire|depositary", t):
+        poser("Middle / Back office", "Middle / Back office")
+    if co == "Société Générale":
+        if re.search(r"(?i)gouvernance|secr[ée]tariat g[ée]n[ée]ral|business management office", t):
+            poser("Autre", "Autre")
+        elif re.search(r"(?i)contr[ôo]leur permanent|contr[ôo]le permanent|market financial control|validation de mod[èe]les|market risk|risques? (?:de march|op[ée]rationnel)", t):
+            poser("Finance / Contrôle" if re.search(r"(?i)financial control", t) else "Risques", "Risques / Contrôle")
+        elif re.search(r"(?i)^trainee .*support for ", t):
+            poser("Middle / Back office", "Middle / Back office")
+        elif re.search(r"(?i)credit advisory", t):
+            o["role"] = "Financement / Crédit"
+        elif re.search(r"(?i)banquier priv[ée]", t):
+            poser("Banque privée / Wealth", "Front office")
+        if re.search(r"(?i)\bkorea\b", t):  # la page ne donne pas de ville, seulement l'entité coréenne
+            o["city"] = "Séoul" if re.search(r"(?i)^hr trainee", t) else "Corée du Sud"
+            o.pop("page_city", None)
 
 
 def zone_of(o):
@@ -757,6 +802,97 @@ def sections(h):
     return {k: clean_section(v) for k, v in res.items()}
 
 
+# Sociétés ajoutées le 25/12 : intertitres propres à leurs annonces (missions, profil, et ce qui ne doit être pris ni dans l'un ni dans l'autre)
+LECTURE_SOC = {"Bloomberg", "BBVA", "Rabobank", "Schroders", "Allianz GI", "DWS", "Pictet", "Evercore", "Moelis", "PJT Partners", "CIBC", "Vontobel"}
+FICHE_SOC = {"Bloomberg", "BBVA", "Rabobank", "Schroders", "Allianz GI", "DWS"}
+_S_MISS = re.compile(r"(?i)^(?:what you(?:[’']ll| will)? do\b|what you will be doing|as our dws intern\b.*you(?: will|[’']ll)\W*$|as (?:our|an?) .{0,60}intern\b.{0,60}you(?: will|[’']ll)\W*$|we(?:[’']ll| will) trust you to\W*$|"
+                     r"(?:your |key |main |primary )?responsibilities\b.{0,30}$|your (?:tasks|role)\W*$|you and your job\W*$|as a financial analyst intern, you will.*|what will you (?:learn and )?do\b.*|at a glance\W*$|what you[’']ll (?:be )?do(?:ing)?\W*$|"
+                     r"(?:tus |las |principales )?funciones\b.*|qu[ée] har[áa]s\W*$|¿qu[ée] har[áa]s.*|tareas\b.{0,40}$|responsabilidades\b.{0,30}$|(?:the|your) role\W*$|you will\W*$|job description\W*$|wat ga je doen.*|dit ga je doen.*|jouw rol\W*$|"
+                     r".{0,60}(?:tasks|responsibilities) (?:will )?include\W*$|what you[’']ll get up to\W*$|als praktikant.{0,70}wirst du\W*$|jij en je functie\W*$|as our dws\W*$|investment real estate intern, you will\W*$|what[’']s the role\W*$|.{0,40}(?:as an? |the )?(?:dws )?intern,? you will\W*$)")
+_S_PROF = re.compile(r"(?i)^(?:what you bring\b|.{0,60}(?:teams?|team is|we) (?:are|is|re|[’']re) looking for\W*$|.{0,30}looking for\W*$|you(?:[’']ll| will)? need to have\W*$|you[’']ll need.*|what we(?:[’']re| are)? look(?:ing)? for\W*$|eligibility\W*$|"
+                     r"your profile\W*$|you have\W*$|skills(?:,? (?:and |knowledge|experience|qualifications).{0,40})?\W*$|qualifications\b.{0,30}$|requirements\W*$|who you are\W*$|about you\W*$|you and your talent\W*$|you[’']ll need to have\W*$|"
+                     r"¿?qu[ée] buscamos.*|requisitos\b.{0,40}$|perfil\W*$|tu perfil\W*$|(?:the )?ideal candidate\W*$|jouw profiel\W*$|wie ben jij.*|dit ben jij.*|dit breng je mee.*|knowledge, experience and qualifications\W*$|we(?:[’']d| would) love to see\W*$|"
+                     r"what are we looking for\W*$|the knowledge, experience and qualifications you need.*|the knowledge, experience and qualifications that will help.*|to be considered for .{0,60}you must have\W*$|what do you bring\W*$|must[- ]haves?\W*$|met jouw talenten\W*$|das team sucht.*|.{0,60}team (?:is looking|sucht)\b.{0,40}$)")
+_S_STOP = re.compile(r"(?i)^(?:what we offer|we offer|our offer|ai (?:&|and) future skills|our application process|application process|our commitment|about (?:dws|allianz|bloomberg|rabobank|bbva|schroders|the (?:team|dws internship|job))|"
+                     r"how to apply|good to know|to support our recruiters|skills that will be acquired|does this sound like you|why bloomberg|discover what makes|start date|apply by|apply now|back to|¿te interesa|¿qu[ée] te ofrecemos|"
+                     r"¿qu[ée] aprender|ubicaci[óo]n|skills$|benefits|your benefits|you can expect|compensation|salary|what(?:[’']s| is) in it for you|who we[’']re looking for.{40,}|wat (?:bieden|krijg)|solliciteren|a good match|questions about|location\W*$|"
+                     r"we are an equal|we[’']re an equal|equal opportunit|the base|about us|our (?:shared )?(?:future|culture|values)|contract\W*$|contacts?\W*$|further information|we recognise|we.{0,10}schroders|private wealth coverage germany|xtrackers sales strategy|"
+                     r"digital distribution$|ccd wholesale|if this sounds like you|come as you are|together we|you and the application|more about|selection procedure|please note|resumes must|our commitment to you|laten we elkaar|dit is wat|samen bereiken|ki (?:&|und) zukunft|unser bewerbung|unser engagement|what you[’']ll learn|internship overview|goed om te weten|what[’']s it like|what is bloomberg|about the .{0,40}team\W*$)")
+
+
+def ld_description(html):
+    """Texte complet de l'annonce donné par la page aux moteurs de recherche (JobPosting)."""
+    for m in re.finditer(r"(?is)<script[^>]*ld\+json[^>]*>(.*?)</script>", html or ""):
+        try:
+            j = json.loads(m.group(1), strict=False)
+        except Exception:
+            continue
+        for x in (j if isinstance(j, list) else j.get("@graph", [j]) if isinstance(j, dict) else []):
+            if isinstance(x, dict) and x.get("@type") == "JobPosting" and x.get("description"):
+                return _html.unescape(x["description"])
+    return ""
+
+
+def fiche_soc(html, company):
+    """Missions et vrais critères, pour les sociétés du 25/12. Rien de trouvé = rien d'affiché."""
+    mis, pro, eli, cur = [], [], [], None
+    if company == "BBVA":  # le gras est au milieu des phrases : on ne coupe pas dessus
+        html = re.sub(r"(?i)</?(?:strong|b|em|i|span)\b[^>]*>", "", html or "")
+    lim = 700 if company == "BBVA" else 170
+    for l in html_lines(html):
+        l = re.sub(r"^[^\w¿(«\"']+", "", l.replace("\u200d", "").strip())
+        if not l:
+            continue
+        if _S_STOP.search(l):
+            cur = None
+            continue
+        if len(l) < lim and _S_PROF.search(l):
+            cur = eli if re.match(r"(?i)eligibility", l) else pro
+            continue
+        if len(l) < lim and _S_MISS.search(l):
+            cur = mis
+            continue
+        if cur is not None and len(l) >= 12 and not SEC_JUNK.search(l) and not re.match(r"(?i)eligibility based on", l):
+            cur.append(l[:400])
+    def net(L):
+        out = []
+        for l in L:
+            l = re.sub(r"\s+", " ", l).strip(" •·-–—*▪●◦:;")
+            if l and l not in out:
+                out.append(l)
+        return out
+    mis, pro, eli = net(mis), net(pro), net(eli)
+    if not mis:  # missions écrites en une phrase (« You'll gain hands on reporting experience, conduct… »)
+        txt = " ".join(html_lines(html))
+        mis = net(re.findall(r"(?<=[.!?] )(?:You[’']ll|You will) (?:gain|work|support|help|conduct|assist|learn)\b[^.!?]{40,380}[.!?]", txt)[:3])
+    if eli:  # DWS : langue et diplôme demandés d'abord, puis les compétences
+        lang = [l for l in eli + pro if re.search(r"(?i)\b(?:german|french|english|italian|language)\b", l)][:1]
+        dipl = [l for l in eli if re.search(r"(?i)student|graduat|degree|bachelor|master|gap year|work experience", l)][:2]
+        pro = lang + dipl + [l for l in pro if l not in lang + dipl]
+    return {"missions": mis[:5], "profil": pro[:5]}
+
+
+def detail_soc(o):
+    """(texte complet, HTML) de l'annonce pour les sites des sociétés du 25/12 ; None si le site n'a pas de lecture à part."""
+    url, u = o["url"], urllib.parse.urlparse(o["url"])
+    if u.netloc.endswith("oraclecloud.com") and o.get("company") == "Schroders":
+        m = re.search(r"/sites/([^/]+)/job/([^/?#]+)", u.path)
+        j = http_json(f"https://{u.netloc}/hcmRestApi/resources/latest/recruitingCEJobRequisitionDetails?expand=all&onlyData=true&finder=ById;Id=%22{m.group(2)}%22,siteNumber={m.group(1)}")["items"][0]
+        h = (j.get("ExternalDescriptionStr") or "")
+        for k, t in (("ExternalResponsibilitiesStr", "Responsibilities"), ("ExternalQualificationsStr", "Qualifications")):
+            if j.get(k):
+                h += f"<h3>{t}</h3>{j[k]}"
+        return h
+    if re.search(r"careers\.allianz\.com|rabobank\.jobs", u.netloc):
+        return ld_description(fetch_page(url))
+    if re.search(r"bloomberg\.avature\.net|groupgti\.com", u.netloc):
+        h = fetch_page(url)
+        h = re.sub(r"(?is)<(script|style|nav|header|footer|noscript|svg)[^>]*>.*?</\1>", " ", h)
+        i = re.search(r"(?i)>\s*description(?: &amp;| &| and)?(?: requirements)?\s*<", h)
+        return h[i.start() + 1:] if i else h
+    return None
+
+
 def detail_text(o):
     """(texte de l'annonce, texte complet de la page) — passe par l'API du site quand la page est vide sans JavaScript
     (Workday, Eightfold, sites WordPress BPCE / Natixis)."""
@@ -817,6 +953,12 @@ def detail_text(o):
                 _DESC_HTML[url] = mt  # le texte HTML de l'annonce (intertitres « What you will be doing »…)
             t = clean(json.dumps(c.get("main", c), ensure_ascii=False).replace("\\n", " "))
             return t[:20000], t[:20000]
+    if o.get("company") in LECTURE_SOC:  # annonce entière (les langues demandées sont souvent tout en bas)
+        h = detail_soc(o)
+        if h:
+            _DESC_HTML[url] = h
+            t = "\n".join(html_lines(h))[:30000]
+            return t, t
     html = fetch_page(url)
     body = re.sub(r"(?is)<(script|style|nav|header|footer|noscript)[^>]*>.*?</\1>", " ", html)
     return page_text(html, o.get("title", "")), clean(body)[:30000]
@@ -1321,6 +1463,12 @@ _STOP = {"Allemand": r"\b(und|der|die|das|mit|für|wir|sie|eine?n?|ist|bei|von|a
 _STOP_REF = r"\b(the|and|of|to|with|for|you|our|in|le|la|les|des|et|du|vous|nous|pour|une?)\b"
 
 
+def annonce_en(t, k):
+    """L'annonce est-elle écrite entièrement dans cette langue ?"""
+    n = len(re.findall(_STOP[k], t or "", re.I))
+    return n > 25 and n > 1.5 * len(re.findall(_STOP_REF, t or "", re.I))
+
+
 def find_langs(desc, title=""):
     """Langues (hors anglais / français) que l'annonce exige ; une annonce entièrement en allemand compte comme « allemand requis »."""
     t = desc or ""
@@ -1339,6 +1487,32 @@ def find_langs(desc, title=""):
     return out[:3]
 
 
+_LVL_SOC = re.compile(r"(?i)\b(?:fluen\w+|intermediate|advanced|upper|proficien\w*|native|command|excellent|very good|good|strong|written|spoken|mother tongue|speaker|b1|b2|c1|c2|fließend\w*|flie(?:ß|ss)end\w*|kenntnisse|"
+                      r"courant|ma[îi]trise|bilingue|beheersing|uitstekende|dominio|nivel|flu[ie]d\w*|fluente|madrelingua)\b")
+_NON_SOC = re.compile(r"(?i)\bplus\b|advantage|beneficial|not required|preferred|desirable|nice to have|\basset\b|\bideally\b|optional|von vorteil|w[üu]nschenswert|\bor equivalent\b|appreciated|un atout|valorar|se valora|\bbonus\b")
+
+
+def langs_soc(text):
+    """Langue vraiment exigée, lue dans l'annonce entière (sociétés du 25/12) : une langue « appréciée » ne compte pas."""
+    out = []
+    lignes = [l for l in (text or "").split("\n") if len(l) < 600]
+    for l in lignes:
+        if re.search(r"(?i)\bor\b|\beither\b", l) and re.search(r"(?i)\bfrench\b", l):
+            continue  # « either French, Spanish, Italian… » : le français suffit
+        for c in re.split(r"(?<=[.;])\s+|,\s+(?=with|german|french|italian|spanish|dutch|and (?:any|additional))", l, flags=re.I):
+            c_ = re.sub(r"(?i)deutschkenntnisse", "deutsch kenntnisse", c)
+            if not _LVL_SOC.search(c_) or _NON_SOC.search(c_):
+                continue
+            hits = [k for k, v in _LANGS.items() if re.search(r"\b(?:" + v + r")\b", c_, re.I)]
+            if re.search(r"(?i)\bor\b|\beither\b|\bou\b", c_) and re.search(r"(?i)french|fran[çc]ais|english,? or", c_):
+                continue  # « French, Spanish, Italian… » au choix : le français suffit
+            if len(c_) > 260 and not re.search(r"(?i)language|langue|sprach|taal|idioma", c_):
+                continue
+            out += [k for k in hits if k not in out]
+    return out[:3]
+
+
+LECT_V = 1  # à augmenter pour relire toutes les annonces des sociétés de LECTURE_SOC
 START_CHECKS_PER_RUN = 500
 DETAIL_VERSION = 9  # 3 : plusieurs dates de début ; 4 : visa / droit de travail, fin de période ≠ début
 START_VERSION = 5  # 5 : « will commence in January 2027 »
@@ -1496,6 +1670,7 @@ async def refine_starts(offers):
             o["start_fail"], o["fail_retry"] = 2, today_s
     todo = [o for o in offers if not o.get("missing") and o.get("start_fail", 0) < 3
             and ((not o.get("start") and o.get("start_v", 0) < START_VERSION) or o.get("detail_v", 0) < DETAIL_VERSION or (o.get("rd") or {}).get("v", 0) < DATES_V
+                 or (o.get("company") in LECTURE_SOC and o.get("lect_v", 0) < LECT_V)
                  or ("i" not in (o.get("rd") or {}) and (not o.get("start") or (not STAGE_TITLE_RE.search(o.get("title") or "") and o.get("ct") != "stage")))
                  or (o.get("city") == "Non précisée" and o.get("city_checked", 0) < 2))]
     todo.sort(key=lambda o: (not o.get("front_office"), o.get("first_seen", "")), reverse=False)
@@ -1530,6 +1705,8 @@ async def refine_starts(offers):
                 return
             o.pop("detail_err", None)
             o["start_v"], o["detail_v"] = START_VERSION, DETAIL_VERSION
+            if o.get("company") in LECTURE_SOC:
+                o["lect_v"] = LECT_V
             if o.get("city") == "Non précisée":  # ville lue dans la page (données structurées ou « Location : … »)
                 o["city_checked"] = 2
                 html = _PAGE_CACHE.get(o["url"], "")
@@ -1562,12 +1739,16 @@ async def refine_starts(offers):
                     if dl:
                         o["deadline"], o["deadline_src"] = dl
                 langs = find_langs(desc, o.get("title", ""))
+                if o.get("company") in LECTURE_SOC:
+                    ent = "\n".join(html_lines(_DESC_HTML.get(o["url"]) or _PAGE_CACHE.get(o["url"], ""))) or full or desc
+                    langs = list(dict.fromkeys(langs_soc(ent) + [k for k in find_langs(ent, o.get("title", "")) if k in ("Allemand", "Italien", "Espagnol", "Néerlandais", "Polonais") and annonce_en(ent, k)]))[:3]
                 if langs:
                     o["langs"] = langs
                 else:
                     o.pop("langs", None)
             try:  # missions et profil demandé, pour la fiche
-                sec = sections(_DESC_HTML.get(o["url"]) or _PAGE_CACHE.get(o["url"], ""))
+                src_ = _DESC_HTML.get(o["url"]) or _PAGE_CACHE.get(o["url"], "")
+                sec = fiche_soc(src_, o.get("company")) if o.get("company") in FICHE_SOC else sections(src_)
                 for k in ("missions", "profil"):
                     if sec[k]:
                         o[k] = sec[k]
@@ -1620,6 +1801,11 @@ def page_text(html: str, title: str) -> str:
 
 def apply_page_info(o):
     """Recopie ce qu'on a lu sur la page de l'offre (poste, date de début) quand l'intitulé ne suffisait pas."""
+    if o.get("company") in ("Société Générale", "Evercore", "BBVA") and o.get("page_role") and len(re.findall(r"\w{3,}", o.get("title", ""))) > 2:
+        if o.get("role_src") == "page":  # « structurer la documentation » n'est pas de la structuration
+            c = classify(o.get("title", ""), "", o.get("city", ""))
+            o["role"], o["front_office"], o["metier"] = c["role"], c["front_office"], c["metier"]
+        o.pop("page_role", None); o.pop("role_src", None)
     if o.get("page_role") and o.get("role") in (None, "", "Autre"):
         o["role"], o["role_src"] = o["page_role"], "page"
         if o["page_role"] in FO_ROLES:
@@ -2497,6 +2683,8 @@ async def run() -> int:
                 if not title or not (is_internship(title, r.get("extra", ""), src.get("all_internships", False)) or is_event_title(title)
                                       or (src.get("intern_re") and re.search(src["intern_re"], title, re.I))):
                     continue
+                if name == "Société Générale":
+                    r["location"] = lieu_sg(title, r.get("location", ""))
                 c = classify(title, r.get("extra", ""), r.get("location", ""))
                 if r.get("city"):
                     c["city"] = r["city"]
@@ -2590,7 +2778,7 @@ async def run() -> int:
         for o in (o for v in results.values() for o in v):  # ce qu'on sait déjà de l'offre (date de début, sales…)
             p = old.get(o["id"]) or {}
             for k in ("date_tries", "date_src", "page_checked", "page_role", "page_start", "sales_checked", "sales_page",
-                      "start_v", "start_src", "start_fail", "sales_fail", "detail_v", "duration", "dur_m", "langs", "page_city", "city_checked", "ai", "ai_v", "ai_err", "deadline", "dl_notified", "starts", "skills", "visa", "pub_fixed", "missions", "profil", "fav_dl_notified", "fav30_notified", "title_fr", "title_lang", "tr_v", "deadline_src", "alive_checked", "dur_est", "missions_fr", "profil_fr", "sec_tr", "desk_desc", "detail_err", "fail_retry", "rd", "ct"):
+                      "start_v", "start_src", "start_fail", "sales_fail", "detail_v", "lect_v", "duration", "dur_m", "langs", "page_city", "city_checked", "ai", "ai_v", "ai_err", "deadline", "dl_notified", "starts", "skills", "visa", "pub_fixed", "missions", "profil", "fav_dl_notified", "fav30_notified", "title_fr", "title_lang", "tr_v", "deadline_src", "alive_checked", "dur_est", "missions_fr", "profil_fr", "sec_tr", "desk_desc", "detail_err", "fail_retry", "rd", "ct"):
                 if p.get(k) and not o.get(k):
                     o[k] = p[k]
         await enrich_dates([o for v in results.values() for o in v])
@@ -2677,7 +2865,7 @@ async def run() -> int:
                 o["published"] = p["published"]
             o["published"] = o["published"] or (p or {}).get("published")
             if p:
-                for k in ("date_tries", "date_src", "page_checked", "page_role", "page_start", "sales_checked", "sales_page", "start_v", "start_src", "start_fail", "sales_fail", "detail_v", "duration", "dur_m", "langs", "page_city", "city_checked", "ai", "ai_v", "ai_err", "deadline", "dl_notified", "starts", "skills", "visa", "pub_fixed", "missions", "profil", "fav_dl_notified", "fav30_notified", "title_fr", "title_lang", "tr_v", "deadline_src", "alive_checked", "dur_est", "missions_fr", "profil_fr", "sec_tr", "detail_err", "fail_retry", "rd", "ct"):
+                for k in ("date_tries", "date_src", "page_checked", "page_role", "page_start", "sales_checked", "sales_page", "start_v", "start_src", "start_fail", "sales_fail", "detail_v", "lect_v", "duration", "dur_m", "langs", "page_city", "city_checked", "ai", "ai_v", "ai_err", "deadline", "dl_notified", "starts", "skills", "visa", "pub_fixed", "missions", "profil", "fav_dl_notified", "fav30_notified", "title_fr", "title_lang", "tr_v", "deadline_src", "alive_checked", "dur_est", "missions_fr", "profil_fr", "sec_tr", "detail_err", "fail_retry", "rd", "ct"):
                     if p.get(k):
                         o[k] = p[k]
             # offre déjà en ligne au tout premier passage sur cette société : on ne connaît pas sa vraie date
@@ -2866,6 +3054,7 @@ async def run() -> int:
             o["excluded"] = o["metier"]
         else:
             o.pop("excluded", None)
+        regles_titre(o)
         apply_user_fix(o, fixes.get(o["id"]))
         if is_event_title(o.get("title", "")):
             o["is_event"] = True  # journée découverte, webinaire… : montré dans l'onglet Événements, pas dans les offres
@@ -3119,7 +3308,7 @@ def track_health(status, prev_status, now):
                 s[k] = p[k]
         if s.get("carried"):
             continue
-        if s.get("ok") and s.get("found", 0) > 0:
+        if s.get("ok") and (s.get("found", 0) > 0 or not s.get("error")):  # lue sans erreur, même sans aucune offre (Capza)
             s["last_ok"] = s.get("checked") or now
             s.pop("ko_since", None)
             s.pop("broken_notified", None)
