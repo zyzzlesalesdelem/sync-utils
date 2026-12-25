@@ -13,6 +13,7 @@ on:
 permissions:
   contents: write
   models: read
+  id-token: write  # le robot prouve son identité à la page d'entrée
 
 concurrency:
   group: loop
@@ -42,6 +43,7 @@ jobs:
         env:
           NTFY_TOPIC: ${{ secrets.NTFY_TOPIC }}
           SITE_URL: ${{ secrets.SITE_URL }}
+          ACCES_URL: ${{ secrets.ACCES_URL }}
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
           git config user.name "bot"
@@ -62,7 +64,7 @@ jobs:
             if python -c "import json,sys,datetime as D;u=D.datetime.fromisoformat(json.load(open('site/events.json'))['updated']);sys.exit(0 if (D.datetime.now(D.timezone.utc)-u).total_seconds()>72000 or u.timestamp()<$EVT else 1)" 2>/dev/null || [ ! -f site/events.json ]; then
               timeout 900 python -u scraper/events.py || echo "événements en échec"
             fi
-            for f in site/offers.json site/drive site/letters.json site/notified.json site/events.json; do [ -e "$f" ] && git add "$f"; done
+            for f in site/offers.json site/accueil.json site/drive site/letters.json site/notified.json site/events.json; do [ -e "$f" ] && git add "$f"; done
             if ! git diff --cached --quiet; then
               git commit -q -m "Offres mises à jour [CF-Pages-Skip]"
               for i in 1 2 3; do
