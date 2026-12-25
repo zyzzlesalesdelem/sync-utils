@@ -3717,20 +3717,27 @@ def notify_journal(offers):
     print(f"Notifications : {sent} envoyées, {failed} en échec, {max(0, len(todo) - 25)} reportées" + (" (livrées à 7 h)" if quiet_headers() else ""))
 
 
+MARCHE = {"Sales", "Sales probable", "Sales & Trading", "Trading", "Structuration", "Quant / Strats", "Recherche", "Marchés de capitaux"}
+ENTREPRISE = {"M&A / Advisory", "Financement / Crédit", "Private equity / Dette privée", "Finance / Contrôle"}
+
+
 def write_home(offers, status):
-    """site/accueil.json : le petit aperçu affiché sur la page d'entrée."""
+    """site/accueil.json : les compteurs affichés sur la page d'entrée (stages ouverts par mois de début et par famille)."""
     vis = [o for o in offers if not (o.get("unconf") or o.get("past_prog") or o.get("is_event") or o.get("missing"))]
-    mc = ["janv.", "févr.", "mars", "avr.", "mai", "juin", "juil.", "août", "sept.", "oct.", "nov.", "déc."]
-    out, seen = [], set()
-    for o in sorted((o for o in vis if o.get("front_office") and not o.get("baseline")), key=lambda o: o.get("first_seen") or "", reverse=True):
-        if o["company"] in seen or len(out) >= 8:
-            continue  # une offre par société : l'aperçu reste varié
-        seen.add(o["company"])
-        st = (o.get("start_p") or [""])[0].split(" (")[0] or (mc[int(o["start"][5:7]) - 1] + " " + o["start"][:4] if re.match(r"20\d\d-\d\d", o.get("start") or "") else "")
-        w = [x for x in re.sub(r"[^\w\s]", " ", o["company"]).split() if x.lower() not in ("de", "du", "la", "le", "et", "the", "of", "and", "group", "bank")] or [o["company"]]
-        out.append({"i": (w[0][0] + w[1][0] if len(w) > 1 else w[0][:2]).upper(), "t": (o.get("title_fr") or o["title"])[:110], "c": o["company"],
-                    "v": o.get("city") if o.get("city") not in ("Non précisée", "") else "", "d": st})
-    (OFFERS_FILE.parent / "accueil.json").write_text(json.dumps({"total": len(vis), "societes": len(status), "offres": out}, ensure_ascii=False), encoding="utf-8")
+    fam = lambda o: 0 if o.get("role") in MARCHE else 1 if o.get("role") in ENTREPRISE else 2
+    y, m, mois = NOW.year, NOW.month, {}
+    for k in range(12):
+        m += 1
+        if m > 12:
+            y, m = y + 1, 1
+        mois[f"{y}-{m:02d}"] = [0, 0, 0]
+    cat = [0, 0, 0]
+    for o in vis:
+        cat[fam(o)] += 1
+        if o.get("start") in mois:
+            mois[o["start"]][fam(o)] += 1
+    out = {"total": len(vis), "societes": len(status), "cat": cat, "mois": [[k, *v] for k, v in mois.items()]}
+    (OFFERS_FILE.parent / "accueil.json").write_text(json.dumps(out, separators=(",", ":")), encoding="utf-8")
 
 
 def notify_guests(offers):
