@@ -3736,7 +3736,7 @@ def write_home(offers, status):
         cat[fam(o)] += 1
         if o.get("start") in mois:
             mois[o["start"]][fam(o)] += 1
-    out = {"total": len(vis), "societes": len(status), "cat": cat, "mois": [[k, *v] for k, v in mois.items()]}
+    out = {"total": len(vis), "societes": len(status), "cat": cat, "gestion": sum(o.get("role") in ("Banque privée / Wealth", "Gestion d'actifs") for o in vis), "maj": iso(NOW), "mois": [[k, *v] for k, v in mois.items()]}
     (OFFERS_FILE.parent / "accueil.json").write_text(json.dumps(out, separators=(",", ":")), encoding="utf-8")
 
 
