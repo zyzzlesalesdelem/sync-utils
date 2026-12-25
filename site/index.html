@@ -938,7 +938,7 @@ async function syncAlerts(){if(SHARED)return;
 }
 function renderSync(){const t=store.get('lastSync',0),tok=store.get('ghtoken','');$('syncInfo').textContent=tok?(t?'Alertes synchronisées '+ago(new Date(t).toISOString())+'.':'Pas encore synchronisées.'):'Ajoute ta clé GitHub ci-dessous pour activer les notifications.'}
 $('bSettings').onclick=()=>{renderAlerts();$('sToken').value=store.get('ghtoken','');$('sAllFO').checked=!!settings.allFO;$('sSalesOnly').checked=settings.salesOnly!==false;setStatus('');
-  $('robotInfo').textContent='Le robot passe toutes les 15 min de 7h à 23h (sites lourds toutes les 2 h). Dernière mise à jour : '+(D.updated?ago(D.updated):'—')+'.';$('mSettings').classList.add('open')};
+  $('robotInfo').textContent='Le robot passe toutes les 10 min environ, celui du Mac (BNP, UBS…) une fois par heure, de 7 h à 23 h. Dernière mise à jour : '+(D.updated?ago(D.updated):'—')+'.';$('mSettings').classList.add('open')};
 $('sSave').onclick=async()=>{store.set('ghtoken',$('sToken').value.trim());setStatus('Envoi…',true);await syncAlerts();syncNow()};
 $('sAllFO').onchange=()=>{settings.allFO=$('sAllFO').checked;store.set('settings',settings);syncAlerts()};
 $('sSalesOnly').onchange=()=>{settings.salesOnly=$('sSalesOnly').checked;store.set('settings',settings);syncAlerts()};
