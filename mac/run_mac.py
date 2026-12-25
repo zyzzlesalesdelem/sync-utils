@@ -1,7 +1,7 @@
-"""Lancé par le Mac toutes les 5 min. Ne fait rien tant que tu utilises le Mac. Dès qu'il est inactif (3 min),
-relit les sites qui bloquent les serveurs (BNP, Rothschild…) pas lus depuis 1 h ; un site qui refuse est mis en pause,
-puis envoie le résultat sur GitHub (site/offers_local.json)."""
-import base64, json, os, re, subprocess, sys, time, urllib.request
+"""Lancé par le Mac une fois par heure, de 7 h à 23 h : relit les sites qui bloquent les serveurs (BNP, Rothschild…)
+puis envoie le résultat sur GitHub (site/offers_local.json). Rien ne s'affiche : fenêtre hors écran si le Mac est inactif,
+aucune fenêtre s'il est utilisé. Un site qui échoue est réessayé au passage suivant."""
+import base64, fcntl, json, os, re, subprocess, sys, time, urllib.request
 from datetime import datetime
 from pathlib import Path
 
@@ -36,24 +36,86 @@ def raw(path):
         return r.read()
 
 
-IDLE_MIN = 180          # le Mac doit être inutilisé depuis 3 min avant d'ouvrir quoi que ce soit
-DUE_H = 0.5             # un site déjà lu il y a moins de 30 min n'est pas relu
-BACKOFF = HOME / "backoff.json"
+IDLE_MIN = 180          # Mac inutilisé depuis 3 min : fenêtre Chrome hors écran ; sinon, lecture sans aucune fenêtre
+EVERY = 3600            # un passage par heure
+START_H, END_H = 7, 23  # jamais la nuit
+WAKE_WAIT = 180         # après un réveil ou un démarrage, on attend 3 min que le Mac et le réseau soient prêts
+LAST = HOME / "last_pass"
+LOCK = HOME / "lock"
+
+
+def loaded_interval():
+    """Rythme réellement appliqué par le Mac, en secondes (None si illisible)."""
+    try:
+        out = subprocess.run(["launchctl", "print", f"gui/{os.getuid()}/com.sync-utils.mac"], capture_output=True, text=True, timeout=5).stdout
+        return int(re.search(r"run interval = (\d+)", out).group(1))
+    except Exception:
+        return None
 
 
 def tune_launchd():
-    """Le Mac regarde toutes les 5 min s'il est inactif (avant : un essai fixe toutes les 30 min)."""
+    """Règle la tâche automatique du Mac sur une heure. Vrai si elle vient d'être changée (elle se relance alors toute seule)."""
     try:
         t = PLIST.read_text()
-        new = re.sub(r"<key>StartInterval</key>\s*<integer>\d+</integer>", "<key>StartInterval</key><integer>300</integer>", t)
-        if new == t:
-            return
+        new = re.sub(r"<key>StartInterval</key>\s*<integer>\d+</integer>", f"<key>StartInterval</key><integer>{EVERY}</integer>", t)
+        real = loaded_interval()
+        if new == t and real in (None, EVERY):
+            return False
+        mark = HOME / "relance"  # au plus une relance par heure : la lecture n'est jamais bloquée par ce réglage
+        if mark.exists() and time.time() - mark.stat().st_mtime < EVERY:
+            return False
+        mark.write_text("")
         PLIST.write_text(new)
-        subprocess.Popen(["/bin/sh", "-c", f"sleep 20; launchctl unload '{PLIST}'; launchctl load '{PLIST}'"],
+        subprocess.Popen(["/bin/sh", "-c", f"sleep 5; launchctl unload '{PLIST}'; launchctl load '{PLIST}'"],
                          start_new_session=True, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
-        print("Vérification d'inactivité toutes les 5 min.")
+        print("Tâche automatique réglée sur une heure.")
+        return True
     except Exception as e:
         print("Réglage launchd ignoré :", e)
+        return False
+
+
+def woke_at():
+    """Heure du dernier réveil ou démarrage du Mac."""
+    best = 0
+    for k in ("kern.waketime", "kern.boottime"):
+        try:
+            out = subprocess.run(["sysctl", "-n", k], capture_output=True, text=True, timeout=5).stdout
+            best = max(best, int(re.search(r"sec = (\d+)", out).group(1)))
+        except Exception:
+            pass
+    return best
+
+
+def last_pass():
+    try:
+        return float(LAST.read_text())
+    except Exception:
+        return 0
+
+
+def wait_s(now, last, woke):
+    """Secondes à attendre avant le passage ; 0 = maintenant ; None = nuit, on ne fait rien."""
+    if last > now:
+        last = 0  # horloge du Mac remise à l'heure
+    t = max(now, last + EVERY, woke + WAKE_WAIT)
+    d = datetime.fromtimestamp(t)
+    if d.hour < START_H:
+        t = d.replace(hour=START_H, minute=0, second=0, microsecond=0).timestamp()
+    elif d.hour >= END_H:
+        return None
+    return t - now if t - now <= EVERY else None
+
+
+def wait_turn():
+    """Attend l'heure du passage. Les passages manqués (Mac éteint ou en veille) ne sont pas rattrapés : un seul au réveil."""
+    while True:
+        w = wait_s(time.time(), last_pass(), woke_at())
+        if w is None:
+            return False
+        if w <= 0:
+            return True
+        time.sleep(min(w + 0.5, 30))
 
 
 def idle_state():
@@ -70,20 +132,23 @@ def idle_state():
     return idle, watching
 
 
-def load_json(path, default):
-    try:
-        return json.loads(Path(path).read_text())
-    except Exception:
-        return default
-
-
 def main():
-    tune_launchd()
-    force = "--force" in sys.argv
-    idle, watching = idle_state()
-    if (idle < IDLE_MIN or watching) and not force:
-        print(f"Mac utilisé (inactif depuis {int(idle)} s, vidéo : {watching}) : rien ne s'ouvre.")
+    if tune_launchd():
         return
+    force = "--force" in sys.argv
+    lock = open(LOCK, "w")
+    try:
+        fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)  # jamais deux passages en même temps
+    except OSError:
+        print("Un passage est déjà en cours ou en attente.")
+        return
+    if not force and not wait_turn():
+        print("Pas de passage maintenant (nuit, ou déjà fait il y a moins d'une heure).")
+        return
+    LAST.write_text(str(time.time()))  # noté dès le départ : même raté, le suivant est dans une heure
+    debut = time.strftime("%Y-%m-%d %H:%M")
+    idle, watching = idle_state()
+    libre = idle >= IDLE_MIN and not watching
     (WORK / "scraper").mkdir(parents=True, exist_ok=True)
     (WORK / "site").mkdir(parents=True, exist_ok=True)
     for f in ("scraper/scrape.py", "scraper/sources.yaml", "site/offers.json", "site/offers_local.json"):
@@ -93,42 +158,12 @@ def main():
             print("Téléchargement raté :", f, e)
     import yaml
     names = [s["name"] for s in yaml.safe_load((WORK / "scraper/sources.yaml").read_text())["sources"] if s.get("local")]
-    prev = {st["company"]: st for st in load_json(WORK / "site/offers_local.json", {}).get("status", [])}
-    back = load_json(BACKOFF, {})
-    now = time.time()
-
-    def ts(x):
-        try:
-            return datetime.fromisoformat(x).timestamp()
-        except Exception:
-            return 0
-    due = []
-    for n in names:
-        p = prev.get(n, {})
-        if p.get("ok") and now - ts(p.get("checked", "")) < DUE_H * 3600 and not force:
-            continue  # lu il y a moins d'1 h
-        if back.get(n, {}).get("next", 0) > now and not force:
-            continue  # ce site a refusé : on attend avant de réessayer (1 h, 2 h, 4 h… jusqu'à 12 h)
-        due.append(n)
-    if not due:
-        print("Rien à relire pour l'instant.")
-        return
-    env = {**os.environ, "LOCAL": "1", "FULL": "1", "MAC_HEADED": "1"}
-    print(f"Mac inactif depuis {int(idle)} s : lecture de {len(due)} site(s) (fenêtre hors écran, fermée dès que tu reviens)")
-    subprocess.run([sys.executable, "-u", str(WORK / "scraper/scrape.py"), *due], cwd=WORK, env=env, check=True, timeout=1800)
+    env = {**os.environ, "LOCAL": "1", "FULL": "1", "MAC_HEADED": "1" if libre else "0"}
+    print(f"{time.strftime('%d/%m %H:%M')} lecture de {len(names)} site(s) " + ("(fenêtre hors écran)" if libre else "(Mac utilisé : sans fenêtre)"))
+    subprocess.run([sys.executable, "-u", str(WORK / "scraper/scrape.py"), *names], cwd=WORK, env=env, check=True, timeout=1800)
     out = json.loads((WORK / "site/offers_local.json").read_text())
-    for st in out.get("status", []):
-        n = st["company"]
-        if n not in due:
-            continue
-        err = st.get("last_error") if st.get("tried") else (None if st.get("ok") else st.get("error"))
-        if st.get("ok") and not st.get("tried"):
-            back.pop(n, None)
-        elif err and "reporté" not in err and "temps dépassé" not in err:
-            f = back.get(n, {}).get("fails", 0) + 1
-            back[n] = {"fails": f, "next": now + min(2 ** (f - 1), 12) * 3600, "error": err}
-    BACKOFF.write_text(json.dumps(back))
-    content = (WORK / "site/offers_local.json").read_bytes()
+    out["mac"] = {"passage": debut, "fenetre": libre, "rythme": loaded_interval()}  # pour contrôler le robot à distance
+    content = json.dumps(out, ensure_ascii=False).encode()
     path = "site/offers_local.json"
     try:
         sha = gh(f"contents/{path}").get("sha")

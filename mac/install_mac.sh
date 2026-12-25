@@ -41,7 +41,7 @@ cat > "$P" <<PL
     <string>curl -fsSL https://raw.githubusercontent.com/zyzzlesalesdelem/sync-utils/main/mac/run_mac.py -o "$H/run_mac.py"; "$H/venv/bin/python" "$H/run_mac.py"</string>
   </array>
   <key>RunAtLoad</key><true/>
-  <key>StartInterval</key><integer>1800</integer>
+  <key>StartInterval</key><integer>3600</integer>
   <key>StandardOutPath</key><string>$H/log.txt</string>
   <key>StandardErrorPath</key><string>$H/log.txt</string>
 </dict></plist>
