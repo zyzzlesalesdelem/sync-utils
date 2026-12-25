@@ -507,10 +507,10 @@ aside{padding:26px 28px 60px}.d-title{font-size:22px;line-height:1.28}.d-tags{ma
 header .brand,.brand{display:flex;align-items:center;letter-spacing:-.01em;white-space:nowrap}.brand svg{width:28px;height:28px;color:var(--accent);flex:none;margin-right:11px}
 #bGest{text-decoration:none}#bGest[hidden]{display:none!important}
 .rail .mso[hidden],.mso[hidden]{display:none!important}.msv{padding:12px 8px;color:var(--faint);font-size:14px}.msv[hidden]{display:none}.ms:not(.inl) .msf{justify-content:flex-start}
-@media(min-width:761px){.rail{z-index:6}.rail .ms:not(.inl) .msp:not([hidden]){position:fixed;right:auto;width:320px;display:flex;flex-direction:column;padding:12px}
-.rail .ms:not(.inl) .mss{height:42px;flex:none;margin:0 0 8px;font-size:14.5px}.rail .ms:not(.inl) .msl{flex:1;min-height:0;max-height:none;overscroll-behavior:contain;scrollbar-width:thin}
-.rail .ms:not(.inl) .mso{min-height:36px;padding:0 8px;border-radius:6px}.rail .ms:not(.inl) .mso:hover{background:var(--raise)}
-.rail .ms:not(.inl) .msf{flex:none;margin-top:8px;padding-top:8px}.rail .ms:not(.inl) .msf .btn{height:34px}}
+@media(min-width:761px){.rail .ms:not(.inl) .msp{width:100%;padding:8px;box-shadow:0 18px 40px rgba(0,0,0,.55)}
+.rail .ms:not(.inl) .mss{height:36px;margin:0 0 6px;font-size:14px;padding:0 10px;border-radius:6px}.rail .ms:not(.inl) .msl{max-height:264px;overscroll-behavior:contain;scrollbar-width:none}.rail .ms:not(.inl) .msl::-webkit-scrollbar{display:none}
+.rail .ms:not(.inl) .mso{min-height:33px;padding:5px 4px;border-radius:5px}.rail .ms:not(.inl) .mso span{white-space:normal;line-height:1.25}.rail .ms:not(.inl) .mso:hover{background:var(--raise)}
+.rail .ms:not(.inl) .msf{margin-top:6px;padding-top:6px}.rail .ms:not(.inl) .msf .btn{height:32px;width:100%;justify-content:center}}
 </style>
 </head>
 <body>
@@ -914,10 +914,9 @@ document.addEventListener('change',e=>{const x=e.target.closest('.mso input');if
 const plat=t=>t.normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase().replace(/[-’']/g,' ').trim();  // recherche sans accents, tirets ni majuscules
 function msCherche(p){const q=plat(p.querySelector('.mss').value);let n=0;p.querySelectorAll('.mso').forEach(l=>{l.hidden=!plat(l.querySelector('span').textContent).includes(q);n+=!l.hidden});let v=p.querySelector('.msv');if(!v){v=document.createElement('p');v.className='msv';v.textContent='Aucun résultat';p.querySelector('.msl').append(v)}v.hidden=n>0;p.querySelector('.msl').scrollTop=0}
 document.addEventListener('input',e=>{if(e.target.classList.contains('mss'))msCherche(e.target.closest('.msp'))});
-function msPlace(p){const r=p.parentNode.querySelector('.msb').getBoundingClientRect();p.style.cssText='';if(innerWidth<=760||!p.closest('.rail'))return;const l=innerHeight-r.bottom-20,cote=l<300,h=Math.min(430,cote?innerHeight-84:l),y=cote?Math.max(66,Math.min(r.top,innerHeight-h-14)):r.bottom+6;p.style.cssText=`left:${cote?r.right+10:r.left}px;top:${y}px;max-height:${h}px`}  // sous le bouton, ou à côté s'il manque de place
+function msPlace(p){if(innerWidth<=760||!p.closest('.rail'))return;const R=p.closest('.rail'),d=p.getBoundingClientRect().bottom+16-innerHeight;if(d>0)R.scrollBy({top:d})}  // la fenêtre reste dans la colonne ; on fait défiler si le bas dépasse
 const msFerme=()=>document.querySelectorAll('.ms:not(.inl) .msp').forEach(p=>p.hidden=true);
 document.addEventListener('keydown',e=>{if(e.key==='Escape')msFerme();if(e.key==='Enter'&&e.target.classList.contains('mss')){e.preventDefault();e.target.closest('.msp').querySelector('.mso:not([hidden]) input')?.click()}});
-addEventListener('resize',()=>{if(innerWidth>760)msFerme()});document.addEventListener('scroll',e=>{if(innerWidth>760&&e.target.classList?.contains('rail'))document.querySelectorAll('.rail .ms:not(.inl) .msp:not([hidden])').forEach(p=>{const r=p.parentNode.getBoundingClientRect();if(r.bottom<60||r.top>innerHeight)p.hidden=true;else msPlace(p)})},true);
 const FIN={'Autre':1,'Plusieurs villes':2,'Non précisée':3,'Non précisé':3},alpha=(a,b)=>(FIN[a]||0)-(FIN[b]||0)||a.localeCompare(b,'fr',{numeric:true,sensitivity:'base'});  // listes : ordre alphabétique ou croissant, « non précisé » à la fin
 function fill(id,vals,order){if(MS.includes(id)){const c={};vals.filter(Boolean).forEach(v=>c[v]=(c[v]||0)+1);const keys=Object.keys(c).sort(order||alpha);msFill(id,keys,c);return}
   const sel=$(id),c={},keep=sel.value;while(sel.options.length>1)sel.remove(1);vals.filter(Boolean).forEach(v=>c[v]=(c[v]||0)+1);let keys=Object.keys(c);keys.sort(order||alpha);keys.forEach(v=>sel.add(new Option(`${v} (${c[v]})`,v)));if(keep)sel.value=keep}
