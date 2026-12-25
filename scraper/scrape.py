@@ -2564,7 +2564,7 @@ async def run() -> int:
 
             async def chain(items):
                 for s in items:
-                    await handle(s, BROWSER[s["type"]](ctx, s, cfg), limit=600 if s.get("detail_city") else 300 if len(s.get("urls", [])) > 10 or s.get("pages") else 180,
+                    await handle(s, BROWSER[s["type"]](ctx, s, cfg), limit=600 if s.get("detail_city") or (s.get("pages") or 0) >= 25 else 300 if len(s.get("urls", [])) > 10 or s.get("pages") else 180,
                                  again=lambda s=s: BROWSER[s["type"]](ctx, s, cfg))
             # quatre files en parallèle (deux Workday, deux pour les autres sites) : passage ~2x plus court sur le Mac
             wd = [s for s in br_src if s["type"] == "workday"]
@@ -2682,6 +2682,10 @@ async def run() -> int:
                         o[k] = p[k]
             # offre déjà en ligne au tout premier passage sur cette société : on ne connaît pas sa vraie date
             o["baseline"] = p.get("baseline", False) if p else (name not in companies_known)
+            # liste lue plus largement qu'avant (Société Générale, 25/12) : les offres déjà en ligne ne sont pas des nouveautés
+            lim = ELARGI.get(name)
+            if not p and lim and now[:10] <= lim and (o.get("published") or "")[:10] < lim[:8] + "24":
+                o["baseline"] = True
             o["missing"] = 0
             if not p and not o["baseline"] and not back:
                 new.append(o)
@@ -3708,6 +3712,7 @@ VILLES_A_CORRIGER = {"Montral": "Montréal", "Nijmegen\\": "Nijmegen", "Les ARCS
                      # métier, service ou code de bâtiment lu à la place de la ville
                      **dict.fromkeys(("Mufg", "Act", "Cdr", "Wp", "Bois", "Anti Financial Crime", "Financial Sanctions", "Rendicontazione ALM", "Quality Food Safety",
                                       "Gestion de patrimoine", "Services bancaires canadiens", "Digital"), "Non précisée")}
+ELARGI = {"Société Générale": "2026-12-26"}
 RELU_AVANT = "2026-12-24T23:26:00+00:00"  # offres repérées avant la relecture générale des dates : déjà traitées
 NOTIF_ERREUR = {"b948036d356d"}  # BNP « Sales Support Officer » (CDD) : n'aurait jamais dû être notifiée
 SNAP_KEYS = ("title", "title_fr", "company", "city", "url", "start", "starts", "start_p", "duration", "role", "structure", "first_seen", "published")
