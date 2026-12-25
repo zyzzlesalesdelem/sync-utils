@@ -29,7 +29,23 @@ PAGES = [  # pages événements officielles
     ("Barclays", "https://search.jobs.barclays/insight-days"),
     ("UBS", "https://www.ubs.com/global/en/careers/early-careers/events.html"),
     ("Citi", "https://jobs.citi.com/early-id"),
+    ("Commerzbank", "https://www.commerzbank.de/group/careers/events/"),
+    ("IMC", "https://www.imc.com/eu/events"),
 ]
+# pages officielles sans date lisible par le robot (site protégé, ou agenda réservé aux inscrits) : lien seulement
+PAGES_LIEN = [
+    ("Bloomberg", "https://www.bloomberg.com/professional/solutions/education/trading-challenge/"),
+    ("BNP Paribas", "https://careers.cib.bnpparibas/spring-insight/"),
+    ("Citadel", "https://www.citadel.com/careers/students"),
+    ("Citadel Securities", "https://www.citadelsecurities.com/careers/programs-and-events"),
+    ("DWS", "https://www.dws-earlycareers.groupgti.com/#events"),
+    ("HSBC", "https://www.hsbc.com/careers/students-and-graduates/events"),
+    ("Jane Street", "https://www.janestreet.com/join-jane-street/programs-and-events/"),
+    ("Nomura", "https://www.nomura.com/careers/early-careers/insight-programs/"),
+    ("Optiver", "https://www.optiver.com/join-us/events/"),
+]
+# flux d'événements des sites de candidature (Oleeo)
+FLUX_TAL = [("Rothschild & Co", "rothschildandco"), ("Evercore", "evercore"), ("Moelis", "moelis-careers"), ("Jefferies", "jefferies")]
 
 ONLINE_RE = re.compile(r"\bvirtual\b|online event|held online|takes place online|\bwebinar|webinaire|en ligne|virtuel|via zoom|via (?:ms |microsoft )?teams|livestream|digital event", re.I)
 INPERSON_RE = re.compile(r"in[- ]person|on[- ]site|onsite|in our .{0,30}office|at our .{0,30}office|sur place|en présentiel|présentiel|face[- ]to[- ]face", re.I)
@@ -39,7 +55,8 @@ RESERVED_RE = re.compile(r"\bwomen\b|\bfemale\b|\bfemmes?\b|\bblack\b|hispanic|l
                          r"military|ethnic minorit|under-?represented|\bhbcu\b|indigenous|aboriginal", re.I)
 AUD_RE = re.compile(r"[^.:!?\n]{0,120}\b(?:open to|eligib|graduating|penultimate|undergraduate|students? (?:in|from|of|who)|"
                     r"étudiant|year of study|ouvert aux|destiné aux|for students)[^.\n]{0,200}", re.I)
-NOT_ME_RE = re.compile(r"high school|lycée|year 1[23]\b|a-levels?|sixth form|sophomore|freshm(?:a|e)n|first[- ]year (?:university|undergrad)|"
+NOT_ME_RE = re.compile(r"high[- ]school|pre-?university|lycée|year[- ]1[23]\b|school[- ]leavers?|apprenti|\binvitation[- ]only|personally selected|first[- ]and second[- ]year|first[- ]or second[- ]year|1st[- ]year|"
+                       r"first[- ]year students?|students? in (?:their|your) first year|a-levels?|sixth form|sophomore|freshm(?:a|e)n|first[- ]year (?:university|undergrad)|"
                        r"first year of (?:university|uni|undergrad|your degree)|\bmba\b|phd only|doctoral|u\.?s\.? (?:citizens?|universit|campus)|enrolled (?:at|in) a u\.?s|"
                        r"graduating (?:in )?(?:2025|2026)\b|veterans?\b", re.I)
 ME_RE = re.compile(r"penultimate|graduating (?:in |between )?(?:.{0,20})?(?:2028|2029)|all (?:university )?students|students (?:of|from) all|"
@@ -86,6 +103,8 @@ def is_online(title, txt):
 
 
 def profile_ok(text, title=""):
+    if re.search(r"(?i)\bapprenti", title):
+        return False
     if reserved(title) or reserved((text or "")[:600]):
         return False  # réservé à un public précis
     no, yes = NOT_ME_RE.search(text or ""), ME_RE.search(text or "")
@@ -105,7 +124,7 @@ def ev_id(*parts):
 def from_offers(offers):
     evs = []
     for o in offers:
-        if o.get("missing") or not S.is_event_title(o.get("title", "")):
+        if o.get("missing") or not (o.get("force") or S.is_event_title(o.get("title", ""))):
             continue
         try:
             desc, full = S.detail_text(o)
@@ -231,7 +250,9 @@ def from_page(company, url, render=False):
             dd = parse_dates(m.group(1) + " " + ds[0][1][:4]) if m else None
             dl = dd[0][1] if dd and dd[0][1] <= ds[0][1] else None
         evs.append({"id": ev_id(company, title, ds[0][1]), "company": company, "title": title, "date": ds[0][1],
-                    "place": "En ligne" if is_online(title, near) else "Lieu à confirmer", "online": is_online(title, near),
+                    "place": "En ligne" if is_online(title, near) else next((re.sub(r"\s*\(.*", "", x)[:80] for x in lines[i + 1:i + 7] if len(x) < 140 and x != title
+                                                                             and not re.search(r"(?i)deadline|\d\s*[ap]m\b", x) and any(rx.search(x) for _, rx in PAYS_RE)), "Lieu à confirmer"),
+                    "online": is_online(title, near),
                     "deadline": dl, "audience": None, "url": url, "src": "page", "reserved": reserved(title),
                     "profile_ok": profile_ok(title + " " + near, title)})
     return evs
@@ -271,6 +292,72 @@ def from_morgan_stanley():
     return out
 
 
+def from_tal(company, host):
+    t = S.fetch_page(f"https://{host}.tal.net/vx/candidate/jobboard/vacancy/1/feed", timeout=25, accept="*/*")
+    offers = []
+    for e in t.split("<entry>")[1:]:
+        title = S.clean((re.search(r"<title[^>]*>(.*?)</title>", e, re.S) or [0, ""])[1])
+        link = re.search(r'<link[^>]+href="([^"]+)"', e)
+        if title and link:
+            offers.append({"company": company, "title": title, "url": link.group(1).replace("&amp;", "&").split("?")[0], "force": True})
+    return from_offers(offers)
+
+
+def from_deutsche():
+    """Deutsche Bank publie son agenda étudiant en XML ; on ne garde que ce que la banque montre au public."""
+    import html as H
+    t = S.fetch_page("https://project-ouroboros-p-pub.s3.amazonaws.com/db/feeds/events.xml", timeout=40, accept="*/*")
+    out = []
+    for e in t.split("<event>")[1:]:
+        def g(k):
+            m = re.search(rf"<{k}>(.*?)</{k}>", e, re.S)
+            return S.clean(H.unescape(m.group(1))) if m else ""
+        title = g("event_name")
+        if g("shown_externally") != "true" or re.search(r"(?i)interview|auswahltag|superday|dummy|assessment|test event|copy of", title):
+            continue
+        d, end = g("event_start_date_time")[:10], g("event_end_date_time")[:10]
+        desc = S.clean(re.sub(r"<[^>]+>", " ", H.unescape(H.unescape((re.search(r"<external_description>(.*?)</external_description>", e, re.S) or [0, ""])[1]))))
+        online = g("event_classification") == "Virtual"
+        m = re.search(r"(?i)(?:rsvp|registration|application|anmelde|bewerbungs)\w*[ -]?(?:deadline|schluss|frist)\s*:?\s*(.{0,40})", desc)
+        dl = parse_dates(m.group(1)) if m else []
+        campus = g("event_classification") == "On Campus"
+        a = AUD_RE.search(desc)
+        out.append({"id": ev_id("Deutsche Bank", g("event_id")), "company": "Deutsche Bank", "title": re.sub(r"^Deutsche Bank\s*[-–|]\s*", "", title), "date": d,
+                    **({"end": end} if end > d else {}), "place": "En ligne" if online else (g("location_location") or "Lieu à confirmer"), "online": online,
+                    "country": {"United States": "États-Unis", "United Kingdom": "Royaume-Uni", "Germany": "Allemagne"}.get(g("country"), g("country")),
+                    "deadline": dl[0][1] if dl and dl[0][1] <= d else None, "audience": S.clean(a.group(0))[:240] if a else ("Étudiants de l'université qui accueille l'événement" if campus else None),
+                    "url": g("signup_link") or "https://careers.db.com/students-graduates/events/", "src": "page", "reserved": reserved(title) or reserved(desc[:600]),
+                    "profile_ok": False if campus else profile_ok(title + " " + desc, title), **({"pub": "ecole"} if campus else {})})
+    return out
+
+
+CANDIDATS_RE = re.compile(r"(?i)portes ouvertes|concours|sesame|programme grande ecole|programme grande école|master in management|bachelor|nos programmes|admission|candidat|executive|mba")
+
+
+def from_emlyon():
+    """Agenda public d'emlyon : chaque carte est un lien /fr/agenda/… avec son titre et sa date."""
+    url = "https://em-lyon.com/fr/agenda"
+    h = rendered_html(url)
+    parts = re.split(r'(?=<a\b[^>]+href="[^"]*/fr/agenda/[^"/?#]+")', h)
+    out = {}
+    for p in parts[1:]:
+        link = "https://em-lyon.com" + re.search(r'href="[^"]*?(/fr/agenda/[^"/?#]+)', p).group(1)
+        lines = [l for l in S.html_lines(p[:6000]) if l]
+        txt = " ".join(lines[:14])
+        ds = parse_dates(txt)
+        title = next((l for l in lines if len(l) >= 14 and not parse_dates(l) and not re.match(r"(?i)campus|en savoir|langue|français|à partir|du |le ", l)), None)
+        if not ds or not title or link in out:
+            continue
+        online = bool(re.search(r"(?i)en ligne|\bonline\b|webinaire", txt))
+        place = re.search(r"(?i)campus (?:sur |de |d')?(Lyon|Paris|Shanghai|Casablanca|Bhubaneswar|Mumbai)", txt)
+        cand = bool(CANDIDATS_RE.search(title + " " + link))
+        out[link] = {"id": ev_id("emlyon", link), "company": "emlyon business school", "title": title[:160], "date": ds[0][1],
+                     "place": "En ligne" if online and not place else (place.group(1) + " (campus)" if place else "Lieu à confirmer"), "online": online and not place,
+                     "deadline": None, "audience": "Candidats aux programmes emlyon" if cand else None, "url": link, "src": "page", "reserved": None,
+                     "profile_ok": False if cand else None, **({"pub": "candidats", "type": "Webinaire" if online else "Portes ouvertes"} if cand else {})}
+    return list(out.values())
+
+
 # Événements ajoutés à la main (vérifiés sur la page officielle) : gardés tant qu'ils ne sont pas passés
 MANUAL = [
     {"company": "emlyon business school", "title": "Careers Forum emlyon 2027", "date": "2027-01-11", "end": "2027-01-14",
@@ -283,12 +370,131 @@ MANUAL = [
      "deadline": None, "audience": "Étudiants emlyon qui cherchent un stage de césure", "profile_ok": True, "reserved": None,
      "url": "https://em-lyon.com/entreprises/employabilite/evenements-recrutement/evenements-recrutement-finance-conseil",
      "note": "Job dating dédié à l'année de césure, 9 mars 2027 de 14 h à 17 h. Inscription sur JobTeaser."},
+    # --- ajouts du 25/12/2026, chacun lu sur sa page officielle ---
+    {"company": "emlyon business school", "title": "Forum Paris emlyon", "date": "2027-02-02", "place": "Paris (campus)", "type": "Forum / jobdating",
+     "audience": "Étudiants emlyon, profils tech et data", "profile_ok": True, "note": "De 14 h à 17 h.", "url": "https://em-lyon.com/fr/entreprises/recruter/evenements/forums"},
+    {"company": "emlyon business school", "title": "Working Abroad Jobdating emlyon", "date": "2027-02-10", "place": "En ligne", "online": True, "type": "Forum / jobdating",
+     "audience": "Étudiants emlyon qui cherchent une expérience à l'international", "profile_ok": True, "note": "De 7 h à 21 h.", "url": "https://em-lyon.com/fr/entreprises/recruter/evenements/forums"},
+    {"company": "emlyon business school", "title": "Semaine de l'apprentissage emlyon", "date": "2027-03-15", "end": "2027-03-18", "place": "Lyon (campus) · 18 mars en ligne", "type": "Forum / jobdating",
+     "audience": "Étudiants emlyon qui cherchent un apprentissage", "profile_ok": False, "pub": "apprentis", "note": "15 et 16 mars : coaching · 17 mars : forum sur le campus · 18 mars : jobdating en ligne.",
+     "url": "https://em-lyon.com/fr/entreprises/recruter/evenements/forums"},
+    {"company": "Euronext", "title": "Euronext Trading Game 2026-2027", "date": "2026-10-05", "end": "2027-04-09", "place": "En ligne", "online": True, "type": "Concours", "country": "",
+     "audience": "Étudiants du supérieur en Belgique, France, Grèce, Irlande, Italie, Norvège, Pays-Bas et Portugal", "profile_ok": True,
+     "note": "Gratuit, seul ou en équipe de 5 à 7. Gagnants locaux le 16 avril, finales européennes les 28 et 29 avril 2027.", "url": "https://www.euronext.com/en/euronext-trading-game"},
+    {"company": "Optiver", "title": "FutureFocus Quants 2027", "date": "2027-05-10", "end": "2027-05-14", "place": "Amsterdam", "type": "Insight day", "deadline": "2027-02-01",
+     "audience": "Étudiants d'une université de l'UE (hors Royaume-Uni et Irlande), diplômés en 2029, toutes formations", "profile_ok": None,
+     "url": "https://www.optiver.com/join-us/jobs/trading/amsterdam/futurefocus-quants-2027/"},
+    {"company": "IMC", "title": "Launchpad 2027", "date": "2027-04-20", "end": "2027-04-22", "place": "Lieu à confirmer", "country": "", "type": "Insight day",
+     "audience": "Étudiants d'une université européenne, deux ans avant leur dernière année (informatique, maths, économétrie, ingénierie ou équivalent)", "profile_ok": None,
+     "url": "https://www.imc.com/eu/careers/students-graduates/programs/launchpad"},
+    {"company": "IMC", "title": "Accelerate 2027", "date": "2027-05-11", "end": "2027-05-13", "place": "Amsterdam", "type": "Insight day",
+     "audience": "Étudiants en avant-dernière ou dernière année d'universités néerlandaises, belges ou allemandes", "profile_ok": False, "pub": "ecole",
+     "url": "https://www.imc.com/eu/careers/students-graduates/programs/accelerate"},
+    {"company": "BNP Paribas", "title": "Spring Insight 2027 – Global Banking et Global Markets", "when": "Printemps 2027, date à confirmer", "expire": "2027-06-30", "place": "Londres", "type": "Spring week",
+     "audience": "1re année d'université, ou 2e année d'un cursus de 4 ans", "profile_ok": False, "pub": "annee", "note": "Programme de 4 jours.", "url": "https://careers.cib.bnpparibas/spring-insight/"},
+    {"company": "Rothschild & Co", "title": "UK Global Advisory Spring Insight Programme 2027", "when": "Printemps 2027, date à confirmer", "expire": "2027-06-30", "place": "Londres", "type": "Spring week", "deadline": "2026-11-01",
+     "audience": "1re année d'université, ou 2e année d'un cursus de 4 ans", "profile_ok": False, "pub": "annee", "note": "Programme de 4 jours.",
+     "url": "https://www.rothschildandco.com/en/careers/students-and-graduates/opportunities/2027-uk-global-advisory-spring-insight-programme/"},
+    {"company": "Rothschild & Co", "title": "UK Global Advisory Women's Horizon Insight Programme 2027", "when": "Printemps 2027, date à confirmer", "expire": "2027-06-30", "place": "Londres", "type": "Insight day",
+     "audience": "Étudiantes, toutes années et Master", "profile_ok": False, "reserved": "Women", "note": "Programme de 4 jours, candidatures étudiées au fil de l'eau.",
+     "url": "https://www.rothschildandco.com/en/careers/students-and-graduates/opportunities/ga2027-uk-global-advisory-womens-horizon-insight-programme-london/"},
+    {"company": "Nomura", "title": "Discover Nomura 2027", "date": "2027-04-05", "end": "2027-04-06", "place": "Londres", "type": "Insight day",
+     "audience": "Ouvert à tous les candidats selon la page de Nomura (critères précis à confirmer)", "profile_ok": None, "note": "Deux jours, non payés. Candidatures étudiées au fil de l'eau.",
+     "url": "https://www.nomura.com/careers/early-careers/insight-programs/"},
+    {"company": "Nomura", "title": "Women's Immersion Program 2027", "date": "2027-03-30", "end": "2027-04-09", "place": "Londres", "type": "Insight day", "reserved": "Women",
+     "audience": "1re année d'un cursus de 3 ans ou 2e année d'un cursus de 4 ans, diplôme en 2029", "profile_ok": False, "url": "https://www.nomura.com/careers/early-careers/insight-programs/"},
+    {"company": "Citadel", "title": "Discover Citadel – EMEA", "when": "Fin mars 2027", "month": "2027-03", "place": "Londres", "type": "Insight day", "deadline": "2027-01-29",
+     "audience": "Étudiants undergraduate vivant en Europe, 18 ans ou plus, diplômés entre décembre 2028 et juin 2030", "profile_ok": None,
+     "url": "https://www.citadel.com/careers/programs-and-events/discover-citadel/emea-apply/"},
+    {"company": "Citadel", "title": "Fixed Income & Macro Central Bank Challenge – Londres", "date": "2027-04-15", "end": "2027-04-17", "place": "Londres", "type": "Concours", "deadline": "2027-01-29",
+     "audience": "Étudiants de 1re et 2e année en maths, économie, statistiques, informatique ou autre filière scientifique", "profile_ok": None, "note": "Voyage et logement payés par Citadel.",
+     "url": "https://www.citadel.com/careers/programs-and-events/the-fixed-income-macro-central-bank-challenge/"},
+    {"company": "Citadel Securities", "title": "EMEA Quant Invitational", "when": "Mi-avril 2027", "month": "2027-04", "place": "Londres", "type": "Concours", "deadline": "2027-02-25",
+     "audience": "Étudiants en avant-dernière année vivant en Europe, diplômés entre décembre 2027 et décembre 2028", "profile_ok": None,
+     "url": "https://www.citadelsecurities.com/careers/programs-and-events/the-citadel-securities-quant-invitational/apply-emea-quant-invitational/"},
+    {"company": "Rotman School of Management", "title": "Rotman International Trading Competition 2027", "date": "2027-02-18", "end": "2027-02-20", "place": "Toronto", "type": "Concours",
+     "audience": "Équipes d'étudiants représentant leur université", "profile_ok": None, "note": "Inscription payante, par équipe : à voir avec l'école.", "url": "https://www.rotman.utoronto.ca/faculty-and-research/education-labs/bmo-financial-group-finance-research-and-trading-lab/rotman-international-trading-competition/registration/"},
+    {"company": "LUISS · Rotman", "title": "Rotman European Trading Competition 2027", "place": "Rome", "type": "Concours",
+     "audience": "Équipes d'écoles et d'universités européennes", "profile_ok": None, "note": "Les inscriptions 2027 ne sont pas encore ouvertes.", "url": "https://retc.luiss.it/registration/"},
+    {"company": "CFA Institute", "title": "CFA Institute Research Challenge – finales régionales", "date": "2027-04-06", "end": "2027-04-09", "place": "Lieu à confirmer", "type": "Concours", "country": "",
+     "audience": "Équipes de 3 à 5 étudiants inscrites par leur université à l'automne", "profile_ok": None, "note": "Finale mondiale à Singapour la semaine du 10 mai 2027.",
+     "url": "https://www.cfainstitute.org/insights/events/research-challenge"},
+    {"company": "Kellogg · Morgan Stanley", "title": "Sustainable Investing Challenge 2027", "date": "2027-04-16", "place": "Londres", "type": "Concours", "deadline": "2027-01-17",
+     "audience": "Équipes d'étudiants de niveau master (graduate), monde entier", "profile_ok": None, "url": "https://www.sustainableinvestingchallenge.org/"},
+    {"company": "ULI · Hines", "title": "ULI Hines Student Competition Europe 2027", "date": "2027-04-20", "place": "Londres", "type": "Concours", "deadline": "2027-02-01",
+     "audience": "Équipes de 4 étudiants d'universités ou d'écoles de commerce européennes", "profile_ok": True, "note": "Finance et développement immobilier. Finale le 20 avril.",
+     "url": "https://europe.uli.org/programmes/awards-and-competitions/ulihinesstudentcompetition/"},
+    {"company": "McGill Investment Club", "title": "Global Stock Pitch Competition 2027", "date": "2027-03-20", "place": "En ligne", "online": True, "type": "Concours", "deadline": "2027-03-11",
+     "audience": "Étudiants undergraduate du monde entier, seuls ou en équipe jusqu'à 4", "profile_ok": None,
+     "note": "Inscriptions à partir du 8 janvier. La page cite aussi le 27 mars : date à vérifier. Frais de 80 $ CA pour les équipes retenues.", "url": "https://www.mcgillinvestmentclub.ca/global-stock-pitch"},
+    {"company": "Georgia State University", "title": "Southeastern Hedge Fund Competition 2027", "date": "2027-04-29", "place": "Atlanta", "type": "Concours", "deadline": "2027-03-05",
+     "audience": "Équipes de 1 à 5 étudiants du monde entier, avec un professeur de leur école", "profile_ok": True, "note": "Professeur référent à déclarer avant le 5 février.",
+     "url": "https://robinson.gsu.edu/academic-departments/finance/southeastern-hedge-fund-competition/"},
+    {"company": "University of Chicago", "title": "UChicago Trading Competition 2027", "date": "2027-04-09", "end": "2027-04-10", "place": "Chicago", "type": "Concours",
+     "audience": "Étudiants d'universités américaines", "profile_ok": False, "pub": "ecole", "url": "https://tradingcompetition.uchicago.edu/"},
+    {"company": "Jane Street", "title": "Bridge – Institutional Sales and Trading / Strategy and Product", "place": "Londres", "type": "Insight day",
+     "audience": "Étudiants en 1re et 2e année d'université", "profile_ok": None, "note": "Une journée. Aucune date publiée : alerte par e-mail possible sur la page.",
+     "url": "https://www.janestreet.com/join-jane-street/programs-and-events/bridge/"},
+    {"company": "EDHEC", "title": "EDHEC Forum 2027", "date": "2027-01-08", "place": "Paris (Espace Champerret)", "type": "Forum / jobdating", "audience": "Étudiants de l'EDHEC", "profile_ok": False, "pub": "ecole",
+     "url": "https://www.edhec.edu/en/agenda/edhec-forum-2027"},
     {"company": "Bank of America", "title": "2027 Spring Insight – Global Markets – London", "date": "2027-04-14", "place": "Londres", "online": False,
      "deadline": "2026-12-06", "audience": "Étudiants (au moins 18 ans)", "profile_ok": None, "reserved": None,
      "url": "https://careers.bankofamerica.com/en-us/students/job-detail/15295/2027-spring-insight-x2013-global-markets-x2013-london-london-united-kingdom",
      "note": "Job ID 15295 (JR-15295). Une journée sur le Global Markets à Londres. Candidatures annoncées jusqu'au 6 décembre 2026 : vérifie sur la page si elles sont encore ouvertes."},
 ]
 OPEN_RE = re.compile(r"(?i)applications?\b.{0,80}\b(?:will )?(?:open|opening)\b|opening of applications|ouverture des candidatures|candidatures (?:ouvrent|ouvriront)|now open")
+
+
+def extra():
+    """Événements trouvés par la recherche web de la semaine (scraper/events_extra.json) : page officielle obligatoire."""
+    try:
+        L = json.loads((ROOT / "scraper" / "events_extra.json").read_text(encoding="utf-8"))
+    except Exception:
+        return []
+    return [e for e in L if e.get("company") and e.get("title") and str(e.get("url", "")).startswith("https://")]
+
+
+PAYS = [("France", r"\b(?:paris|lyon|lille|nice|marseille|la d[ée]fense|france)\b"), ("Royaume-Uni", r"\b(?:london|londres|glasgow|edinburgh|birmingham|belfast|sheffield|bournemouth|manchester|united kingdom|uk|england|scotland)\b"),
+        ("Allemagne", r"\b(?:frankfurt|francfort|berlin|munich|m[üu]nchen|bielefeld|d[üu]sseldorf|hamburg|germany|allemagne|deutschland)\b"),
+        ("Pays-Bas", r"\b(?:amsterdam|rotterdam|utrecht|netherlands|pays-bas)\b"), ("Suisse", r"\b(?:zurich|z[üu]rich|geneva|gen[èe]ve|switzerland|suisse|basel)\b"),
+        ("Italie", r"\b(?:rome|roma|milan|milano|italy|italie)\b"), ("Espagne", r"\b(?:madrid|barcelon[ae]|spain|espagne)\b"), ("Danemark", r"\b(?:aarhus|copenhag(?:en|ue)|denmark|danemark)\b"),
+        ("Suède", r"\b(?:stockholm|sweden|su[èe]de)\b"), ("Irlande", r"\b(?:dublin|ireland|irlande)\b"), ("Luxembourg", r"\bluxembourg\b"), ("Pologne", r"\b(?:warsaw|varsovie|krakow|poland|pologne)\b"),
+        ("Canada", r"\b(?:toronto|montr[ée]al|canada|vancouver)\b"), ("Hong Kong", r"\bhong kong\b"), ("Singapour", r"\bsingapou?re?\b"), ("Japon", r"\b(?:tokyo|japan|japon)\b"),
+        ("Inde", r"\b(?:mumbai|bengaluru|bangalore|india|inde)\b"), ("Australie", r"\b(?:sydney|melbourne|australia|australie)\b"),
+        ("États-Unis", r"\b(?:new york|nyc|chicago|atlanta|boston|houston|columbus|delaware|jersey city|cary|jacksonville|united states|usa|u\.s\.)(?!\w)")]
+PAYS_RE = [(n, re.compile(rx, re.I)) for n, rx in PAYS]
+TYPES = [("Spring week", r"spring (?:week|insight|into)"), ("Concours", r"challenge|competition|concours|hackathon|datathon|trading game|invitational|\bcase\b"),
+         ("Forum / jobdating", r"\bforum\b|job ?dating|job fair|career(?:s)? (?:fair|mosaic|forum)|salon"), ("Webinaire", r"webinar|webinaire"),
+         ("Soirée de recrutement", r"networking|coffee chat|meet ?up|evening|soir[ée]e|dinner|cocktail|reception|afterwork|morning@"),
+         ("Conférence", r"conf[ée]rence|summit|talk|panel|speaker"), ("Insight day", r"insight|discover|open (?:day|house)|bootcamp|immersion|step in|academy|journ[ée]e")]
+TYPES_RE = [(n, re.compile(rx, re.I)) for n, rx in TYPES]
+
+
+def complete(e):
+    """Type, pays, mois et public de chaque événement : déduits de ce qui est écrit, jamais inventés."""
+    t = e.get("title", "")
+    if not e.get("type"):
+        e["type"] = next((n for n, rx in TYPES_RE if rx.search(t)), None) or ("Webinaire" if e.get("online") else "Autre")
+    t = e["title"] = re.sub(r"\s*\|\s*IMC Trading$", "", t)
+    if "country" not in e:
+        e["country"] = next((n for n, _ in PAYS if n.lower() in (e.get("place") or "").lower()), None)
+    if e["country"] is None:
+        e["country"] = next((n for n, rx in PAYS_RE if rx.search(e.get("place") or "")), None) or next((n for n, rx in PAYS_RE if rx.search(t)), "")
+    if not e.get("month") and e.get("date"):
+        e["month"] = e["date"][:7]
+    txt = f"{t} {e.get('audience') or ''}"
+    if not e.get("pub"):
+        if re.search(r"(?i)apprenti", t):
+            e["pub"] = "apprentis"
+        elif re.search(r"(?i)year[- ]1[23]\b|pre-?university|high[- ]school|lyc[ée]e|school[- ]leaver|sixth form", txt):
+            e["pub"] = "lyceens"
+        elif re.search(r"(?i)apprenti", txt):
+            e["pub"] = "apprentis"
+        elif e.get("reserved"):
+            e["pub"] = "reserve"
+    if e.get("pub") in ("lyceens", "apprentis", "ecole", "candidats"):
+        e["profile_ok"] = False
+    return e
 
 
 def main():
@@ -320,25 +526,40 @@ def main():
             evs += got
         except Exception as e:
             pages.append({"company": company, "url": url, "ok": False, "n": 0, "error": f"page bloquée ou illisible ({str(e)[:60]})"})
-    for m in MANUAL:
+    for company, fn, url, args in [("Deutsche Bank", from_deutsche, "https://careers.db.com/students-graduates/events/", ()), ("emlyon business school", from_emlyon, "https://em-lyon.com/fr/agenda", ())] + \
+            [(c, from_tal, f"https://{h}.tal.net/vx/candidate/jobboard/vacancy/1/adv/", (c, h)) for c, h in FLUX_TAL]:
+        try:
+            got = fn(*args)
+            pages.append({"company": company, "url": url, "ok": bool(got), "n": len(got), "how": "données du site", "error": None if got else "aucun événement à venir"})
+            evs += got
+        except Exception as e:
+            pages.append({"company": company, "url": url, "ok": False, "n": 0, "error": f"page bloquée ou illisible ({str(e)[:60]})"})
+    pages += [{"company": c, "url": u, "ok": False, "n": 0, "how": "lien", "error": "à consulter directement"} for c, u in PAGES_LIEN]
+    manual = [{"date": None, "deadline": None, "reserved": None, "online": False, **m} for m in MANUAL + extra()]
+    known_urls = {m["url"] for m in manual}
+    evs = [e for e in evs if e["url"] not in known_urls]  # la fiche vérifiée à la main passe avant la lecture automatique
+    for m in manual:
         e = dict(m)
-        e["id"] = ev_id(e["company"], e["title"], e["date"])
+        e["id"] = ev_id(e["company"], e["title"], e["date"] or e.get("month") or "")
         e["src"] = "manuel"
         evs.append(e)
     for e in evs:  # « Les candidatures ouvrent le… » : ce n'est pas un événement, rangé à part
+        complete(e)
         e["kind"] = "ouverture" if OPEN_RE.search(e.get("title", "")) else "evenement"
     today = NOW.strftime("%Y-%m-%d")
     out, seen = [], set()
     for e in evs:
         if e["id"] in seen or ((e.get("end") or e.get("date")) and (e.get("end") or e["date"]) < today):
             continue  # les événements passés disparaissent
-        if e.get("deadline") and e["deadline"] < today and not e.get("date"):
+        if not e.get("date") and ((e.get("month") or "9") < today[:7] or (e.get("expire") or "9") < today):
+            continue
+        if e.get("deadline") and e["deadline"] < today and not (e.get("date") or e.get("when")):
             continue
         seen.add(e["id"])
         e["first_seen"] = prev.get(e["id"], {}).get("first_seen") or NOW.isoformat(timespec="seconds")
         out.append(e)
-    out.sort(key=lambda e: (e.get("date") or "9999", e["company"]))
-    OUT.write_text(json.dumps({"updated": NOW.isoformat(timespec="seconds"), "events": out, "pages": pages}, ensure_ascii=False, indent=0),
+    out.sort(key=lambda e: (max(e["date"], today) if e.get("date") else (e["month"] + "-32") if e.get("month") else "9999", e["company"]))
+    OUT.write_text(json.dumps({"updated": NOW.isoformat(timespec="seconds"), "events": out, "pages": sorted(pages, key=lambda p: p["company"].lower())}, ensure_ascii=False, indent=0),
                    encoding="utf-8")
     print(f"Événements : {len(out)} ; pages lues : {sum(p['ok'] for p in pages)}/{len(pages)}")
 
