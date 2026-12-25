@@ -423,6 +423,11 @@ def regles_titre(o):
         o["sales_level"] = None
     if re.search(r"(?i)depositar[íi]a|d[ée]positaire|depositary", t):
         poser("Middle / Back office", "Middle / Back office")
+    if co == "PJT Partners" and re.search(r"(?i)camberview", t):
+        poser("M&A / Advisory", "Front office")
+        o["sales_level"] = None
+    if co in LECTURE_SOC and re.search(r"(?i)\blegal\b|\btax\b|apprenti/", t):
+        poser("Finance / Contrôle" if re.search(r"(?i)\btax\b", t) else "Autre", "Autre")
     if co == "Société Générale":
         if re.search(r"(?i)gouvernance|secr[ée]tariat g[ée]n[ée]ral|business management office", t):
             poser("Autre", "Autre")
@@ -808,16 +813,16 @@ FICHE_SOC = {"Bloomberg", "BBVA", "Rabobank", "Schroders", "Allianz GI", "DWS"}
 _S_MISS = re.compile(r"(?i)^(?:what you(?:[’']ll| will)? do\b|what you will be doing|as our dws intern\b.*you(?: will|[’']ll)\W*$|as (?:our|an?) .{0,60}intern\b.{0,60}you(?: will|[’']ll)\W*$|we(?:[’']ll| will) trust you to\W*$|"
                      r"(?:your |key |main |primary )?responsibilities\b.{0,30}$|your (?:tasks|role)\W*$|you and your job\W*$|as a financial analyst intern, you will.*|what will you (?:learn and )?do\b.*|at a glance\W*$|what you[’']ll (?:be )?do(?:ing)?\W*$|"
                      r"(?:tus |las |principales )?funciones\b.*|qu[ée] har[áa]s\W*$|¿qu[ée] har[áa]s.*|tareas\b.{0,40}$|responsabilidades\b.{0,30}$|(?:the|your) role\W*$|you will\W*$|job description\W*$|wat ga je doen.*|dit ga je doen.*|jouw rol\W*$|"
-                     r".{0,60}(?:tasks|responsibilities) (?:will )?include\W*$|what you[’']ll get up to\W*$|als praktikant.{0,70}wirst du\W*$|jij en je functie\W*$|as our dws\W*$|investment real estate intern, you will\W*$|what[’']s the role\W*$|.{0,40}(?:as an? |the )?(?:dws )?intern,? you will\W*$)")
+                     r".{0,60}(?:tasks|responsibilities) (?:will )?include\W*$|what you[’']ll get up to\W*$|als praktikant.{0,70}wirst du\W*$|jij en je functie\W*$|das erwartet dich.{0,20}$|throughout the programme you will\W*$|what you[’']ll be doing\W*$|as our dws\W*$|investment real estate intern, you will\W*$|what[’']s the role\W*$|.{0,40}(?:as an? |the )?(?:dws )?intern,? you will\W*$)")
 _S_PROF = re.compile(r"(?i)^(?:what you bring\b|.{0,60}(?:teams?|team is|we) (?:are|is|re|[’']re) looking for\W*$|.{0,30}looking for\W*$|you(?:[’']ll| will)? need to have\W*$|you[’']ll need.*|what we(?:[’']re| are)? look(?:ing)? for\W*$|eligibility\W*$|"
                      r"your profile\W*$|you have\W*$|skills(?:,? (?:and |knowledge|experience|qualifications).{0,40})?\W*$|qualifications\b.{0,30}$|requirements\W*$|who you are\W*$|about you\W*$|you and your talent\W*$|you[’']ll need to have\W*$|"
                      r"¿?qu[ée] buscamos.*|requisitos\b.{0,40}$|perfil\W*$|tu perfil\W*$|(?:the )?ideal candidate\W*$|jouw profiel\W*$|wie ben jij.*|dit ben jij.*|dit breng je mee.*|knowledge, experience and qualifications\W*$|we(?:[’']d| would) love to see\W*$|"
-                     r"what are we looking for\W*$|the knowledge, experience and qualifications you need.*|the knowledge, experience and qualifications that will help.*|to be considered for .{0,60}you must have\W*$|what do you bring\W*$|must[- ]haves?\W*$|met jouw talenten\W*$|das team sucht.*|.{0,60}team (?:is looking|sucht)\b.{0,40}$)")
+                     r"what are we looking for\W*$|the knowledge, experience and qualifications you need.*|the knowledge, experience and qualifications that will help.*|to be considered for .{0,60}you must have\W*$|what do you bring\W*$|das bringst du mit\W*$|required skills and capabilities\W*$|what you[’']ll be like\W*$|(?:the )?knowledge, (?:qualifications and experience|experience and qualifications) (?:you|we).{0,25}$|must[- ]haves?\W*$|met jouw talenten\W*$|das team sucht.*|.{0,60}team (?:is looking|sucht)\b.{0,40}$)")
 _S_STOP = re.compile(r"(?i)^(?:what we offer|we offer|our offer|ai (?:&|and) future skills|our application process|application process|our commitment|about (?:dws|allianz|bloomberg|rabobank|bbva|schroders|the (?:team|dws internship|job))|"
                      r"how to apply|good to know|to support our recruiters|skills that will be acquired|does this sound like you|why bloomberg|discover what makes|start date|apply by|apply now|back to|¿te interesa|¿qu[ée] te ofrecemos|"
                      r"¿qu[ée] aprender|ubicaci[óo]n|skills$|benefits|your benefits|you can expect|compensation|salary|what(?:[’']s| is) in it for you|who we[’']re looking for.{40,}|wat (?:bieden|krijg)|solliciteren|a good match|questions about|location\W*$|"
                      r"we are an equal|we[’']re an equal|equal opportunit|the base|about us|our (?:shared )?(?:future|culture|values)|contract\W*$|contacts?\W*$|further information|we recognise|we.{0,10}schroders|private wealth coverage germany|xtrackers sales strategy|"
-                     r"digital distribution$|ccd wholesale|if this sounds like you|come as you are|together we|you and the application|more about|selection procedure|please note|resumes must|our commitment to you|laten we elkaar|dit is wat|samen bereiken|ki (?:&|und) zukunft|unser bewerbung|unser engagement|what you[’']ll learn|internship overview|goed om te weten|what[’']s it like|what is bloomberg|about the .{0,40}team\W*$)")
+                     r"digital distribution$|ccd wholesale|if this sounds like you|come as you are|together we|you and the application|more about|selection procedure|please note|resumes must|our commitment to you|laten we elkaar|dit is wat|samen bereiken|ki (?:&|und) zukunft|das bieten wir|mit der abgabe|über schroders|the team\W*$|the right to live|¿?te interesa|this internship provides|if you want to begin|unser bewerbung|unser engagement|what you[’']ll learn|internship overview|goed om te weten|what[’']s it like|what is bloomberg|about the .{0,40}team\W*$)")
 
 
 def ld_description(html):
@@ -843,7 +848,7 @@ def fiche_soc(html, company):
         l = re.sub(r"^[^\w¿(«\"']+", "", l.replace("\u200d", "").strip())
         if not l:
             continue
-        if _S_STOP.search(l):
+        if _S_STOP.search(l) or (company == "Schroders" and re.match(r"(?i)who we(?:[’']re| are) looking for", l)):
             cur = None
             continue
         if len(l) < lim and _S_PROF.search(l):
@@ -851,6 +856,9 @@ def fiche_soc(html, company):
             continue
         if len(l) < lim and _S_MISS.search(l):
             cur = mis
+            continue
+        if company == "BBVA" and cur and cur[-1][-1:] not in ".:;!?":  # phrase coupée par un mot en gras
+            cur[-1] = re.sub(r"\s+([.,;)])", r"\1", (cur[-1] + " " + l))[:400]
             continue
         if cur is not None and len(l) >= 12 and not SEC_JUNK.search(l) and not re.match(r"(?i)eligibility based on", l):
             cur.append(l[:400])
@@ -865,6 +873,7 @@ def fiche_soc(html, company):
     if not mis:  # missions écrites en une phrase (« You'll gain hands on reporting experience, conduct… »)
         txt = " ".join(html_lines(html))
         mis = net(re.findall(r"(?<=[.!?] )(?:You[’']ll|You will) (?:gain|work|support|help|conduct|assist|learn)\b[^.!?]{40,380}[.!?]", txt)[:3])
+        mis = [re.sub(r"^You(?:[’']ll| will) (\w)", lambda m: m.group(1).upper(), x) for x in mis]
     if eli:  # DWS : langue et diplôme demandés d'abord, puis les compétences
         lang = [l for l in eli + pro if re.search(r"(?i)\b(?:german|french|english|italian|language)\b", l)][:1]
         dipl = [l for l in eli if re.search(r"(?i)student|graduat|degree|bachelor|master|gap year|work experience", l)][:2]
@@ -1512,7 +1521,7 @@ def langs_soc(text):
     return out[:3]
 
 
-LECT_V = 1  # à augmenter pour relire toutes les annonces des sociétés de LECTURE_SOC
+LECT_V = 2  # à augmenter pour relire toutes les annonces des sociétés de LECTURE_SOC
 START_CHECKS_PER_RUN = 500
 DETAIL_VERSION = 9  # 3 : plusieurs dates de début ; 4 : visa / droit de travail, fin de période ≠ début
 START_VERSION = 5  # 5 : « will commence in January 2027 »
@@ -1630,7 +1639,10 @@ async def refine_starts(offers):
         if "ls" not in o and o.get("start") and not o.get("start_src"):  # offres enregistrées avant : début venu de la liste du site
             o["ls"] = None if str(o["start"]).endswith("-06") and str(o.get("programme") or "").startswith("Summer") else \
                 {"start": o["start"], "starts": o.get("starts"), "start_p": None, "start_m": None, "dur": None, "src": "liste"}
-        if "429" in (o.get("detail_err") or ""):
+        if o.get("city") == "Turin" and re.search(r"(?i)restructuring", o.get("title", "")) and not re.search(r"(?i)\bturin\b|torino", o.get("title", "") + o["url"]):
+            o["city"] = "Non précisée"
+            o.pop("page_city", None); o.pop("city_checked", None)
+        if "429" in (o.get("detail_err") or "") or ("403" in (o.get("detail_err") or "") and o.get("company") == "Rabobank"):
             o["start_fail"] = 0  # le site demandait de ralentir : ce n'est pas une annonce illisible
         tc = first(CITIES_RE, o.get("title", ""))
         if tc and o.get("city") != tc:  # ville écrite dans l'intitulé (ex. Goldman « 2027 | EMEA | Paris | … »)
@@ -1682,12 +1694,16 @@ async def refine_starts(offers):
     skip = {id(o) for o in wd[24:]}
     todo = [o for o in todo if id(o) not in skip]
     sem, slow, slow_ko = asyncio.Semaphore(16), asyncio.Semaphore(1), [0]
+    rabo = asyncio.Semaphore(1)
     found = 0
 
     async def one(o):
         nonlocal found
         is_wd = "myworkdayjobs" in o["url"]
-        async with (slow if is_wd else sem):
+        lent = o.get("company") == "Rabobank"
+        async with (slow if is_wd else rabo if lent else sem):
+            if lent:
+                await asyncio.sleep(3)
             if is_wd and slow_ko[0] >= 8:
                 return  # 8 refus de suite : on reprendra au prochain passage
             try:
@@ -1801,7 +1817,7 @@ def page_text(html: str, title: str) -> str:
 
 def apply_page_info(o):
     """Recopie ce qu'on a lu sur la page de l'offre (poste, date de début) quand l'intitulé ne suffisait pas."""
-    if o.get("company") in ("Société Générale", "Evercore", "BBVA") and o.get("page_role") and len(re.findall(r"\w{3,}", o.get("title", ""))) > 2:
+    if (o.get("company") == "Société Générale" or o.get("company") in LECTURE_SOC) and o.get("page_role") and len(re.findall(r"\w{3,}", o.get("title", ""))) > 2:
         if o.get("role_src") == "page":  # « structurer la documentation » n'est pas de la structuration
             c = classify(o.get("title", ""), "", o.get("city", ""))
             o["role"], o["front_office"], o["metier"] = c["role"], c["front_office"], c["metier"]
@@ -2953,7 +2969,7 @@ async def run() -> int:
     for o in offers:  # missions / profil : seulement des tâches et critères fiables
         for k in ("missions", "profil"):
             if o.get(k):
-                c = clean_section(o[k])
+                c = clean_section(o[k]) or (o[k] if o.get("company") in FICHE_SOC and len(o[k]) == 1 and k == "missions" else None)
                 if c:
                     if c != o[k]:
                         o.pop(k + "_fr", None)  # texte nettoyé : l'ancienne traduction ne correspond plus
