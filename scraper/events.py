@@ -59,7 +59,7 @@ NOT_ME_RE = re.compile(r"high[- ]school|pre-?university|lycée|year[- ]1[23]\b|s
                        r"first[- ]year students?|students? in (?:their|your) first year|a-levels?|sixth form|sophomore|freshm(?:a|e)n|first[- ]year (?:university|undergrad)|"
                        r"first year of (?:university|uni|undergrad|your degree)|\bmba\b|phd only|doctoral|u\.?s\.? (?:citizens?|universit|campus)|enrolled (?:at|in) a u\.?s|"
                        r"graduating (?:in )?(?:2025|2026)\b|veterans?\b", re.I)
-ME_RE = re.compile(r"penultimate|graduating (?:in |between )?(?:.{0,20})?(?:2028|2029)|all (?:university )?students|students (?:of|from) all|"
+ME_RE = re.compile(r"penultimate|all (?:university )?students|students (?:of|from) all|"
                    r"business school|grande[s]? écoles?|master'?s?|bac ?\+ ?[45]|gap year|césure|all degree", re.I)
 
 MONTHS = S.START_MONTHS
