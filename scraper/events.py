@@ -492,6 +492,8 @@ def complete(e):
             e["pub"] = "apprentis"
         elif e.get("reserved"):
             e["pub"] = "reserve"
+    if e["type"] == "Spring week" and e.get("profile_ok") and e.get("src") in ("offre", "page"):
+        e["profile_ok"] = None  # souvent réservé aux premières années d'université : à vérifier sur la page
     if e.get("pub") in ("lyceens", "apprentis", "ecole", "candidats"):
         e["profile_ok"] = False
     return e
