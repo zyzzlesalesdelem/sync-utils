@@ -544,7 +544,7 @@ header .brand,.brand{display:flex;align-items:center;letter-spacing:-.01em;white
     <button class="btn" id="bDisc" data-more><svg class="ico"><use href="#i-eyeoff"/></svg><span>Écartées</span></button>
     <span class="push"></span>
     <button class="btn" id="bTheme" data-more title="Passer en mode clair ou sombre"><svg class="ico"><use href="#i-theme"/></svg><span>Mode clair</span></button>
-    <a class="btn" id="bGest" href="/gestion" data-more hidden><svg class="ico"><use href="#i-lock"/></svg><span>Accès</span></a>
+    <a class="btn" id="bGest" href="/gestion" data-more hidden><svg class="ico"><use href="#i-lock"/></svg><span>Accès</span> <b class="badge" id="gestBadge" hidden></b></a>
     <button class="btn" id="bSettings" data-more title="Réglages"><svg class="ico"><use href="#i-gear"/></svg><span>Réglages</span></button>
     <button class="btn" id="bMore" aria-haspopup="true"><svg class="ico"><use href="#i-dots"/></svg><span>Plus</span></button>
     <div class="moremenu" id="moreMenu" hidden></div>
@@ -559,11 +559,11 @@ header .brand,.brand{display:flex;align-items:center;letter-spacing:-.01em;white
 <button class="btn icon" id="saveView" title="Enregistrer ces filtres comme vue"><svg class="ico"><use href="#i-bookmark"/></svg></button>
 </div>
       <div class="fg"><h4>Vue <button id="fReset" hidden>Réinitialiser</button></h4>
-        <label class="tog"><input type="checkbox" id="tFO" checked><span></span>Front office<b data-n="tFO"></b></label><label class="tog"><input type="checkbox" id="tSales"><span></span>Sales uniquement<b data-n="tSales"></b></label><label class="tog"><input type="checkbox" id="tFav"><span></span>Favoris<b data-n="tFav"></b></label><label class="tog"><input type="checkbox" id="tNew"><span></span>Nouvelles<b data-n="tNew"></b></label><label class="tog"><input type="checkbox" id="tUnread"><span></span>Non lues<b data-n="tUnread"></b></label><label class="tog"><input type="checkbox" id="tHid"><span></span>Masquées<b data-n="tHid"></b></label><label class="tog"><input type="checkbox" id="tNoLang"><span></span>Sans autre langue<b data-n="tNoLang"></b></label>
+        <label class="tog"><input type="checkbox" id="tFO" checked><span></span>Front office<b data-n="tFO"></b></label><label class="tog"><input type="checkbox" id="tUnread"><span></span>Non lues<b data-n="tUnread"></b></label><label class="tog"><input type="checkbox" id="tSales"><span></span>Sales uniquement<b data-n="tSales"></b></label><label class="tog"><input type="checkbox" id="tNew"><span></span>Nouvelles<b data-n="tNew"></b></label><label class="tog"><input type="checkbox" id="tFav"><span></span>Favoris<b data-n="tFav"></b></label><label class="tog"><input type="checkbox" id="tHid"><span></span>Masquées<b data-n="tHid"></b></label><label class="tog"><input type="checkbox" id="tNoLang"><span></span>Sans autre langue<b data-n="tNoLang"></b></label>
         <button class="linkb" id="seeAll" title="Retirer « Sales uniquement » (garde le front office)">Tout voir</button></div>
       <div class="fg"><h4>Début du stage <button data-inlclear="fStart" hidden>Effacer</button></h4><div class="sel ms inl" data-ms="fStart" data-all="Peu importe" data-max="10"><input type="hidden" id="fStart"><button type="button" class="msb">Peu importe</button><div class="msp"><label class="msx"><input type="checkbox" id="tStartNone"><span>Inclure les non précisés</span></label></div></div></div>
       <div class="railf">
-        <label class="f">Durée du stage<div class="sel"><select id="fDur"><option value="">Peu importe</option><option value="6">6 mois</option><option value="lt6">Moins de 6 mois</option><option value="gt6">Plus de 6 mois (VIE, 12 mois…)</option><option value="none">Durée non précisée</option></select></div></label>
+        <label class="f">Durée du stage<div class="sel"><select id="fDur"><option value="">Peu importe</option><option value="lt6">Moins de 6 mois</option><option value="6">6 mois</option><option value="gt6">Plus de 6 mois (VIE, 12 mois…)</option><option value="none">Durée non précisée</option></select></div></label>
         <div class="f">Ville<div class="sel ms" data-ms="fCity" data-all="Toutes"><input type="hidden" id="fCity"><button type="button" class="msb">Toutes</button><div class="msp" hidden></div></div></div>
         <div class="f">Poste<div class="sel ms" data-ms="fRole" data-all="Tous"><input type="hidden" id="fRole"><button type="button" class="msb">Tous</button><div class="msp" hidden></div></div></div>
       </div>
@@ -576,8 +576,8 @@ header .brand,.brand{display:flex;align-items:center;letter-spacing:-.01em;white
         <label class="f">Division<div class="sel"><select id="fDiv"><option value="">Toutes</option></select></div></label>
         <label class="f">Programme<div class="sel"><select id="fProg"><option value="">Tous</option></select></div></label>
         <label class="f">Année<div class="sel"><select id="fYear"><option value="">Toutes</option></select></div></label>
-        <label class="f">Langue de l’offre<div class="sel"><select id="fLang"><option value="">Toutes</option><option value="fr">Français</option><option value="en">Anglais</option></select></div></label>
-        <label class="f">Visa / droit de travail<div class="sel"><select id="fVisa"><option value="">Peu importe</option><option value="visa">Sponsoring de visa proposé</option><option value="nodroit">Pas de droit de travail exigé</option><option value="droit">Droit de travail exigé</option></select></div></label>
+        <label class="f">Langue de l’offre<div class="sel"><select id="fLang"><option value="">Toutes</option><option value="en">Anglais</option><option value="fr">Français</option></select></div></label>
+        <label class="f">Visa / droit de travail<div class="sel"><select id="fVisa"><option value="">Peu importe</option><option value="droit">Droit de travail exigé</option><option value="nodroit">Pas de droit de travail exigé</option><option value="visa">Sponsoring de visa proposé</option></select></div></label>
       </div>
       <button class="btn primary fdone" id="fDone">Voir les offres</button>
   </section></div>
@@ -647,6 +647,8 @@ header .brand,.brand{display:flex;align-items:center;letter-spacing:-.01em;white
 const SHARED=location.pathname.startsWith('/partage');
 if(SHARED){document.body.innerHTML='<p style="padding:60px 24px;font-size:17px;max-width:46ch">Cette adresse n’est plus utilisée. Demande ton lien et ton code d’accès à la personne qui te l’avait envoyée.</p>';throw new Error('ancienne adresse')}
 const SR=window.SR||{},GUEST=!!SR.guest;if(GUEST)document.documentElement.classList.add('guest');
+if(GUEST)try{if(localStorage.getItem('sr_compte')!==SR.canal){  // autre compte sur cet appareil : on repart de zéro, chacun retrouve ses données à la connexion
+  Object.keys(localStorage).filter(k=>k.startsWith('sr_')&&!['sr_theme','sr_langue','sr_depart'].includes(k)).forEach(k=>localStorage.removeItem(k));localStorage.setItem('sr_compte',SR.canal)}}catch(e){}
 const $=id=>document.getElementById(id);
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const store={get(k,d){try{return JSON.parse(localStorage.getItem('sr_'+k))??d}catch(e){return d}},set(k,v){try{localStorage.setItem('sr_'+k,JSON.stringify(v))}catch(e){}}};
@@ -904,8 +906,9 @@ document.addEventListener('click',e=>{const b=e.target.closest('.msb'),box=e.tar
   if(e.target.closest('[data-msclear]')){box.querySelectorAll('.mso input').forEach(x=>x.checked=false);if(box.dataset.ms==='fStart')$('tStartNone').checked=false;msChange(box.dataset.ms)}});
 document.addEventListener('change',e=>{const x=e.target.closest('.mso input');if(x)msChange(x.closest('.ms').dataset.ms)});
 document.addEventListener('input',e=>{if(e.target.classList.contains('mss')){const q=e.target.value.toLowerCase();e.target.parentNode.querySelectorAll('.mso').forEach(l=>l.hidden=!l.textContent.toLowerCase().includes(q))}});
-function fill(id,vals,order){if(MS.includes(id)){const c={};vals.filter(Boolean).forEach(v=>c[v]=(c[v]||0)+1);const keys=Object.keys(c).sort(order||((a,b)=>c[b]-c[a]||a.localeCompare(b,'fr')));msFill(id,keys,c);return}
-  const sel=$(id),c={},keep=sel.value;while(sel.options.length>1)sel.remove(1);vals.filter(Boolean).forEach(v=>c[v]=(c[v]||0)+1);let keys=Object.keys(c);keys.sort(order||((a,b)=>c[b]-c[a]||a.localeCompare(b,'fr')));keys.forEach(v=>sel.add(new Option(`${v} (${c[v]})`,v)));if(keep)sel.value=keep}
+const FIN={'Autre':1,'Plusieurs villes':2,'Non précisée':3,'Non précisé':3},alpha=(a,b)=>(FIN[a]||0)-(FIN[b]||0)||a.localeCompare(b,'fr',{numeric:true,sensitivity:'base'});  // listes : ordre alphabétique ou croissant, « non précisé » à la fin
+function fill(id,vals,order){if(MS.includes(id)){const c={};vals.filter(Boolean).forEach(v=>c[v]=(c[v]||0)+1);const keys=Object.keys(c).sort(order||alpha);msFill(id,keys,c);return}
+  const sel=$(id),c={},keep=sel.value;while(sel.options.length>1)sel.remove(1);vals.filter(Boolean).forEach(v=>c[v]=(c[v]||0)+1);let keys=Object.keys(c);keys.sort(order||alpha);keys.forEach(v=>sel.add(new Option(`${v} (${c[v]})`,v)));if(keep)sel.value=keep}
 function renderViews(){const v=$('views');v.length=1;views.forEach((x,i)=>v.add(new Option(x.name,i)))}
 function followedCounts(){
   const since=lastVisit||0;
@@ -1259,8 +1262,8 @@ function applyData(){
   $('maj').textContent=D.updated?'Mis à jour '+ago(D.updated):'—';$('maj').title=D.updated?new Date(D.updated).toLocaleString('fr-FR'):'';
   const cos=[...new Set(D.offers.map(o=>o.company))].sort((a,b)=>a.localeCompare(b,'fr'));
   cityClean.known=[...new Set(D.offers.map(o=>o.city).filter(c=>c&&!(c in CITY_FIX)&&!CITY_JUNK.test(c)&&!/^(Non précisée|Plusieurs villes)$/.test(c)))];D.offers.forEach(cityClean);var cityCount={};D.offers.forEach(o=>cityCount[o.city]=(cityCount[o.city]||0)+1);
-  fill('fMetier',D.offers.map(o=>o.metier));fill('fStruct',D.offers.map(o=>o.structure));fill('fCity',D.offers.map(o=>o.city),(a,b)=>{const z=x=>/^(Non précisée|Plusieurs villes)$/.test(x)?1:0;return z(a)-z(b)||cityCount[b]-cityCount[a]||a.localeCompare(b,'fr')});
-  {const lc={};D.offers.forEach(o=>{const l=langOf(o);lc[l]=(lc[l]||0)+1});const cur=$('fLang').value;$('fLang').innerHTML='<option value="">Toutes</option>'+Object.keys(lc).sort((a,b)=>lc[b]-lc[a]).map(l=>`<option value="${l}">${LANG_NAMES[l]||l} (${lc[l]})</option>`).join('');$('fLang').value=cur}
+  fill('fMetier',D.offers.map(o=>o.metier));fill('fStruct',D.offers.map(o=>o.structure));fill('fCity',D.offers.map(o=>o.city));
+  {const lc={};D.offers.forEach(o=>{const l=langOf(o);lc[l]=(lc[l]||0)+1});const cur=$('fLang').value;$('fLang').innerHTML='<option value="">Toutes</option>'+Object.keys(lc).sort((a,b)=>alpha(LANG_NAMES[a]||a,LANG_NAMES[b]||b)).map(l=>`<option value="${l}">${LANG_NAMES[l]||l} (${lc[l]})</option>`).join('');$('fLang').value=cur}
   fill('fRole',D.offers.map(o=>o.role!=='Autre'?o.role:''));
   {const nowM=new Date().toISOString().slice(0,7);fill('fStart',D.offers.flatMap(o=>startMonths(o)).filter(v=>v==='asap'||v>=nowM),(a,b)=>a==='asap'?-1:b==='asap'?1:a.localeCompare(b))}
   fill('fDiv',D.offers.map(o=>o.division));fill('fProg',D.offers.map(o=>o.programme));fill('fDesk',D.offers.flatMap(o=>o.desks||[]),(a,b)=>a.localeCompare(b,'fr'));fill('fZone',D.offers.map(o=>o.zone||'Non précisée'),(a,b)=>(a==='Non précisée')-(b==='Non précisée')||a.localeCompare(b,'fr'));fill('fYear',D.offers.map(o=>o.year),(a,b)=>a.replace(/\D/g,'').localeCompare(b.replace(/\D/g,'')));
@@ -1271,7 +1274,7 @@ function applyData(){
   renderViews();renderAlerts();render();
 }
 // ===== Version invitée : alertes, suivi et avis passent par la page d'entrée, jamais par le dépôt
-async function api(m,p,b){try{const r=await fetch('/api/'+p,{method:m,headers:b?{'Content-Type':'application/json'}:{},body:b?JSON.stringify(b):undefined,cache:'no-store'});if(r.status===401){dehors();return null}return r.ok?await r.json():null}catch(e){return null}}
+async function api(m,p,b){try{const r=await fetch('/api/'+p,{method:m,headers:{'X-Compte':SR.canal,...(b?{'Content-Type':'application/json'}:{})},body:b?JSON.stringify(b):undefined,cache:'no-store'});if(r.status===401){dehors();return null}return r.ok?await r.json():null}catch(e){return null}}
 async function dehors(){try{await caches.delete('sr-data')}catch(e){}location.replace('/');return new Promise(()=>{})}  // accès coupé : retour à l'entrée
 async function chargerMoi(){const M=await api('GET','moi');if(!M)return;if(!chargerMoi.fait){follows={companies:M.alertes.companies||[],filters:M.alertes.filters||[]};store.set('follows',follows);chargerMoi.fait=1;if(D.offers.length)renderAlerts()}
   NOTIF=Object.entries(M.envoyees||{}).map(([id,v])=>({id,...v}));notifBadge()}
@@ -1279,7 +1282,7 @@ let gSyncOn=false;
 async function syncInvite(){if(gSyncOn)return;gSyncOn=true;try{const R=await api('GET','etat');if(!R)return;const before=JSON.stringify(localState()),M=mergeState(localState(),R);applyState(M);
   if(JSON.stringify(localState())!==before){snapFavs();updAppBadge();render();renderGone();renderViews();if($('mApps').classList.contains('open'))renderApps()}
   if(!R.favT||JSON.stringify(mergeState(R,R))!==JSON.stringify(M))await api('PUT','etat',M)}finally{gSyncOn=false}}
-if(SR.chef)$('bGest').hidden=false;if(GUEST){$('gAlList').appendChild($('alertsList'));$('gNom').textContent=SR.nom||'';$('gCh').textContent=SR.canal||'';$('evMe').checked=false;$('bDisc').querySelector('span').textContent='Masquées';
+if(SR.chef){$('bGest').hidden=false;if(SR.avis){$('gestBadge').hidden=false;$('gestBadge').textContent=SR.avis}}if(GUEST){$('gAlList').appendChild($('alertsList'));$('gNom').textContent=SR.nom||'';$('gCh').textContent=SR.canal||'';$('evMe').checked=false;$('bDisc').querySelector('span').textContent='Masquées';
   document.querySelector('#mAlerts .sub').textContent='Choisis des filtres puis « Créer une alerte », ou ouvre une offre et clique sur la cloche pour suivre la société. Tu reçois une notif dès qu’une nouvelle offre correspond.';
   document.querySelector('#mDisc h2').textContent='Offres masquées';document.querySelector('#mDisc .sub').textContent='Les offres que tu as retirées de ta liste. Tu peux tout remettre.';
   $('gCopy').onclick=()=>navigator.clipboard.writeText(SR.canal).then(()=>toast('Canal copié'));
