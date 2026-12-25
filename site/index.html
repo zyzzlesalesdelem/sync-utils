@@ -1244,9 +1244,9 @@ async function loadEvents(){try{const r=await fetch(RAW_BASE()+'events.json?'+Ma
   if(!EV)try{EV=await(await fetch('events.json?'+Date.now())).json()}catch(e){EV={events:[],pages:[]}}
   const seen=store.get('evSeenT','');const n=(EV.events||[]).filter(e=>(!seen||e.first_seen>seen)&&!evCache(e)).length;$('evBadge').hidden=!n;$('evBadge').textContent=n}
 function RAW_BASE(){return SR.base||'https://raw.githubusercontent.com/zyzzlesalesdelem/sync-utils/main/site/'}
-const EV_PUB={lyceens:'réservé aux lycéens',apprentis:'réservé aux apprentis',ecole:'réservé à une autre école ou université',annee:'réservé aux premières années d’université',candidats:'pour les candidats à l’école'};let evAll=false;
+const EV_PUB={lyceens:'réservé aux lycéens',apprentis:'réservé aux apprentis',ecole:'réservé à une autre école ou université',annee:'réservé aux premières années d’université',candidats:'pour les candidats à l’école',invitation:'sur invitation seulement'};let evAll=false;
 // masqué par défaut : lycéens et apprentis pour tout le monde ; sur ma version, aussi tout public dont je ne fais pas partie
-const evCache=e=>GUEST?['lyceens','apprentis'].includes(e.pub):e.profile_ok===false;
+const evCache=e=>GUEST?['lyceens','apprentis','candidats','invitation'].includes(e.pub):e.profile_ok===false;
 function evDate(d){return d?new Date(d+'T12:00:00').toLocaleDateString('fr-FR',{weekday:'short',day:'numeric',month:'long',year:'numeric'}):'Date à confirmer'}
 function icsEsc(t){return String(t||'').replace(/[\\;,]/g,m=>'\\'+m).replace(/\n/g,'\\n')}
 function icsFor(e){const d=x=>x.replace(/-/g,'');const nx=x=>{const t=new Date(x+'T12:00:00Z');t.setUTCDate(t.getUTCDate()+1);return t.toISOString().slice(0,10)};
