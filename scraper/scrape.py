@@ -410,6 +410,54 @@ def lieu_sg(title, loc):
     return re.sub(r"\s+(?:Hybrid|Remote|On-site)\b.*$", "", lieu, flags=re.S).strip()
 
 
+# Classement sales tranché le 27/12/2026 après lecture des annonces : (société, intitulé, poste, métier, niveau sales)
+_FO, _MO = "Front office", "Middle / Back office"
+CLASSEMENT_RELU = [(co, re.compile(rx, re.I), role, metier, niv) for co, rx, role, metier, niv in (
+    ("UniCredit", r"equity & brokerage sales", "Sales", _FO, "sales"),
+    ("Deutsche Bank", r"international lending sales", "Sales", _FO, "sales"),
+    ("BlackRock", r"sales (?:&|and) relationship management", "Sales", _FO, "sales"),
+    ("Oddo BHF", r"advisory & sales", "Sales", _FO, "sales"),
+    ("Candriam", r"client relationship support", "Sales", _FO, "sales"),
+    ("HSBC", r"(?:assistant|asst) manager sales and distribution", "Sales", _FO, "sales"),
+    ("Evercore", r"capital formation", "M&A / Advisory", _FO, None),
+    ("Tikehau Capital", r"capital formation", "Private equity / Dette privée", _FO, None),
+    ("BNP Paribas", r"sales support corporate|chief sales officer|ifitalia", "Autre", "Autre", None),
+    ("BNP Paribas", r"sales support officer|client services? (?:intern|professional)", "Middle / Back office", _MO, None),
+    ("BNP Paribas", r"coo - transformation global markets", "Autre", _MO, None),
+    ("BNP Paribas", r"global markets product marketing", "Marchés de capitaux", _FO, None),
+    ("Oddo BHF", r"product development & client solutions", "Banque privée / Wealth", _FO, None),
+    ("Oddo BHF", r"client & business development", "Autre", "Autre", None),
+    ("Commerzbank", r"sales management germany", "Autre", "Autre", None),
+    ("Natixis", r"client relationship management officer|primary distribution fees", "Middle / Back office", _MO, None),
+    ("Natixis", r"assistant relationship manager|charg[ée] d.affaires coverage", "Financement / Crédit", _FO, None),
+    ("ING", r"client services uk", "Middle / Back office", _MO, None),
+    ("ING", r"relationship management", "Financement / Crédit", _FO, None),
+    ("HSBC", r"client relationship (?:support|management apprentice)|client service - global payments", "Middle / Back office", _MO, None),
+    ("HSBC", r"coverage asset managers", "Financement / Crédit", _FO, None),
+    ("Société Générale", r"charg[ée] de relation client|coverage / relationship management", None, _MO, None),
+    ("UniCredit", r"equity & derivatives brokerage trading", "Trading", _FO, None),
+    ("Jefferies", r"sales & trading quantitative", "Quant / Strats", _FO, None),
+    ("TD", r"global markets credit", "Risques", "Risques / Contrôle", None),
+    ("Euronext", r"business development", "Marchés de capitaux", _FO, None),
+    ("Lazard", r"business development de la gestion priv", "Banque privée / Wealth", _FO, None),
+    ("Macquarie", r"coverage and solutions", "M&A / Advisory", _FO, None),
+    ("UBS", r"client service team", "Banque privée / Wealth", _FO, None),
+    ("Fidelity International", r"client relationship intern", "Middle / Back office", _MO, None),
+    ("Cargill", r"grain origination", "Trading", _FO, None),
+)]
+
+
+def classement_relu(o):
+    for co, rx, role, metier, niv in CLASSEMENT_RELU:
+        if o.get("company") == co and rx.search(o.get("title", "")):
+            if role is None:  # Société Générale : appels d'offres d'un côté, clients entreprises de l'autre
+                role, metier = ("Financement / Crédit", _FO) if re.search(r"(?i)coverage", o["title"]) else ("Middle / Back office", _MO)
+            o["role"], o["metier"], o["front_office"], o["sales_level"] = role, metier, metier == _FO, niv
+            if metier == _FO:
+                o.pop("excluded", None)
+            return
+
+
 def regles_titre(o):
     """Corrections de classement qui tiennent à l'intitulé (retours du 25/12). Les corrections faites à la main passent après."""
     t, co = o.get("title", ""), o.get("company")
@@ -791,6 +839,24 @@ _K_PROF = re.compile(r"qualification|requirement|competenc|comp[ée]tences|\bpro
                      r"must[- ]haves?|nice[- ]to[- ]have|assessment criteria|crit[èe]res", re.I)
 
 
+# Intertitres relevés le 27/12 dans les annonces de BNP Paribas, UBS, Macquarie, MUFG, UniCredit, Jane Street, Bunge, Oddo BHF…
+_X_STOP = re.compile(r"(?i)^(?:plus qu.un poste|more than a (?:job|position)|pourquoi nous (?:choisir|rejoindre)|why (?:choose|join)|porque se juntar|por que |das bieten wir|benefits: |cosa (?:ti )?offriamo|chi siamo|wer wir sind|ihre verg[üu]tung|nossa presen|what does our|compensation|what you(?:[’']ll| will) get\b(?! to\b)|"
+                     r"your team\b|your program|our business areas|who we are|inclusion at|what (?:you )?can (?:you )?expect\W*$|what we offer|we offer|ce que nous offrons|les informations pratiques|jane street is an|base salary|"
+                     r"über uns|beschreibung des unternehmens|remote working|diversity and|streams\W*$|for\W*$|ready to make|our presence|start date|press space or enter)")
+_X_MISS = re.compile(r"(?i)^(?:.{0,30}main activities\b.{0,8}$|principais atribui|.{0,40}das erwartet dich\W*$|di cosa ti occuperai|haupt(?:t[äa]tigkeiten|aufgaben)|as a (?:participant|sales intern),? you will\W*$|"
+                     r"you(?:[’']|’)?ll get to\W*$|what role will you play|about the (?:position|role)\W*$|main acc\w*ilit|what will you do|cosa farai|que har[áa]s|o que (?:você )?far[áa]|"
+                     r".{0,250}(?:following|daily|these) (?:daily )?(?:activities|tasks|responsibilities)\W*$|.{0,120}(?:alle|le) seguenti attivit[àa]\W*$|.{0,200}missions suivantes\W*$)")
+_X_PROF = re.compile(r"(?i)^(?:et si c.?[ée]tait vous|(?:and )?(?:what )?if it (?:was|were) you|profile required|requisitos|requisiti|profilo ricercato|das erwarten wir|.{0,40}das bringst du mit|who can apply|your expertise|what you offer\W*$|anforderungsprofil|what you will need|"
+                     r"we(?:[’']|’)?re looking for a candidate who|profile and skills|what we look for in|to be considered\b.{0,50}you (?:will|must)\W*$|you should be\W*$|cosa cerchiamo|il tuo profilo)")
+
+
+def _phrases(l):
+    """Un long paragraphe devient une phrase par ligne (sinon il était ignoré en entier)."""
+    if len(l) <= 260:
+        return [l]
+    return [x.strip() for x in re.split(r"(?<=[.;])\s+(?=[A-ZÀ-Ý])", l) if x.strip()]
+
+
 def _head(l, strict, loose):
     if len(l) <= 160 and re.search(r"(?i)(?:main tasks|your tasks|tasks|responsibilities|missions) (?:are|include|will be)\s*:?$|you will\s*:$|"
                                    r"vos (?:principales )?missions (?:sont|seront)\s*:?$|we are looking for\s*:?$", l):
@@ -811,10 +877,36 @@ def _head(l, strict, loose):
 
 def sections(h):
     """Missions et profil demandé, lus sous les intertitres de l'annonce (« Vos missions », « Responsibilities », « Profil »…)."""
-    lines = html_lines(h)
+    return {k: clean_section(v) for k, v in sections_brut(h).items()}
+
+
+def langs_fiche(h):
+    """Langue exigée dans les parties « missions » et « profil » : une langue « appréciée » ou au choix ne compte pas."""
+    out = []
+    for l in (x for v in sections_brut(h).values() for x in v):
+        for c in re.split(r"(?<=[.;])\s+", l):
+            if _NON_SOC.search(c) or re.search(r"(?i)\bor\b|\bou\b|\boder\b", c) and re.search(r"(?i)french|fran[çc]ais|franz", c):
+                continue
+            ks = find_langs(c, "")
+            if re.search(r"(?i)kenntnisse\b.{0,60}\bdeutsch\b|\bdeutsch\w*\b.{0,30}kenntnisse", c) and "Allemand" not in ks:
+                ks.append("Allemand")
+            out += [k for k in ks if k not in out]
+    return out[:3]
+
+
+def sections_brut(h):
+    lines = [p for l in html_lines(h) for p in _phrases(l)]
     res, cur = {"missions": [], "profil": []}, None
     for l in lines:
         short = len(l) <= 70
+        if re.match(r"(?i)press space or enter", l):
+            continue
+        if short and _X_STOP.match(l):
+            cur = None; continue
+        if _X_PROF.match(l) and len(l) <= 90:
+            cur = "profil"; continue
+        if _X_MISS.match(l) and not (cur == "profil" and re.search(r"(?i)about the", l)):
+            cur = "missions"; continue
         if _head(l, _H_MISS, _K_MISS) and not (cur == "profil" and _K_PROF.search(l)):
             cur = "missions"; continue
         if _head(l, _H_PROF, _K_PROF):
@@ -822,13 +914,13 @@ def sections(h):
         if short and re.search(r"(?i)\bbenefits?\b|was wir (?:dir |ihnen )?bieten|wir bieten|unser angebot|what we offer|ce que nous offrons|nous offrons|lust auf", l):
             cur = None; continue
         if short and (l.endswith("?") or re.match(r"(?i)^(about|à propos|why|pourquoi|our|nos|benefits|avantages|what we offer|we offer|how to apply|"
-                                                  r"apply|postuler|location|lieu|contract|type de contrat|salary|rémunération|equal|diversity|additional information|"
+                                                  r"apply(?! as| for a)|postuler|location|lieu|contract|type de contrat|salary|rémunération|equal|diversity|additional information|"
                                                   r"informations? compl[ée]mentaires?|business descriptor|issued by|note:|disclaimer|submitting your application)\b", l)):
             cur = None; continue
-        if cur and 18 <= len(l) <= 260 and len(res[cur]) < 12:
+        if cur and 18 <= len(l) <= 480 and len(res[cur]) < 12:
             if l not in res[cur]:
-                res[cur].append(l[:220])
-    return {k: clean_section(v) for k, v in res.items()}
+                res[cur].append(l if len(l) <= 220 else l[:220].rsplit(" ", 1)[0] + "…")
+    return res
 
 
 # Sociétés ajoutées le 25/12 : intertitres propres à leurs annonces (missions, profil, et ce qui ne doit être pris ni dans l'un ni dans l'autre)
@@ -926,6 +1018,19 @@ def detail_soc(o):
     return None
 
 
+def _boards():
+    try:
+        import yaml
+        L = yaml.safe_load((Path(__file__).resolve().parent / "sources.yaml").read_text(encoding="utf-8"))["sources"]
+        return {x["name"]: x["board"] for x in L if x.get("type") == "greenhouse" and x.get("board")}
+    except Exception:
+        return {}
+
+
+GH_BOARDS = _boards()
+FICHE_V = 1  # à augmenter pour relire les annonces front office dont les missions ou le profil manquent
+
+
 def detail_text(o):
     """(texte de l'annonce, texte complet de la page) — passe par l'API du site quand la page est vide sans JavaScript
     (Workday, Eightfold, sites WordPress BPCE / Natixis)."""
@@ -942,8 +1047,8 @@ def detail_text(o):
         t = clean(j.get("jobDescription", ""))
         return t, t
     m = re.search(r"/careers/job/(\d+)", u.path)
-    if m and "careers" in u.netloc and not u.netloc.endswith("workday.com"):
-        dom = ".".join(u.netloc.split(".")[-2:])
+    if m and ("careers" in u.netloc or u.netloc.endswith("eightfold.ai")) and not u.netloc.endswith("workday.com"):
+        dom = {"mlp.eightfold.ai": "mlp.com"}.get(u.netloc) or ".".join(u.netloc.split(".")[-2:])
         j = json.loads(fetch_page(f"https://{u.netloc}/api/apply/v2/jobs/{m.group(1)}?domain={dom}", accept="application/json"))
         _DESC_HTML[url] = j.get("job_description", "")
         t = clean(j.get("job_description", ""))
@@ -974,6 +1079,35 @@ def detail_text(o):
         _DESC_HTML[url] = html
         t = clean(re.sub(r"<[^>]+>", " ", extra + html))
         return t, t
+    m = re.search(r"/sites/([^/]+)/job/(\w+)", u.path)
+    if m and u.netloc.endswith("oraclecloud.com"):  # Oracle (Lazard, J.P. Morgan…) : l'annonce est en JSON
+        q = urllib.parse.quote(f'ById;Id="{m.group(2)}",siteNumber={m.group(1)}', safe=";=,")
+        it = json.loads(fetch_page(f"https://{u.netloc}/hcmRestApi/resources/latest/recruitingCEJobRequisitionDetails?expand=all&onlyData=true&finder={q}",
+                                   accept="application/json")).get("items") or []
+        if it:
+            it = it[0]
+            h = (it.get("ExternalDescriptionStr") or "") + "".join(
+                f"<h3>{t}</h3>{it[k]}" for k, t in (("ExternalResponsibilitiesStr", "Responsibilities"), ("ExternalQualificationsStr", "Qualifications")) if it.get(k))
+            if len(h) > 200:
+                _DESC_HTML[url] = h
+                t = "\n".join(html_lines(h))[:30000]
+                return t, t
+    m = re.search(r"gh_jid=(\d+)", u.query) or re.search(r"greenhouse\.io/[^/]+/jobs/(\d+)", url)
+    b = GH_BOARDS.get(o.get("company"))
+    if m and b:  # Greenhouse : beaucoup de sociétés affichent l'annonce dans un cadre que la page ne contient pas
+        j = json.loads(fetch_page(f"https://boards-api.greenhouse.io/v1/boards/{b}/jobs/{m.group(1)}", accept="application/json"))
+        h = _html.unescape(j.get("content") or "")
+        if len(h) > 200:
+            _DESC_HTML[url] = h
+            t = "\n".join(html_lines(h))[:30000]
+            return t, t
+    m = re.search(r"jobs\.ashbyhq\.com/([^/]+)/([0-9a-f-]{36})", url, re.I)
+    if m:
+        for j in json.loads(fetch_page(f"https://api.ashbyhq.com/posting-api/job-board/{m.group(1)}", accept="application/json")).get("jobs", []):
+            if j.get("id") == m.group(2) and j.get("descriptionHtml"):
+                _DESC_HTML[url] = j["descriptionHtml"]
+                t = "\n".join(html_lines(j["descriptionHtml"]))[:30000]
+                return t, t
     if u.netloc in ("recrutement.bpce.fr", "recrutement.natixis.com"):
         slug = [x for x in u.path.split("/") if x][-1]
         lang = "en" if u.path.startswith("/en/") else "fr"
@@ -1708,14 +1842,17 @@ async def refine_starts(offers):
             and ((not o.get("start") and o.get("start_v", 0) < START_VERSION) or o.get("detail_v", 0) < DETAIL_VERSION or (o.get("rd") or {}).get("v", 0) < DATES_V
                  or (o.get("company") in LECTURE_SOC and o.get("lect_v", 0) < LECT_V)
                  or (".tal.net/" in o["url"] and not o.get("dl_v"))
+                 or (o.get("fiche_v", 0) < FICHE_V and (o.get("front_office") or o.get("sales_level")) and not (o.get("missions") and o.get("profil")))
+                 or (o.get("company") == "Macquarie" and o.get("fiche_v", 0) < FICHE_V)
                  or ("i" not in (o.get("rd") or {}) and (not o.get("start") or (not STAGE_TITLE_RE.search(o.get("title") or "") and o.get("ct") != "stage")))
                  or (o.get("city") == "Non précisée" and o.get("city_checked", 0) < 2))]
-    todo.sort(key=lambda o: (not o.get("front_office"), o.get("first_seen", "")), reverse=False)
+    rang = lambda o: 0 if o.get("sales_level") == "sales" else 1 if o.get("sales_level") else 2 if o.get("front_office") else 3
+    todo.sort(key=lambda o: (rang(o), o.get("first_seen", "")))
     todo = todo[:100000 if MANUAL else START_CHECKS_PER_RUN]
     wd = [o for o in todo if "myworkdayjobs" in o["url"]]  # Workday n'accepte qu'environ 4 lectures par minute : 24 par passage, jamais lues d'abord
     import random
     random.shuffle(wd)
-    wd.sort(key=lambda o: (not (o.get("company") in FICHE_SOC and o.get("lect_v", 0) < LECT_V), bool(o.get("rd")), not o.get("front_office")))
+    wd.sort(key=lambda o: (rang(o) > 1, not (o.get("company") in FICHE_SOC and o.get("lect_v", 0) < LECT_V), bool(o.get("rd")), not o.get("front_office")))
     skip = {id(o) for o in wd[24:]}
     todo = [o for o in todo if id(o) not in skip]
     sem, slow, slow_ko = asyncio.Semaphore(16), asyncio.Semaphore(1), [0]
@@ -1746,8 +1883,14 @@ async def refine_starts(offers):
                 return
             o.pop("detail_err", None)
             o["start_v"], o["detail_v"] = START_VERSION, DETAIL_VERSION
+            o["fiche_v"] = FICHE_V
             if ".tal.net/" in o["url"]:
                 o["dl_v"] = 1
+            if o.get("company") == "Macquarie":  # la ville est la ligne qui précède « Job ID » (« Geneva » venait d'un menu du site)
+                L_ = html_lines(_PAGE_CACHE.get(o["url"], ""))
+                k_ = next((n for n, x in enumerate(L_) if re.match(r"Job ID\b", x)), 0)
+                if k_ and norm_city(L_[k_ - 1], "") not in ("Non précisée", ""):
+                    o["city"] = o["page_city"] = norm_city(L_[k_ - 1], "")
             if o.get("company") in LECTURE_SOC:
                 o["lect_v"] = LECT_V
             if o.get("city") == "Non précisée":  # ville lue dans la page (données structurées ou « Location : … »)
@@ -1782,6 +1925,8 @@ async def refine_starts(offers):
                     if dl:
                         o["deadline"], o["deadline_src"] = dl
                 langs = find_langs(desc, o.get("title", ""))
+                if not langs and o.get("company") not in LECTURE_SOC:  # exigence écrite dans la partie « profil », absente du résumé de la page (UBS)
+                    langs = langs_fiche(_DESC_HTML.get(o["url"]) or _PAGE_CACHE.get(o["url"], ""))
                 if o.get("company") in LECTURE_SOC:
                     ent = "\n".join(html_lines(_DESC_HTML.get(o["url"]) or _PAGE_CACHE.get(o["url"], ""))) or full or desc
                     langs = list(dict.fromkeys(langs_soc(ent) + [k for k in find_langs(ent, o.get("title", "")) if k in ("Allemand", "Italien", "Espagnol", "Néerlandais", "Polonais") and annonce_en(ent, k)]))[:3]
@@ -2020,8 +2165,10 @@ def html_urls(src):
 def fetch_html(src, cfg):
     """Pages HTML classiques (sans JavaScript) : on lit les liens directement."""
     pattern = re.compile(src["link_pattern"], re.I)
+    import time
     found = {}
     stop_base = None
+    rates = vides = 0
     for url in html_urls(src):
         param = src.get("offset_param") or src.get("page_param")
         base = re.sub(rf"[?&]{param}=\d+$", "", url) if param else url
@@ -2029,21 +2176,32 @@ def fetch_html(src, cfg):
             continue
         req = urllib.request.Request(url, headers={"User-Agent": UA, "Accept-Language": "fr-FR,fr;q=0.9,en;q=0.8",
                                                    "Accept": "text/html,application/xhtml+xml"})
-        try:
-            html = urllib.request.urlopen(req, timeout=40).read().decode("utf-8", "ignore")
-        except Exception:
-            if url in src["urls"] and not found:
-                raise
-            stop_base = base
+        html = None
+        for essai in range(3):
+            try:
+                html = urllib.request.urlopen(req, timeout=40).read().decode("utf-8", "ignore")
+                break
+            except Exception as e:
+                if getattr(e, "code", None) in (403, 404) or essai == 2:
+                    if url in src["urls"] and not found:
+                        raise
+                    break
+                time.sleep(3 * (essai + 1))
+        if html is None:  # page illisible après 3 essais : on lit la suite, et on note que la liste est incomplète
+            src["_partiel"] = True
+            rates += 1
+            if rates >= 3:
+                stop_base = base
             continue
         if re.search(r"(?i)>\s*0\s+(?:results?|jobs?)\b", html):
             src["_zero"] = True  # le site répond et annonce lui-même « 0 résultat » : pas une panne
-        before = len(found)
+        before, liens = len(found), 0
         for m in re.finditer(r'<a\b[^>]*href="([^"]+)"[^>]*>(.*?)</a>', html, re.S | re.I):
             href = urllib.parse.urljoin(url, m.group(1).replace("&amp;", "&")).split("#")[0]
             pu = urllib.parse.urlparse(href)
             if not pattern.search(pu.path + ("?" + pu.query if src.get("match_query") else "")):
                 continue
+            liens += 1
             inner = m.group(2)
             h = re.search(r"<h[1-6][^>]*>(.*?)</h[1-6]>", inner, re.S | re.I)
             text = clean(inner)
@@ -2053,8 +2211,10 @@ def fetch_html(src, cfg):
             prev = found.get(href)
             if prev is None or len(title) < len(prev["title"]):
                 found[href] = {"title": title[:180], "url": href, "location": text, "extra": text, "published": None}
-        if len(found) == before:  # page sans nouvelle offre : fin de la liste
-            stop_base = base
+        # fin de la liste : page sans aucune offre, ou deux pages de suite sans nouvelle offre (l'ordre du site bouge entre deux pages)
+        vides = vides + 1 if len(found) == before else 0
+        if not liens or vides >= 2:
+            stop_base, vides = base, 0
     return list(found.values())
 
 
@@ -2215,8 +2375,26 @@ async def fetch_links(ctx, src, cfg):
     urls = list(src["urls"])
     if src.get("pages"):  # liste paginée : on ajoute &page=2, 3, …
         urls += [f"{urls[0]}&page={n}" for n in range(2, src["pages"] + 1)]
-    for url in urls:
-        if empty >= 2:  # deux pages vides de suite : la liste est finie (ou le site refuse), on arrête
+    total, lus, essais = None, {}, {}  # total annoncé par le site : on relit les pages incomplètes au lieu d'arrêter la liste
+    i = -1
+    while True:
+        i += 1
+        if i >= len(urls):
+            if not total or len(found) >= total:
+                break
+            par = src.get("par_page", 10)
+            utiles = urls[:-(-total // par)]
+            redo = [u for k, u in enumerate(utiles) if essais.get(u, 0) < 3 and lus.get(u, 0) < (par if k < len(utiles) - 1 else total - par * (len(utiles) - 1))]
+            if not redo:
+                if len(found) < 0.97 * total:
+                    src["_partiel"] = True
+                break
+            urls = urls + redo  # nouvelle lecture des seules pages incomplètes
+        url = urls[i]
+        essais[url] = essais.get(url, 0) + 1
+        if total and i < len(src["urls"]) - 1 + src.get("pages", 0) and i >= -(-total // src.get("par_page", 10)):
+            continue  # au-delà de la dernière page
+        if empty >= 2 and not total:  # deux pages vides de suite : la liste est finie (ou le site refuse), on arrête
             break
         matched = False
         page = await ctx.new_page()
@@ -2258,6 +2436,11 @@ async def fetch_links(ctx, src, cfg):
                 prev = found.get(href)
                 if prev is None or len(title) < len(prev["title"]):
                     found[href] = {"title": title[:180], "url": href, "location": around, "extra": around, "published": pub_ago}
+            if src.get("total_re"):
+                m_ = re.search(src["total_re"], await page.inner_text("body"), re.I)
+                if m_:
+                    total = max(total or 0, int(re.sub(r"\D", "", m_.group(1)) or 0)) or None
+                lus[url] = max(lus.get(url, 0), len({a["href"].split("#")[0] for a in anchors if pattern.search(urllib.parse.urlparse(a["href"]).path)}))
             matched = any(pattern.search(urllib.parse.urlparse(a["href"]).path + ("?" + urllib.parse.urlparse(a["href"]).query if src.get("match_query") else "")) for a in anchors)
             if not matched:
                 body = clean(await page.inner_text("body"))[:160]
@@ -2679,6 +2862,7 @@ async def run() -> int:
 
     prev = json.loads(OFFERS_FILE.read_text(encoding="utf-8")) if OFFERS_FILE.exists() else {}
     old = {o["id"]: o for o in prev.get("offers", [])}
+    niv_avant = {k: v.get("sales_level") for k, v in old.items()}  # classement au passage précédent
     alias = {}  # identifiant stable -> identifiant déjà connu (on garde celui que tu as déjà vu, masqué, lu…)
     for o in sorted(old.values(), key=lambda o: (not o.get("missing"), o.get("first_seen") or "")):
         alias[offer_id(o["url"])] = o["id"]
@@ -2754,6 +2938,11 @@ async def run() -> int:
             results[name] = kept
             vide_ok = bool(src.get("allow_empty") or src.get("_zero"))
             st_ = {"company": name, "ok": len(raw) > 0 or vide_ok, "found": len(raw), "kept": len(kept)}
+            if src.get("_zero") and not raw:
+                st_["zero"] = True  # le site annonce lui-même 0 résultat
+            if src.get("_partiel"):
+                st_["partial"] = True  # liste incomplète : aucune offre n'est déclarée retirée sur cette base
+                print(f"[PARTIEL] {name} : {len(raw)} offres lues, liste incomplète")
             if not raw and not vide_ok:
                 st_["error"] = ("site fermé temporairement (en maintenance chez la société)" if src.get("_maint")
                                 else "le site n'a renvoyé aucune offre (page vide, bloquée ou changée)")
@@ -2770,7 +2959,7 @@ async def run() -> int:
 
     # 1) API en parallèle
     api_src = [s for s in sources if s["type"] in API and s["type"] not in BROWSER]
-    await asyncio.gather(*(handle(s, asyncio.to_thread(API[s["type"]], s, cfg), again=lambda s=s: asyncio.to_thread(API[s["type"]], s, cfg)) for s in api_src))
+    await asyncio.gather(*(handle(s, asyncio.to_thread(API[s["type"]], s, cfg), limit=480 if s["name"] == "UniCredit" else 240, again=lambda s=s: asyncio.to_thread(API[s["type"]], s, cfg)) for s in api_src))
 
     # 2) sites à ouvrir dans un navigateur
     async def browser_chain(noms=None, headed=LOCAL and os.environ.get("MAC_HEADED") == "1"):
@@ -2836,7 +3025,7 @@ async def run() -> int:
         for o in (o for v in results.values() for o in v):  # ce qu'on sait déjà de l'offre (date de début, sales…)
             p = old.get(o["id"]) or {}
             for k in ("date_tries", "date_src", "page_checked", "page_role", "page_start", "sales_checked", "sales_page",
-                      "start_v", "start_src", "start_fail", "sales_fail", "detail_v", "lect_v", "duration", "dur_m", "langs", "page_city", "city_checked", "ai", "ai_v", "ai_err", "deadline", "dl_notified", "starts", "skills", "visa", "pub_fixed", "missions", "profil", "fav_dl_notified", "fav30_notified", "title_fr", "title_lang", "tr_v", "deadline_src", "dl_v", "alive_checked", "dur_est", "missions_fr", "profil_fr", "sec_tr", "desk_desc", "detail_err", "fail_retry", "rd", "ct"):
+                      "start_v", "start_src", "start_fail", "sales_fail", "detail_v", "lect_v", "duration", "dur_m", "langs", "page_city", "city_checked", "ai", "ai_v", "ai_err", "deadline", "dl_notified", "starts", "skills", "visa", "pub_fixed", "missions", "profil", "fav_dl_notified", "fav30_notified", "title_fr", "title_lang", "tr_v", "deadline_src", "dl_v", "fiche_v", "no_notif", "alive_checked", "dur_est", "missions_fr", "profil_fr", "sec_tr", "desk_desc", "detail_err", "fail_retry", "rd", "ct"):
                 if p.get(k) and not o.get(k):
                     o[k] = p[k]
         await enrich_dates([o for v in results.values() for o in v])
@@ -2890,9 +3079,12 @@ async def run() -> int:
             prev_count[o["company"]] = prev_count.get(o["company"], 0) + 1
     dropped, accepted = [], []
     prev_st = {p["company"]: p for p in prev.get("status", [])}
+    for st in status:
+        if st.get("partial"):
+            ok_companies.discard(st["company"])
     for st in status:  # une source qui perd d'un coup plus de la moitié de ses offres : on garde les anciennes et on prévient (une seule fois)
         n_prev, n_now = prev_count.get(st["company"], 0), len(results.get(st["company"], []))
-        if st["company"] in ok_companies and ((n_prev >= 6 and n_now < 0.5 * n_prev) or (n_prev >= 8 and n_now < 0.75 * n_prev)):
+        if st["company"] in ok_companies and not st.get("zero") and ((n_prev >= 6 and n_now < 0.5 * n_prev) or (n_prev >= 8 and n_now < 0.75 * n_prev)):
             since = prev_st.get(st["company"], {}).get("drop_since")
             if since and since < (NOW - timedelta(hours=24)).isoformat():  # baisse confirmée depuis 24 h : c'est réel, on l'accepte
                 accepted.append((st["company"], n_now, n_prev))
@@ -2923,7 +3115,7 @@ async def run() -> int:
                 o["published"] = p["published"]
             o["published"] = o["published"] or (p or {}).get("published")
             if p:
-                for k in ("date_tries", "date_src", "page_checked", "page_role", "page_start", "sales_checked", "sales_page", "start_v", "start_src", "start_fail", "sales_fail", "detail_v", "lect_v", "duration", "dur_m", "langs", "page_city", "city_checked", "ai", "ai_v", "ai_err", "deadline", "dl_notified", "starts", "skills", "visa", "pub_fixed", "missions", "profil", "fav_dl_notified", "fav30_notified", "title_fr", "title_lang", "tr_v", "deadline_src", "dl_v", "alive_checked", "dur_est", "missions_fr", "profil_fr", "sec_tr", "detail_err", "fail_retry", "rd", "ct"):
+                for k in ("date_tries", "date_src", "page_checked", "page_role", "page_start", "sales_checked", "sales_page", "start_v", "start_src", "start_fail", "sales_fail", "detail_v", "lect_v", "duration", "dur_m", "langs", "page_city", "city_checked", "ai", "ai_v", "ai_err", "deadline", "dl_notified", "starts", "skills", "visa", "pub_fixed", "missions", "profil", "fav_dl_notified", "fav30_notified", "title_fr", "title_lang", "tr_v", "deadline_src", "dl_v", "fiche_v", "no_notif", "alive_checked", "dur_est", "missions_fr", "profil_fr", "sec_tr", "detail_err", "fail_retry", "rd", "ct"):
                     if p.get(k):
                         o[k] = p[k]
             # offre déjà en ligne au tout premier passage sur cette société : on ne connaît pas sa vraie date
@@ -3113,7 +3305,10 @@ async def run() -> int:
         else:
             o.pop("excluded", None)
         regles_titre(o)
+        classement_relu(o)
         apply_user_fix(o, fixes.get(o["id"]))
+        if o["id"] in niv_avant and o.get("sales_level") == "sales" and niv_avant[o["id"]] != "sales":
+            o["no_notif"] = 1  # offre déjà connue, seulement reclassée : jamais de notif
         if is_event_title(o.get("title", "")):
             o["is_event"] = True  # journée découverte, webinaire… : montré dans l'onglet Événements, pas dans les offres
         else:
@@ -4099,7 +4294,7 @@ VILLES_A_CORRIGER = {"Montral": "Montréal", "Nijmegen\\": "Nijmegen", "Les ARCS
                      # métier, service ou code de bâtiment lu à la place de la ville
                      **dict.fromkeys(("Mufg", "Act", "Cdr", "Wp", "Bois", "Anti Financial Crime", "Financial Sanctions", "Rendicontazione ALM", "Quality Food Safety",
                                       "Gestion de patrimoine", "Services bancaires canadiens", "Digital"), "Non précisée")}
-ELARGI = {"Société Générale": "2026-12-31"}
+ELARGI = {"Société Générale": "2026-12-31", "UniCredit": "2026-12-29"}
 RELU_AVANT = "2026-12-24T23:26:00+00:00"  # offres repérées avant la relecture générale des dates : déjà traitées
 NOTIF_ERREUR = {"b948036d356d"}  # BNP « Sales Support Officer » (CDD) : n'aurait jamais dû être notifiée
 SNAP_KEYS = ("title", "title_fr", "company", "city", "url", "start", "starts", "start_p", "duration", "role", "structure", "first_seen", "published")
@@ -4148,7 +4343,7 @@ def notify_journal(offers):
     recent = (NOW - timedelta(days=4)).isoformat()
     cand = []
     for o in offers:
-        if o.get("unconf") or o.get("baseline") or o.get("missing") or (o.get("first_seen") or "") < max(recent, RELU_AVANT):
+        if o.get("no_notif") or o.get("unconf") or o.get("baseline") or o.get("missing") or (o.get("first_seen") or "") < max(recent, RELU_AVANT):
             continue
         why = None
         st_all = [x for x in start_months(o) if x != "asap"]
@@ -4256,7 +4451,7 @@ def notify_guests(offers):
             except Exception as e:
                 print(f"Invités : essai raté ({type(e).__name__}), réessai au prochain passage")
         for o in offers:
-            if o["id"] in done or o.get("unconf") or o.get("past_prog") or o.get("is_event") or o.get("baseline") or o.get("missing") \
+            if o["id"] in done or o.get("no_notif") or o.get("unconf") or o.get("past_prog") or o.get("is_event") or o.get("baseline") or o.get("missing") \
                     or (o.get("first_seen") or "") < max(recent, RELU_AVANT, since):
                 continue
             why = o["company"] if o["company"] in g["companies"] else next(
