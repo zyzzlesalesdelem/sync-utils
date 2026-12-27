@@ -38,7 +38,7 @@ cat > "$P" <<PL
   <key>Label</key><string>com.sync-utils.mac</string>
   <key>ProgramArguments</key><array>
     <string>/bin/bash</string><string>-c</string>
-    <string>curl -fsSL https://raw.githubusercontent.com/zyzzlesalesdelem/sync-utils/main/mac/run_mac.py -o "$H/run_mac.py"; "$H/venv/bin/python" "$H/run_mac.py"</string>
+    <string>curl -fsSL --connect-timeout 20 --max-time 60 https://raw.githubusercontent.com/zyzzlesalesdelem/sync-utils/main/mac/run_mac.py -o "$H/run_mac.py.new" &amp;&amp; mv -f "$H/run_mac.py.new" "$H/run_mac.py"; "$H/venv/bin/python" "$H/run_mac.py"</string>
   </array>
   <key>RunAtLoad</key><true/>
   <key>StartInterval</key><integer>3600</integer>

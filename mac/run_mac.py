@@ -58,6 +58,10 @@ def tune_launchd():
     try:
         t = PLIST.read_text()
         new = re.sub(r"<key>StartInterval</key>\s*<integer>\d+</integer>", f"<key>StartInterval</key><integer>{EVERY}</integer>", t)
+        # téléchargement du robot : limité à 60 s (sans limite, une coupure au moment de la mise en veille le bloquait pour toujours,
+        # et macOS ne relance pas une tâche encore en cours) ; le fichier n'est remplacé que s'il est arrivé entier
+        new = re.sub(r'curl -fsSL (https://\S+/run_mac\.py) -o "([^"]+/run_mac\.py)";',
+                     r'curl -fsSL --connect-timeout 20 --max-time 60 \1 -o "\2.new" &amp;&amp; mv -f "\2.new" "\2";', new)
         real = loaded_interval()
         if new == t and real in (None, EVERY):
             return False
