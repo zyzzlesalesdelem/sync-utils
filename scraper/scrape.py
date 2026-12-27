@@ -477,7 +477,7 @@ def nettoie_fiches(offers):
             o.pop("langs")  # annonce relue le 27/12 : l'espagnol, l'italien, l'allemand… y sont « a plus »
         lignes = [c for l in (o.get("profil") or []) + (o.get("missions") or []) for c in re.split(r"(?<=[.;])\s+", l) if not _NON_SOC.search(c)]
         if not o.get("langs"):
-            out = []
+            out = [k for k, rx in _LANGS.items() if re.search(rf"(?i)\b(?:{rx})[- ]speak(?:er|ing)\b", o.get("title") or "")]
             for l in lignes:
                 if re.search(r"(?i)\bor\b|\bou\b|\boder\b", l) and re.search(r"(?i)french|fran[çc]ais|franz", l):
                     continue
@@ -968,6 +968,8 @@ def langs_fiche(h):
 
 
 def sections_brut(h):
+    # un mot en gras au milieu d'une puce ne coupe pas la phrase (« Vous maîtrisez <strong>l'allemand</strong> »)
+    h = re.sub(r"(?is)<li\b[^>]*>.*?</li>", lambda m: re.sub(r"(?i)</?(?:strong|b)\b[^>]*>", "", m.group(0)), h or "")
     lines = [p for l in html_lines(h) for p in _phrases(l)]
     res, cur = {"missions": [], "profil": []}, None
     for l in lines:
@@ -1101,7 +1103,7 @@ def _boards():
 
 
 GH_BOARDS = _boards()
-FICHE_V = 3  # à augmenter pour relire les annonces front office (3 : conditions d'études et de langue gardées)
+FICHE_V = 4  # à augmenter pour relire les annonces front office (3 : conditions d'études et de langue gardées)
 
 
 def detail_text(o):
@@ -1873,6 +1875,9 @@ def start_months(o):
     return [x for x in (o.get("start_m") or o.get("starts") or [o.get("start")]) if x]
 
 
+NIV_AVANT = {}  # classement sales au passage précédent : les annonces sales sont relues d'abord
+
+
 async def refine_starts(offers):
     """Relit l'annonce (via l'API du site si besoin) des offres sans date de début, pour l'afficher sur les cartes."""
     for o in offers:  # durée écrite dans le titre (« Stage 6 mois ») : sans ouvrir la page
@@ -1927,7 +1932,8 @@ async def refine_starts(offers):
                  or (o.get("fiche_v", 0) < FICHE_V and (o.get("front_office") or o.get("sales_level")))
                  or ("i" not in (o.get("rd") or {}) and (not o.get("start") or (not STAGE_TITLE_RE.search(o.get("title") or "") and o.get("ct") != "stage")))
                  or (o.get("city") == "Non précisée" and o.get("city_checked", 0) < 2))]
-    rang = lambda o: 0 if o.get("sales_level") == "sales" else 1 if o.get("sales_level") else 2 if o.get("front_office") else 3
+    niv = lambda o: o.get("sales_level") or NIV_AVANT.get(o["id"])
+    rang = lambda o: 0 if niv(o) == "sales" else 1 if niv(o) else 2 if o.get("front_office") else 3
     todo.sort(key=lambda o: (rang(o), o.get("first_seen", "")))
     todo = todo[:700 if MANUAL else START_CHECKS_PER_RUN]
     wd = [o for o in todo if "myworkdayjobs" in o["url"]]  # Workday n'accepte qu'environ 4 lectures par minute : 24 par passage, jamais lues d'abord
@@ -2951,6 +2957,7 @@ async def run() -> int:
     prev = json.loads(OFFERS_FILE.read_text(encoding="utf-8")) if OFFERS_FILE.exists() else {}
     old = {o["id"]: o for o in prev.get("offers", [])}
     niv_avant = {k: v.get("sales_level") for k, v in old.items()}  # classement au passage précédent
+    NIV_AVANT.update(niv_avant)
     alias = {}  # identifiant stable -> identifiant déjà connu (on garde celui que tu as déjà vu, masqué, lu…)
     for o in sorted(old.values(), key=lambda o: (not o.get("missing"), o.get("first_seen") or "")):
         alias[offer_id(o["url"])] = o["id"]
