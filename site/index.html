@@ -693,7 +693,8 @@ function fdate(iso){return iso?new Date(iso).toLocaleDateString('fr-FR',{day:'nu
 function pub(o){return o.published||(o.baseline?null:o.first_seen)}
 function age(o){const p=pub(o);return p?Date.now()-new Date(p):Infinity}
 function isNew(o){return age(o)<2*DAY&&!readSet.has(o.id)&&!isGone(o)}  // une offre ouverte n'est plus « nouvelle »
-function isGone(o){return (o.missing||0)>=2}  // absente 2 relevés de suite ET page vérifiée par le robot
+function isGone(o){return (o.missing||0)>=2||!!o.closed}
+function finTxt(o){return o.closed&&(o.missing||0)<2?'Offre fermée':'Plus en ligne'}  // absente 2 relevés de suite ET page vérifiée par le robot
 function when(o){return o.published?pubText(o):'date de publication inconnue'}
 // Publication (date donnée par la banque) et repérage (passage du robot) : deux informations distinctes.
 function pubText(o){if(!o.published)return 'Publication : date inconnue';if(o.pub30)return'Publiée il y a 30 j ou plus';const m=(Date.now()-new Date(o.published))/6e4,d=Math.floor(m/1440);
@@ -788,7 +789,7 @@ function pubCell(o){const d=dlLeft(o),lim=d!==null&&d>=0?`<small class="${d<=7?'
 function cardHtml(o,x={}){const st=apps[o.id]&&apps[o.id].st;return `<article class="card ${selected===o.id?'active':''} ${readSet.has(o.id)?'read':''}" data-id="${o.id}"${x.close?' data-close':''}>
       ${logo(o.company)}
       <div class="c-main" style="min-width:0"><div class="ti">${esc(o.title_fr||o.title)}</div>
-        <div class="co"><span>${esc(o.company)}</span>${o.city?`<span class="cy">${esc(o.city)}</span>`:''}${isNew(o)?'<span class="nw">Nouveau</span>':''}${isGone(o)?'<span class="gn" title="Absente du site de la société au dernier passage du robot">Plus en ligne</span>':''}${pastStart(o)?'<span>Début passé</span>':''}${st?`<span style="color:${STATUS_COL[st]||'var(--text2)'};font-weight:600">${esc(st)}</span>`:''}</div>${x.note||''}</div>
+        <div class="co"><span>${esc(o.company)}</span>${o.city?`<span class="cy">${esc(o.city)}</span>`:''}${isNew(o)?'<span class="nw">Nouveau</span>':''}${isGone(o)?'<span class="gn" title="Absente du site de la société, ou date limite passée">${finTxt(o)}</span>':''}${pastStart(o)?'<span>Début passé</span>':''}${st?`<span style="color:${STATUS_COL[st]||'var(--text2)'};font-weight:600">${esc(st)}</span>`:''}</div>${x.note||''}</div>
       <div class="cell city">${esc(o.city||'')}</div>
       <div class="cell start">${esc(startShort(o))||'<i>'+esc(anDebut(o)||'non précisé')+'</i>'}</div>
       <div class="cell dur">${o.duration?esc(o.duration):'<i title="Durée non précisée dans l’annonce">—</i>'}</div>
@@ -860,7 +861,7 @@ function showDetail(id,open=true){
   $('detail').innerHTML=`
     <div class="d-top"><button class="btn close-d" data-closedetail>← Retour</button><span></span><button class="linkb" data-copylink="${esc(o.id)}">Copier le lien</button></div>
     <div class="d-head">${logo(o.company)}<div style="min-width:0"><div class="co"><span class="cn">${esc(o.company)}</span>${o.city?`<span class="sep"></span><span class="loc"><svg class="ico"><use href="#i-pin"/></svg>${esc(o.city)}</span>`:''}</div><div class="d-title">${esc(o.title_fr||o.title)}</div>${o.title_fr?`<div class="orig">Titre d’origine (${esc(LANG_NAMES[o.title_lang]||'')}) : ${esc(o.title)}</div>`:''}</div></div>
-    <div class="d-tags">${fixT[o.id]?'<span class="tag me" title="Tes corrections passent avant celles du robot">Corrigée par toi</span>':''}${isGone(o)?'<span class="tag gone">Plus en ligne</span>':''}${o.role&&o.role!=='Autre'?`<span class="tag g">${esc(o.role)}</span>`:''}${o.division&&o.division!==o.role?`<span class="tag">${esc(o.division)}</span>`:''}<span class="tag">${esc(o.programme)}</span>${o.year?`<span class="tag">${esc(o.year)}</span>`:''}${o.structure?`<span class="tag">${esc(o.structure)}</span>`:''}</div>
+    <div class="d-tags">${fixT[o.id]?'<span class="tag me" title="Tes corrections passent avant celles du robot">Corrigée par toi</span>':''}${isGone(o)?'<span class="tag gone">${finTxt(o)}</span>':''}${o.role&&o.role!=='Autre'?`<span class="tag g">${esc(o.role)}</span>`:''}${o.division&&o.division!==o.role?`<span class="tag">${esc(o.division)}</span>`:''}<span class="tag">${esc(o.programme)}</span>${o.year?`<span class="tag">${esc(o.year)}</span>`:''}${o.structure?`<span class="tag">${esc(o.structure)}</span>`:''}</div>
     <div class="d-cta">
       <a class="btn primary" href="${esc(o.url)}" target="_blank" rel="noopener">Voir l’offre<svg class="ico"><use href="#i-arrow"/></svg></a>
       ${o.title_fr||(langOf(o)!=='fr'&&langOf(o)!=='en')?`<a class="btn" href="${esc(trUrl(o.url))}" target="_blank" rel="noopener" title="Page officielle traduite par Google Traduction. Si elle ne s’affiche pas, utilise « Voir l’offre ».">Voir l’annonce traduite</a>`:''}
@@ -946,7 +947,7 @@ function notifBadge(){const c=notifRows().filter(r=>!notifSeen(r.n)).length;$('a
 function renderNotifs(){const R=notifRows();
   $('notifList').innerHTML=R.length?R.map(({n,o,live,past})=>{const note=`<div class="nwhen">${n.old?'Notif envoyée avant le 22 décembre':'Notif du '+esc(notifWhen(n).toLocaleDateString('fr-FR',{weekday:'short',day:'numeric',month:'long'})+' à '+notifWhen(n).toLocaleTimeString('fr-FR',{hour:'2-digit',minute:'2-digit'}))}${n.why?' · '+esc(n.why):''}</div>`;
     if(live)return cardHtml(o,{close:true,note});
-    return`<article class="card read gonec">${logo(o.company)}<div class="c-main" style="min-width:0"><div class="ti">${esc(o.title_fr||o.title)}</div><div class="co"><span>${esc(o.company)}</span>${o.city?`<span class="cy">${esc(o.city)}</span>`:''}<span class="gn">${past?(o.unconf?'Pas confirmé comme stage':'Programme passé'):'Plus en ligne'}</span></div>${note}</div>
+    return`<article class="card read gonec">${logo(o.company)}<div class="c-main" style="min-width:0"><div class="ti">${esc(o.title_fr||o.title)}</div><div class="co"><span>${esc(o.company)}</span>${o.city?`<span class="cy">${esc(o.city)}</span>`:''}<span class="gn">${past?(o.unconf?'Pas confirmé comme stage':o.closed?'Offre fermée':o.dup_of?'Copie d’une même annonce':'Programme passé'):'Plus en ligne'}</span></div>${note}</div>
       <div class="cell city">${esc(o.city||'')}</div><div class="cell start">${esc(startShort(o))||'<i>'+esc(anDebut(o)||'non précisé')+'</i>'}</div><div class="cell dur">${o.duration?esc(o.duration):'<i>—</i>'}</div><div class="cell pub"></div>
       <div class="rbtns"><a class="linkb" style="padding:0" href="${esc(o.url)}" target="_blank" rel="noopener">Lien</a></div></article>`}).join(''):'<p class="sub">'+(NOTIF?'Aucune notif pour l’instant.':'Historique indisponible : vérifie ta connexion.')+'</p>'}
 function openAlerts(){renderNotifs();$('mAlerts').classList.add('open');loadNotifs().then(()=>{renderNotifs();const t=(NOTIF||[]).reduce((m,n)=>n.t>m?n.t:m,'');if(t&&t>(store.get('alSeen','')||'')){store.set('alSeen',t);syncSoon()}notifBadge()})}
@@ -1235,12 +1236,14 @@ function liMsg(o){const d=(o.desks||[])[0];const intro=store.get('liIntro','')||
   return `${intro} Je vais postuler au stage « ${o.title.slice(0,70)} » chez ${o.company}${o.city&&!/Non précisée|Plusieurs/.test(o.city)?' à '+o.city:''}. Auriez-vous 10 minutes pour me parler de votre équipe${d?' '+d:''} ? Merci beaucoup${sign?', '+sign:''}`}
 // ===== Offres écartées
 function renderDisc(){
-  const hid=D.offers.filter(o=>isHid(o)),exc=D.offers.filter(o=>o.excluded&&!o.front_office),past=(D.discarded||[]).filter(o=>!o.unconf),unc=(D.discarded||[]).filter(o=>o.unconf);
+  const hid=D.offers.filter(o=>isHid(o)),exc=D.offers.filter(o=>o.excluded&&!o.front_office),past=(D.discarded||[]).filter(o=>!o.unconf&&!o.closed&&!o.dup_of),ferm=(D.discarded||[]).filter(o=>o.closed&&!o.unconf),dup=(D.discarded||[]).filter(o=>o.dup_of&&!o.closed&&!o.unconf),unc=(D.discarded||[]).filter(o=>o.unconf);
   const row=(o,why,btn)=>`<tr><td><a data-id="${o.id}" data-close><b>${esc(o.title)}</b></a><br><small>${esc(o.company)}${o.city?' · '+esc(o.city):''}</small></td><td><span class="tag">${esc(why)}</span></td><td style="white-space:nowrap">${btn}</td></tr>`;
   const tbl=(t,l,f)=>`<div class="d-sec">${t} <span>${l.length}</span></div>${l.length?`<table class="apptbl"><tbody>${l.slice(0,300).map(f).join('')}</tbody></table>`:'<p class="sub">Aucune.</p>'}`;
   $('discBody').innerHTML=tbl('Masquées par toi',hid,o=>row(o,'Masquée',`<button class="btn" data-unhide="${o.id}">Remettre</button>`))
    +(GUEST?'':tbl('Écartées du front office par le robot',exc,o=>row(o,o.excluded,GUEST?'':`<button class="btn" data-refo="${o.id}">Remettre en front office</button>`))
    +tbl('Programmes d’une année passée (fermés)',past,o=>row(o,'Programme passé',`<a class="btn" href="${esc(o.url)}" target="_blank" rel="noopener">Lien</a>`))
+   +tbl('Offres fermées (date limite passée)',ferm,o=>row(o,o.deadline&&o.deadline<new Date().toISOString().slice(0,10)?'Fermée le '+fd(o.deadline):'Retirée par la société',`<a class="btn" href="${esc(o.url)}" target="_blank" rel="noopener">Lien</a>`))
+   +tbl('Copies exactes d’une même annonce',dup,o=>row(o,'Déjà dans la liste',`<a class="btn" href="${esc(o.url)}" target="_blank" rel="noopener">Lien</a>`))
    +tbl('Pas confirmées comme stage',unc,o=>row(o,'Pas un stage',`<a class="btn" href="${esc(o.url)}" target="_blank" rel="noopener">Lien</a>`)))}
 document.addEventListener('click',e=>{const u=e.target.closest('[data-unhide]');if(u){setHidden(u.dataset.unhide,false);render();renderDisc();return}
   const f=e.target.closest('[data-refo]');if(f){const id=f.dataset.refo;fixT[id]={...(fixT[id]||{}),fo:true,t:Date.now()};store.set('fixT',fixT);applyFixes();syncSoon();syncTracked();render();renderDisc();toast('Remise en front office')}});
@@ -1283,9 +1286,10 @@ function renderEvents(){const E=(EV&&EV.events)||[],seen=store.get('evSeenT','')
   const clos=e=>!!(e.deadline&&e.deadline<today),evs=l.filter(e=>e.kind!=='ouverture').sort((a,b)=>clos(a)-clos(b)),opens=l.filter(e=>e.kind==='ouverture');
   $('evBody').innerHTML=(evs.length?evs.map(e=>evCard(e,seen,today)).join(''):'<p class="sub">Aucun événement à venir avec ces filtres.</p>')
   +(opens.length?`<div class="d-sec">Ouvertures de candidatures</div>`+opens.map(e=>evCard(e,seen,today)).join(''):'')
-  +`<div class="d-sec">Pages événements officielles</div><p class="evp">${((EV&&EV.pages)||[]).map(p=>`<a href="${esc(p.url)}" target="_blank" rel="noopener">${esc(p.company)} ↗</a>${p.ok?'':'<small>(à consulter directement)</small>'}`).join(' ')}</p>`}
+  +`<div class="d-sec">Pages événements officielles</div><p class="evp">${((EV&&EV.pages)||[]).map(p=>`<a href="${esc(p.url)}" target="_blank" rel="noopener">${esc(p.company)} ↗</a>${p.ok?'':/aucun événement/.test(p.error||'')?'<small>(rien d’annoncé en ce moment)</small>':'<small>(à consulter directement)</small>'}`).join(' ')}</p>`}
 function applyData(){
-  D.discarded=D.offers.filter(o=>o.past_prog||o.unconf);D.offers=D.offers.filter(o=>!o.past_prog&&!o.unconf&&!o.is_event);sigCount();applyFixes();
+  const suivi=o=>favs.has(o.id)||!!apps[o.id],range=o=>o.past_prog||o.unconf||((o.closed||o.dup_of)&&!suivi(o));  // une offre suivie reste visible : « Offre fermée »
+  D.discarded=D.offers.filter(range);D.offers=D.offers.filter(o=>!range(o)&&!o.is_event);sigCount();applyFixes();
   for(const k in META)delete META[k];
   D.status.forEach(s=>META[s.company]=s);
   $('maj').textContent=D.updated?'Mis à jour '+ago(D.updated):'—';$('maj').title=D.updated?new Date(D.updated).toLocaleString('fr-FR'):'';
