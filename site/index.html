@@ -676,6 +676,8 @@ const STATUS_COL={'À postuler':'#9aa3b2','Postulé':'#6ea8fe','Tests en ligne':
 function pastStart(o){const st=startMonths(o).filter(x=>x&&x!=='asap');return st.length>0&&st.every(x=>x<new Date().toISOString().slice(0,7))}
 function checkedLabel(o){const m=META[o.company];const t=m&&(m.via==='mac'&&m.checked||/^Mac :/.test(m.error||'')&&m.last_ok);if(!t)return '';const d=new Date(t),n=new Date();const hm=d.getHours()+' h '+String(d.getMinutes()).padStart(2,'0');const y=new Date(n);y.setDate(n.getDate()-1);
   const day=d.toDateString()===n.toDateString()?'':d.toDateString()===y.toDateString()?'hier ':'le '+d.toLocaleDateString('fr-FR',{day:'numeric',month:'short'})+' ';return 'Vérifié '+day+'à '+hm}
+// missions / profil : ce que dit l’annonce, sinon on le dit clairement (rien n’est inventé)
+function secBloc(t,l,o){l=l||[];const vide=o.fiche_v&&!o.detail_err?'Non précisé dans l’annonce.':'Annonce pas encore lue en entier : ouvre l’offre pour le détail.';return`<div class="d-sec">${t}</div>`+(l.length?`<ul class="sec-list">${l.map(x=>`<li>${esc(x)}</li>`).join('')}</ul>`:`<p style="color:var(--muted);margin:4px 0 0">${vide}</p>`)}
 // année écrite dans l’intitulé quand l’annonce ne donne pas de mois
 function anDebut(o){const y=[...new Set(String(o.title||'').match(/\b20[2-3]\d\b/g)||[])];return y.length===1&&+y[0]>=new Date().getFullYear()?y[0]+', mois à confirmer':''}
 function keylineLite(o){const st=starts(o);return`<span class="kl"><svg class="ico"><use href="#i-cal"/></svg>${st.length?startTexts(o).map(x=>esc(x)).join(' ou '):'<i>'+esc(anDebut(o)||'Début non précisé')+'</i>'}</span><span class="kl"><svg class="ico"><use href="#i-clock"/></svg>${o.duration?esc(o.duration):'<i>Durée non précisée</i>'}</span>`}
@@ -881,8 +883,8 @@ function showDetail(id,open=true){
       <div class="fact"><small>Profil attendu</small><div>${esc(o.ai.niveau||'—')}</div></div><div class="fact"><small>Vrai poste de sales</small><div>${o.ai.sales?'<span style="color:var(--green)">Oui</span>':'Non'}</div></div>`:''}
       <div class="fact w"><small>Durée de vie</small><div>${lifeInfo(o)}</div></div>
     </div>
-    ${(o.missions||[]).length?`<div class="d-sec">Missions</div><ul class="sec-list">${(o.missions_fr||o.missions).map(x=>`<li>${esc(x)}</li>`).join('')}</ul>`:''}
-    ${(o.profil||[]).length?`<div class="d-sec">Profil demandé</div><ul class="sec-list">${(o.profil_fr||o.profil).map(x=>`<li>${esc(x)}</li>`).join('')}</ul>`:''}
+    ${secBloc('Missions',o.missions_fr||o.missions,o)}
+    ${secBloc('Profil demandé',o.profil_fr||o.profil,o)}
     ${appBox(o.id)}
     <div class="d-sec">Réseau</div>
     <div class="d-links">
