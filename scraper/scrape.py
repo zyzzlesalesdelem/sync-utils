@@ -814,7 +814,7 @@ def html_lines(h):
     return out
 
 
-SEC_JUNK = re.compile(r"\{\{|your summer will be shaped|you(?:[’\']|’)?ll spend your days|working students, interns|requirements listed above|see above and/or contact|eeo policy|know your rights|\}\}|application limit|recommended jobs|application status|return to |close job|job share|apply now|sign in|"
+SEC_JUNK = re.compile(r"\{\{|^we look for .{0,40}candidates who\W*$|your summer will be shaped|you(?:[’\']|’)?ll spend your days|working students, interns|requirements listed above|see above and/or contact|eeo policy|know your rights|\}\}|application limit|recommended jobs|application status|return to |close job|job share|apply now|sign in|"
                       r"cookie|privacy|share this|save job|back to (?:search|results)|view all jobs|similar jobs|log ?in|create (?:an )?alert", re.I)
 SEC_BLURB = re.compile(r"since (?:18|19|20)\d\d|known as|global leader|leading (?:global|international|provider|investment)|"
                        r"we(?:'re|’re| are) (?:looking|a |an |one|proud|committed|a global)|driven by|people worldwide|countries (?:around|across)|"
