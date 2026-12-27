@@ -676,10 +676,12 @@ const STATUS_COL={'À postuler':'#9aa3b2','Postulé':'#6ea8fe','Tests en ligne':
 function pastStart(o){const st=startMonths(o).filter(x=>x&&x!=='asap');return st.length>0&&st.every(x=>x<new Date().toISOString().slice(0,7))}
 function checkedLabel(o){const m=META[o.company];const t=m&&(m.via==='mac'&&m.checked||/^Mac :/.test(m.error||'')&&m.last_ok);if(!t)return '';const d=new Date(t),n=new Date();const hm=d.getHours()+' h '+String(d.getMinutes()).padStart(2,'0');const y=new Date(n);y.setDate(n.getDate()-1);
   const day=d.toDateString()===n.toDateString()?'':d.toDateString()===y.toDateString()?'hier ':'le '+d.toLocaleDateString('fr-FR',{day:'numeric',month:'short'})+' ';return 'Vérifié '+day+'à '+hm}
-function keylineLite(o){const st=starts(o);return`<span class="kl"><svg class="ico"><use href="#i-cal"/></svg>${st.length?startTexts(o).map(x=>esc(x)).join(' ou '):'<i>Début non précisé</i>'}</span><span class="kl"><svg class="ico"><use href="#i-clock"/></svg>${o.duration?esc(o.duration):'<i>Durée non précisée</i>'}</span>`}
+// année écrite dans l’intitulé quand l’annonce ne donne pas de mois
+function anDebut(o){const y=[...new Set(String(o.title||'').match(/\b20[2-3]\d\b/g)||[])];return y.length===1&&+y[0]>=new Date().getFullYear()?y[0]+', mois à confirmer':''}
+function keylineLite(o){const st=starts(o);return`<span class="kl"><svg class="ico"><use href="#i-cal"/></svg>${st.length?startTexts(o).map(x=>esc(x)).join(' ou '):'<i>'+esc(anDebut(o)||'Début non précisé')+'</i>'}</span><span class="kl"><svg class="ico"><use href="#i-clock"/></svg>${o.duration?esc(o.duration):'<i>Durée non précisée</i>'}</span>`}
 // une seule date sur la carte : la date limite si elle existe, sinon la publication (ou le repérage)
 function oneDate(o){const d=dlLeft(o);if(d!==null&&d>=0)return`<span class="pubd ${d<=7?'fresh':'week'}" title="Date limite de candidature">Limite ${fd(o.deadline)}${d<=7?' · J-'+d:''}</span>`;if(o.published)return`<span class="pubd ${pubClass(o)}" title="Date de publication par la société : ${esc(fdt(o.published))}">${pubFull(o)}</span>`;return`<span class="seen" title="Vue pour la première fois par le robot : ${esc(fdt(o.first_seen))}">${o.baseline?'Déjà en ligne au 1er passage':'Repérée '+ago(o.first_seen)}</span>`}
-function keyline(o){const st=starts(o);const a=[`<span class="kl"><svg class="ico"><use href="#i-cal"/></svg>${st.length?startTexts(o).map(x=>esc(x)).join(' ou '):'<i>Début non précisé</i>'}</span>`,`<span class="kl"><svg class="ico"><use href="#i-clock"/></svg>${o.duration?esc(o.duration):'<i>Durée non précisée</i>'}</span>`];if(pastStart(o))a.unshift('<span class="kl past">Début passé</span>');const ck=checkedLabel(o);if(ck)a.push(`<span class="kl" title="Ce site est lu par ton Mac : dernière lecture réussie"><i>${esc(ck)}</i></span>`);return a.join('')}
+function keyline(o){const st=starts(o);const a=[`<span class="kl"><svg class="ico"><use href="#i-cal"/></svg>${st.length?startTexts(o).map(x=>esc(x)).join(' ou '):'<i>'+esc(anDebut(o)||'Début non précisé')+'</i>'}</span>`,`<span class="kl"><svg class="ico"><use href="#i-clock"/></svg>${o.duration?esc(o.duration):'<i>Durée non précisée</i>'}</span>`];if(pastStart(o))a.unshift('<span class="kl past">Début passé</span>');const ck=checkedLabel(o);if(ck)a.push(`<span class="kl" title="Ce site est lu par ton Mac : dernière lecture réussie"><i>${esc(ck)}</i></span>`);return a.join('')}
 const FIELDS=['q','fCo','fMetier','fStruct','fRole','fLang','fDur','fStart','fCity','fDiv','fProg','fYear','fZone','fVisa','fDesk','fSort'];
 const TOGS=['tFO','tFav','tHid','tNew','tUnread','tSales','tNoLang','tStartNone'];
 
@@ -786,7 +788,7 @@ function cardHtml(o,x={}){const st=apps[o.id]&&apps[o.id].st;return `<article cl
       <div class="c-main" style="min-width:0"><div class="ti">${esc(o.title_fr||o.title)}</div>
         <div class="co"><span>${esc(o.company)}</span>${o.city?`<span class="cy">${esc(o.city)}</span>`:''}${isNew(o)?'<span class="nw">Nouveau</span>':''}${isGone(o)?'<span class="gn" title="Absente du site de la société au dernier passage du robot">Plus en ligne</span>':''}${pastStart(o)?'<span>Début passé</span>':''}${st?`<span style="color:${STATUS_COL[st]||'var(--text2)'};font-weight:600">${esc(st)}</span>`:''}</div>${x.note||''}</div>
       <div class="cell city">${esc(o.city||'')}</div>
-      <div class="cell start">${esc(startShort(o))||'<i>non précisé</i>'}</div>
+      <div class="cell start">${esc(startShort(o))||'<i>'+esc(anDebut(o)||'non précisé')+'</i>'}</div>
       <div class="cell dur">${o.duration?esc(o.duration):'<i title="Durée non précisée dans l’annonce">—</i>'}</div>
       <div class="cell pub">${pubCell(o)}</div>
       <div class="rbtns"><button class="hidebtn card-x" data-hide="${o.id}" title="${isHid(o)?'Remettre dans la liste':'Masquer cette offre (ne m’intéresse pas)'}">${isHid(o)?'↺':'✕'}</button>${star(favs.has(o.id),o.id)}</div></article>`}
@@ -943,7 +945,7 @@ function renderNotifs(){const R=notifRows();
   $('notifList').innerHTML=R.length?R.map(({n,o,live,past})=>{const note=`<div class="nwhen">${n.old?'Notif envoyée avant le 22 décembre':'Notif du '+esc(notifWhen(n).toLocaleDateString('fr-FR',{weekday:'short',day:'numeric',month:'long'})+' à '+notifWhen(n).toLocaleTimeString('fr-FR',{hour:'2-digit',minute:'2-digit'}))}${n.why?' · '+esc(n.why):''}</div>`;
     if(live)return cardHtml(o,{close:true,note});
     return`<article class="card read gonec">${logo(o.company)}<div class="c-main" style="min-width:0"><div class="ti">${esc(o.title_fr||o.title)}</div><div class="co"><span>${esc(o.company)}</span>${o.city?`<span class="cy">${esc(o.city)}</span>`:''}<span class="gn">${past?(o.unconf?'Pas confirmé comme stage':'Programme passé'):'Plus en ligne'}</span></div>${note}</div>
-      <div class="cell city">${esc(o.city||'')}</div><div class="cell start">${esc(startShort(o))||'<i>non précisé</i>'}</div><div class="cell dur">${o.duration?esc(o.duration):'<i>—</i>'}</div><div class="cell pub"></div>
+      <div class="cell city">${esc(o.city||'')}</div><div class="cell start">${esc(startShort(o))||'<i>'+esc(anDebut(o)||'non précisé')+'</i>'}</div><div class="cell dur">${o.duration?esc(o.duration):'<i>—</i>'}</div><div class="cell pub"></div>
       <div class="rbtns"><a class="linkb" style="padding:0" href="${esc(o.url)}" target="_blank" rel="noopener">Lien</a></div></article>`}).join(''):'<p class="sub">'+(NOTIF?'Aucune notif pour l’instant.':'Historique indisponible : vérifie ta connexion.')+'</p>'}
 function openAlerts(){renderNotifs();$('mAlerts').classList.add('open');loadNotifs().then(()=>{renderNotifs();const t=(NOTIF||[]).reduce((m,n)=>n.t>m?n.t:m,'');if(t&&t>(store.get('alSeen','')||'')){store.set('alSeen',t);syncSoon()}notifBadge()})}
 function renderAlerts(){if(typeof renderSync==='function')renderSync();
@@ -1074,7 +1076,9 @@ function renderHealth(){
   const h=[],now=Date.now();
   const br=D.status.filter(s=>s.broken);
   if(br.length)h.push(`<b>Problème :</b> plus aucune offre récupérée depuis plus de 2 jours chez ${br.map(s=>`<a href="${esc(s.careers||'#')}" target="_blank" rel="noopener" title="${esc(s.error||'0 offre trouvée')}">${esc(s.company)} ↗</a>`).join('')}— le site a sans doute changé, dis-le à Claude pour qu’il le répare.`);
-  if(D.mac_updated&&(now-new Date(D.mac_updated))/36e5>36)h.push(`<b>Robot du Mac :</b> il n’a rien envoyé depuis ${esc(ago(D.mac_updated))} (BNP, Rothschild, Morgan Stanley… ne sont plus à jour). Vérifie que ton Mac est allumé et pas en veille.`);
+  const pn=D.status.filter(s=>/en panne chez la société/.test(s.error||'')&&s.ko_since&&now-new Date(s.ko_since)>2*DAY);
+  if(pn.length)h.push(`<b>Site en panne chez la société :</b> ${pn.map(s=>`${esc(s.company)} depuis le ${esc(fdate(s.ko_since))}`).join(', ').replace(/\.$/,'')}. Les offres affichées datent d’avant ; la lecture reprendra toute seule.`);
+  if(D.mac_updated&&(now-new Date(D.mac_updated))/36e5>14){const nm=D.status.filter(s=>s.via==='mac').length;h.push(`<b>Robot du Mac :</b> rien reçu ${esc(ago(D.mac_updated).replace('il y a','depuis'))}. ${nm?nm+' sociétés':'Les sociétés'} lues par ton Mac (BNP, UBS, Rothschild…) ne sont plus à jour : allume-le et laisse-le connecté.`)}
   if(D.updated&&(now-new Date(D.updated))/36e5>3&&new Date().getHours()>=8&&new Date().getHours()<23)h.push(`<b>Robot GitHub :</b> pas de mise à jour depuis ${esc(ago(D.updated))}.`);
   $('health').innerHTML=h.join('<br>');
 }
