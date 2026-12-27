@@ -447,10 +447,12 @@ MANUAL = [
 VERIF = [
     ("tByXeK4dZJwh7lZ", "", {"profile_ok": False, "audience": "Diplômés entre janvier 2026 et juillet 2028, dans les bureaux de Hong Kong"}),
     ("DdjSN5vhipIKMX6DOSB80w", "", {"profile_ok": True, "audience": "Étudiants de toutes les filières", "deadline": "2027-03-21", "note": "En ligne, présentation en allemand."}),
-    ("em-lyon.com/fr/agenda/conference", "", {"profile_ok": True, "audience": "Ouvert sur inscription, sans condition écrite ; soirée surtout pensée pour les futurs candidats Executive MBA"}),
+    ("em-lyon.com/fr/agenda/conference", "", {"profile_ok": False, "pub": "candidats", "audience": "Ouvert sur inscription, sans condition écrite ; soirée surtout pensée pour les futurs candidats Executive MBA"}),
     ("jpmorganchase.com/careers/events", "", {"profile_ok": None, "audience": "Événement aux États-Unis ; la page ne dit pas qui peut s'inscrire"}),
     ("rotman-international-trading-competition", "", {"profile_ok": True, "deadline": "2027-01-17", "audience": "Étudiants de licence ou de master, une seule équipe de 4 à 6 par université",
      "note": "En équipe, avec l'école. De 2 000 à 2 400 $ CA par équipe, plus 13 % de taxe."}),
+    ("ulihinesstudentcompetition", "", {"profile_ok": None}),  # immobilier : ouvert, mais hors de son sujet
+    ("entreprises/recruter/evenements/forums", "Forum Paris", {"profile_ok": None}),  # profils tech et data
     ("retc.luiss.it", "", {"profile_ok": True, "audience": "Équipes d'écoles et d'universités européennes"}),
     ("research-challenge", "", {"profile_ok": False, "audience": "Équipes gagnantes des finales locales de cette année"}),
     ("mcgillinvestmentclub", "", {"profile_ok": False, "audience": "Étudiants undergraduate (licence / bachelor) du monde entier, équipes de 1 à 4", "date": "2027-03-27",
@@ -464,11 +466,11 @@ VERIF = [
      "audience": "1re année d'un cursus de 3 ans ou 2e année d'un cursus de 4 ans, diplôme en 2029"}),
     ("sustainableinvestingchallenge", "", {"profile_ok": True}),
     ("programs/launchpad", "", {"profile_ok": False}),
-    ("futurefocus-quants", "", {"profile_ok": True, "note": "Ouvert seulement si ton diplôme est prévu en 2029."}),
+    ("futurefocus-quants", "", {"profile_ok": None, "note": "Ouvert seulement si ton diplôme est prévu en 2029."}),
     ("imc/jobs/4787218101", "", {"profile_ok": None, "audience": "30 étudiants choisis par IMC ; la page ne donne pas d'autre critère"}),
     ("janestreet.com/join-jane-street/programs-and-events/bridge", "", {"profile_ok": None, "date": "2027-04-01", "end": "2027-04-03", "deadline": "2027-01-03",
      "audience": "1re et 2e année d'université, diplôme en 2029", "note": "Deux parcours à Londres, dont Institutional Sales and Trading. Voyage et logement payés. « 1re et 2e année » vise en principe la licence : à demander à Jane Street."}),
-    ("point72/jobs/8974521002", "", {"profile_ok": True, "audience": "Diplôme prévu entre décembre 2028 et juillet 2029", "note": "Ouvert seulement si ton diplôme tombe dans cette période. S'inscrire ne garantit pas d'être invité."}),
+    ("point72/jobs/8974521002", "", {"profile_ok": None, "audience": "Diplôme prévu entre décembre 2028 et juillet 2029", "note": "Ouvert seulement si ton diplôme tombe dans cette période. S'inscrire ne garantit pas d'être invité."}),
     ("ga2027-uk-global-advisory-womens-horizon", "", {"deadline": "2026-11-01"}),
 ]
 

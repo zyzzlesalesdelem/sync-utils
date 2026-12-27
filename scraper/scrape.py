@@ -109,7 +109,7 @@ ROLES_RE = [(n, re.compile(rx, re.I)) for n, rx in ROLES]
 EVENT_RE = re.compile(r"insight (?:day|days|week|evening|event|programme|program|series)|spring (?:week|insight)|discovery (?:day|days|program(?:me)?|event)|"
                       r"open (?:day|house)|journ[ée]e (?:d[ée]couverte|portes ouvertes)|webinar|webinaire|\bforum\b|info(?:rmation)? session|"
                       r"masterclass|career (?:catalyst|connects?|insights?)|early insights?|possibilities (?:series|summit)|opportunity summit|"
-                      r"\bbootcamp\b|women in finance day|meet [a-z]+ (?:day|event)|recruitment event|networking event|coffee chat", re.I)
+                      r"\bbootcamp\b|women in finance day|meet [a-z]+ (?:day|event)|recruitment event|networking (?:event|night|evening)|campus event|coffee chat", re.I)
 EVENT_JOB_RE = re.compile(r"\b(?:associate|analyst|manager|officer|coordinator|specialist|engineer|developer|assistant|administrator|"
                           r"executive|director|lead|stagiaire|intern(?!ship insight))\b(?!.*\b(?:insight|discovery|spring week|open day)\b)", re.I)
 
@@ -423,6 +423,12 @@ def regles_titre(o):
         o["sales_level"] = None
     if re.search(r"(?i)depositar[íi]a|d[ée]positaire|depositary", t):
         poser("Middle / Back office", "Middle / Back office")
+    if co == "TotalEnergies Trading":
+        for rx, role, metier in ((r"digital|innovation|\bdata\b", "Tech / Data", "Tech / Data"), (r"regulatory|reporting", "Finance / Contrôle", "Risques / Contrôle"),
+                                 (r"trade support|middle office|back office", "Middle / Back office", "Middle / Back office"), (r"coordinator|engagement", "Autre", "Autre")):
+            if re.search(rx, t, re.I):
+                poser(role, metier)
+                break
     if co == "PJT Partners" and re.search(r"(?i)camberview", t):
         poser("M&A / Advisory", "Front office")
         o["sales_level"] = None
@@ -521,6 +527,7 @@ def classify(title: str, extra: str, location: str) -> dict:
             "front_office": fo, "metier": metier, "role": role or "Autre", "start": start, "ls": ls or None}
 
 
+PORTAIL_RE = re.compile(r"applicant portal|executive referrals?|talent (?:community|network|pool)$", re.I)  # portails de candidature, pas des offres
 PUPIL_RE = re.compile(r"sch[üu]ler|stage d.observation|stage de (?:3e|troisi[èe]me|seconde)|coll[ée]gien|lyc[ée]en", re.I)
 
 
@@ -1580,7 +1587,7 @@ def fix_roles(offers):
                 if o.get("ai"):
                     o["ai"]["sales"] = False
             fixed += 1
-    offers[:] = [o for o in offers if not PUPIL_RE.search(o.get("title", ""))]
+    offers[:] = [o for o in offers if not PUPIL_RE.search(o.get("title", "")) and not PORTAIL_RE.search(o.get("title", ""))]
     if fixed:
         print(f"Postes corrigés : {fixed}")
 
@@ -1700,6 +1707,7 @@ async def refine_starts(offers):
     todo = [o for o in offers if not o.get("missing") and o.get("start_fail", 0) < 3
             and ((not o.get("start") and o.get("start_v", 0) < START_VERSION) or o.get("detail_v", 0) < DETAIL_VERSION or (o.get("rd") or {}).get("v", 0) < DATES_V
                  or (o.get("company") in LECTURE_SOC and o.get("lect_v", 0) < LECT_V)
+                 or (".tal.net/" in o["url"] and not o.get("dl_v"))
                  or ("i" not in (o.get("rd") or {}) and (not o.get("start") or (not STAGE_TITLE_RE.search(o.get("title") or "") and o.get("ct") != "stage")))
                  or (o.get("city") == "Non précisée" and o.get("city_checked", 0) < 2))]
     todo.sort(key=lambda o: (not o.get("front_office"), o.get("first_seen", "")), reverse=False)
@@ -1738,6 +1746,8 @@ async def refine_starts(offers):
                 return
             o.pop("detail_err", None)
             o["start_v"], o["detail_v"] = START_VERSION, DETAIL_VERSION
+            if ".tal.net/" in o["url"]:
+                o["dl_v"] = 1
             if o.get("company") in LECTURE_SOC:
                 o["lect_v"] = LECT_V
             if o.get("city") == "Non précisée":  # ville lue dans la page (données structurées ou « Location : … »)
@@ -1767,8 +1777,8 @@ async def refine_starts(offers):
                 o["rd"] = {"v": DATES_V, "s": st_, "d": list(read_duration(o.get("title", ""), desc_, full_, st_)),
                            "i": stage_text(f"{desc}\n{full_}", raw)}
                 found += bool(st_)
-                if not o.get("deadline"):
-                    dl = find_deadline(desc or "", full or "", _DESC_HTML.get(o["url"]) or _PAGE_CACHE.get(o["url"], ""))
+                if not o.get("deadline") or ".tal.net/" in o["url"]:
+                    dl = find_deadline(desc or "", full or "", (_PAGE_CACHE.get(o["url"], "") if ".tal.net/" in o["url"] else "") or _DESC_HTML.get(o["url"]) or _PAGE_CACHE.get(o["url"], ""))
                     if dl:
                         o["deadline"], o["deadline_src"] = dl
                 langs = find_langs(desc, o.get("title", ""))
@@ -2026,6 +2036,8 @@ def fetch_html(src, cfg):
                 raise
             stop_base = base
             continue
+        if re.search(r"(?i)>\s*0\s+(?:results?|jobs?)\b", html):
+            src["_zero"] = True  # le site répond et annonce lui-même « 0 résultat » : pas une panne
         before = len(found)
         for m in re.finditer(r'<a\b[^>]*href="([^"]+)"[^>]*>(.*?)</a>', html, re.S | re.I):
             href = urllib.parse.urljoin(url, m.group(1).replace("&amp;", "&")).split("#")[0]
@@ -2740,13 +2752,16 @@ async def run() -> int:
                              "published": r.get("published") or find_date(r.get("extra", "")), **c,
                              **({"pub30": True} if r.get("pub30") else {}), **({"pub_rel": True} if r.get("pub_rel") else {})})
             results[name] = kept
-            st_ = {"company": name, "ok": len(raw) > 0 or bool(src.get("allow_empty")), "found": len(raw), "kept": len(kept)}
-            if not raw and not src.get("allow_empty"):
+            vide_ok = bool(src.get("allow_empty") or src.get("_zero"))
+            st_ = {"company": name, "ok": len(raw) > 0 or vide_ok, "found": len(raw), "kept": len(kept)}
+            if not raw and not vide_ok:
                 st_["error"] = ("site fermé temporairement (en maintenance chez la société)" if src.get("_maint")
                                 else "le site n'a renvoyé aucune offre (page vide, bloquée ou changée)")
             status.append(st_)
             print(f"[OK]     {name:28} {len(raw):4} offres, {len(kept):3} stages  ({time.monotonic()-t1:.0f}s)")
         except Exception as e:
+            if src["type"] == "oracle_hcm" and getattr(e, "code", None) == 302:
+                e = RuntimeError("site en panne chez la société (page « Unplanned Outage » d'Oracle)")
             err = "trop long" if isinstance(e, asyncio.TimeoutError) else (str(e) or type(e).__name__)[:200]
             if user_back:
                 err = REPORTE
@@ -2821,7 +2836,7 @@ async def run() -> int:
         for o in (o for v in results.values() for o in v):  # ce qu'on sait déjà de l'offre (date de début, sales…)
             p = old.get(o["id"]) or {}
             for k in ("date_tries", "date_src", "page_checked", "page_role", "page_start", "sales_checked", "sales_page",
-                      "start_v", "start_src", "start_fail", "sales_fail", "detail_v", "lect_v", "duration", "dur_m", "langs", "page_city", "city_checked", "ai", "ai_v", "ai_err", "deadline", "dl_notified", "starts", "skills", "visa", "pub_fixed", "missions", "profil", "fav_dl_notified", "fav30_notified", "title_fr", "title_lang", "tr_v", "deadline_src", "alive_checked", "dur_est", "missions_fr", "profil_fr", "sec_tr", "desk_desc", "detail_err", "fail_retry", "rd", "ct"):
+                      "start_v", "start_src", "start_fail", "sales_fail", "detail_v", "lect_v", "duration", "dur_m", "langs", "page_city", "city_checked", "ai", "ai_v", "ai_err", "deadline", "dl_notified", "starts", "skills", "visa", "pub_fixed", "missions", "profil", "fav_dl_notified", "fav30_notified", "title_fr", "title_lang", "tr_v", "deadline_src", "dl_v", "alive_checked", "dur_est", "missions_fr", "profil_fr", "sec_tr", "desk_desc", "detail_err", "fail_retry", "rd", "ct"):
                 if p.get(k) and not o.get(k):
                     o[k] = p[k]
         await enrich_dates([o for v in results.values() for o in v])
@@ -2908,7 +2923,7 @@ async def run() -> int:
                 o["published"] = p["published"]
             o["published"] = o["published"] or (p or {}).get("published")
             if p:
-                for k in ("date_tries", "date_src", "page_checked", "page_role", "page_start", "sales_checked", "sales_page", "start_v", "start_src", "start_fail", "sales_fail", "detail_v", "lect_v", "duration", "dur_m", "langs", "page_city", "city_checked", "ai", "ai_v", "ai_err", "deadline", "dl_notified", "starts", "skills", "visa", "pub_fixed", "missions", "profil", "fav_dl_notified", "fav30_notified", "title_fr", "title_lang", "tr_v", "deadline_src", "alive_checked", "dur_est", "missions_fr", "profil_fr", "sec_tr", "detail_err", "fail_retry", "rd", "ct"):
+                for k in ("date_tries", "date_src", "page_checked", "page_role", "page_start", "sales_checked", "sales_page", "start_v", "start_src", "start_fail", "sales_fail", "detail_v", "lect_v", "duration", "dur_m", "langs", "page_city", "city_checked", "ai", "ai_v", "ai_err", "deadline", "dl_notified", "starts", "skills", "visa", "pub_fixed", "missions", "profil", "fav_dl_notified", "fav30_notified", "title_fr", "title_lang", "tr_v", "deadline_src", "dl_v", "alive_checked", "dur_est", "missions_fr", "profil_fr", "sec_tr", "detail_err", "fail_retry", "rd", "ct"):
                     if p.get(k):
                         o[k] = p[k]
             # offre déjà en ligne au tout premier passage sur cette société : on ne connaît pas sa vraie date
@@ -3277,9 +3292,29 @@ DEADLINE_TXT_RE = re.compile(_DL_KW + r"\W{0,25}?(?:le |on |the |am |il |el )?(?
 DEADLINE_TXT2_RE = re.compile(_DL_KW + r"\W{0,25}?(?:on |the )?(?:\w+day,? )?(" + _MONTHS_RX + r")\.?\s+(\d{1,2})(?:st|nd|rd|th)?,?\s+(20\d\d)", re.I)
 
 
+META_DL_RE = re.compile(r'<meta name="description" content="[^"]*?Application Deadline:\s*(\d{1,2})/(\d{1,2})/((?:20)?\d\d),?\s*(\d{1,2}:\d\d\s*(?:[AP]M)?)', re.I)
+
+
+def deadline_meta(html):
+    """Date limite cachée dans l'en-tête de la page (plateforme tal.net : Nomura, Evercore, Moelis…), jamais affichée au candidat.
+    « 07/01/2027, 23:55 » = jour/mois ; « 1/29/27, 9:00 AM » = format américain, mois/jour."""
+    m = META_DL_RE.search(html or "")
+    if not m:
+        return None
+    a, b, y = int(m.group(1)), int(m.group(2)), int(m.group(3))
+    us = bool(re.search(r"(?i)[ap]m", m.group(4)))
+    try:
+        return datetime(y if y > 99 else 2000 + y, a if us else b, b if us else a).strftime("%Y-%m-%d")
+    except ValueError:
+        return None
+
+
 def find_deadline(desc, full, html):
     """Date limite écrite dans l'annonce (chiffres ou en toutes lettres), sinon « validThrough » des données de la page
     quand elle est plausible (entre aujourd'hui et 5 mois). Renvoie (AAAA-MM-JJ, source) ou None."""
+    d = deadline_meta(html)
+    if d:
+        return d, "annonce"
     for txt in (desc, full):
         if not txt:
             continue
@@ -3359,7 +3394,7 @@ def track_health(status, prev_status, now):
             s.setdefault("ko_since", now)
         ref = s.get("ko_since")
         down_h = (NOW - datetime.fromisoformat(ref)).total_seconds() / 3600 if ref else 0
-        s["broken"] = bool(ref) and down_h >= BROKEN_AFTER_H and not re.search(r"fermé temporairement|fermé par la société", s.get("error") or "")
+        s["broken"] = bool(ref) and down_h >= BROKEN_AFTER_H and not re.search(r"fermé temporairement|fermé par la société|en panne chez la société", s.get("error") or "")
         if s["broken"] and not s.get("broken_notified"):
             s["broken_notified"] = now
             newly.append(s)
@@ -3433,7 +3468,7 @@ def fix_fr(t, cap=False):
         t = re.sub(rx, rep_, t)
     return t[:1].upper() + t[1:] if cap else t
 GLOSSARY_V = 3
-KEEP_TERMS = ["Transaction Banking", "Sales & Trading", "Sales and Trading", "Sales", "Trading", "Structuring", "Global Markets", "Fixed Income",
+KEEP_TERMS = ["Transaction Banking", "Private Equity", "Sales & Trading", "Sales and Trading", "Sales", "Trading", "Structuring", "Global Markets", "Fixed Income",
               "Private Wealth Management", "Wealth Management", "Asset Management", "Private Banking", "Investment Banking", "Corporate Finance",
               "Capital Markets", "Debt Capital Markets", "Equity Capital Markets", "M&A", "FX", "Rates", "Credit", "Commodities",
               "Treasury", "Risk Management", "Compliance", "Research", "Equity", "Equities", "Portfolio Management", "Client Solutions",
@@ -3465,17 +3500,25 @@ def mymemory(text, src):
     return out
 
 
-def tr_prepare(t):
+# Mots courants en anglais : gardés tels quels dans un titre, traduits quand ils sont en minuscules dans une phrase
+# (sinon « market research » devenait « marché research » et « support it » « soutenir it »)
+MOTS_COURANTS = {"Rates", "Credit", "Commodities", "Treasury", "Compliance", "Research", "Equity", "Equities", "Fund", "IT", "Data"}
+GLOSSAIRE_TITRES = {"Internship", "Interns", "Intern", "Derivatives"}
+
+
+def tr_prepare(t, phrase=False):
     work, keep = strip_gender(t), {}
     for i, term in enumerate(sorted(GLOSSARY, key=len, reverse=True)):  # glossaire d'abord (Equity Derivatives avant Derivatives)
+        if phrase and term in GLOSSAIRE_TITRES:
+            continue
         rx = re.compile(r"(?<![\w])" + re.escape(term) + r"(?![\w])", re.I)
         if rx.search(work):
             tok = f"QZ{chr(65 + i % 26)}{i}Q"
             keep[tok] = GLOSSARY[term]
             work = rx.sub(tok, work)
     for i, term in enumerate(sorted(KEEP_TERMS, key=len, reverse=True)):
-        rx = re.compile(r"(?<![\w])" + re.escape(term) + r"(?![\w])", re.I)
-        mm = rx.search(work)
+        rx = re.compile(r"(?<![\w])" + re.escape(term) + r"(?![\w])", 0 if phrase and term in MOTS_COURANTS else re.I)
+        mm = rx.search(work, 1 if phrase and term in MOTS_COURANTS else 0)  # en début de phrase, la majuscule ne veut rien dire
         if mm:
             tok = f"QX{chr(65 + i % 26)}{i}Q"
             keep[tok] = mm.group(0)
@@ -3522,12 +3565,28 @@ def translate_titles(offers, first=()):
     print(f"Titres traduits : {n} (reste {max(0, len(todo) - n)})")
 
 
+try:
+    TRADUCTIONS = json.loads((Path(__file__).resolve().parent / "traductions.json").read_text(encoding="utf-8"))
+except Exception:
+    TRADUCTIONS = {}
 FR_WORDS = re.compile(r"\b(?:le|la|les|des|du|vous|votre|vos|et|une|un|pour|dans|avec|au|aux|sur)\b", re.I)
+
+
+def ligne_fr(l):
+    """Ligne déjà en français, ou traduite et relue à la main (scraper/traductions.json) ; sinon None."""
+    if l in TRADUCTIONS:
+        return TRADUCTIONS[l]
+    return l if len(FR_WORDS.findall(l)) >= 2 or re.search(r"[éèàùç]", l) else None
 
 
 def translate_sections(offers, budget=160):
     """Missions et profil en français (une seule fois par texte, gardé ensuite) ; les offres sales d'abord."""
     todo = []
+    for o in offers:  # les traductions relues remplacent celles de la machine
+        for k in ("missions", "profil"):
+            src, fr = o.get(k) or [], o.get(k + "_fr") or []
+            if src and len(src) == len(fr) and any(l in TRADUCTIONS for l in src):
+                o[k + "_fr"] = [TRADUCTIONS.get(l, f) for l, f in zip(src, fr)]
     for o in offers:
         if o.get("missing"):
             continue
@@ -3545,14 +3604,15 @@ def translate_sections(offers, budget=160):
             lines = o.get(k) or []
             res = []
             for l in lines:
-                if len(FR_WORDS.findall(l)) >= 2 or re.search(r"[éèàùç]", l):
-                    res.append(l)  # déjà en français
+                deja = ligne_fr(l)
+                if deja is not None:
+                    res.append(deja)
                     continue
                 if used >= budget:
                     ok = False
                     break
                 try:
-                    w, keep = tr_prepare(l[:480])
+                    w, keep = tr_prepare(l[:480], phrase=True)
                     res.append(tr_finish(mymemory(w, o.get("title_lang") or "en"), keep))
                     used += 1
                 except Exception as e:
