@@ -439,12 +439,34 @@ CLASSEMENT_RELU = [(co, re.compile(rx, re.I), role, metier, niv) for co, rx, rol
     ("Jefferies", r"sales & trading quantitative", "Quant / Strats", _FO, None),
     ("TD", r"global markets credit", "Risques", "Risques / Contrôle", None),
     ("Euronext", r"business development", "Marchés de capitaux", _FO, None),
+    ("UniCredit", r"client relationship management|account master data", "Autre", "Autre", None),
     ("Lazard", r"business development de la gestion priv", "Banque privée / Wealth", _FO, None),
     ("Macquarie", r"coverage and solutions", "M&A / Advisory", _FO, None),
     ("UBS", r"client service team", "Banque privée / Wealth", _FO, None),
     ("Fidelity International", r"client relationship intern", "Middle / Back office", _MO, None),
     ("Cargill", r"grain origination", "Trading", _FO, None),
 )]
+
+
+def marque_fermees_et_copies(offers):
+    """« closed » : la date limite écrite dans l'annonce est passée, même si la page reste en ligne.
+    « dup_of » : copie exacte publiée deux fois par BNP Paribas (même adresse à un numéro près, même numéro d'annonce, même texte :
+    29 paires comparées le 27/12). Rien n'est supprimé : le site les range dans « Écartées », sauf si l'offre est suivie."""
+    today = NOW.strftime("%Y-%m-%d")
+    vues = {}
+    for o in sorted(offers, key=lambda o: (o.get("first_seen") or "", o["id"])):
+        o.pop("closed", None); o.pop("dup_of", None)
+        if o.get("missing"):
+            continue
+        if o.get("gone410") or (o.get("deadline") and o["deadline"] < today):
+            o["closed"] = True
+        if o.get("company") == "BNP Paribas":
+            cle = (o.get("title"), o.get("city"), re.sub(r"-\d+$", "", o["url"].rstrip("/").split("/")[-1]), json.dumps(o.get("missions")),
+                   json.dumps(o.get("profil")), o.get("start"), o.get("duration"), (o.get("published") or "")[:10])
+            if cle in vues:
+                o["dup_of"] = vues[cle]
+            else:
+                vues[cle] = o["id"]
 
 
 def classement_relu(o):
@@ -792,7 +814,7 @@ def html_lines(h):
     return out
 
 
-SEC_JUNK = re.compile(r"\{\{|\}\}|application limit|recommended jobs|application status|return to |close job|job share|apply now|sign in|"
+SEC_JUNK = re.compile(r"\{\{|your summer will be shaped|you(?:[’\']|’)?ll spend your days|working students, interns|requirements listed above|see above and/or contact|eeo policy|know your rights|\}\}|application limit|recommended jobs|application status|return to |close job|job share|apply now|sign in|"
                       r"cookie|privacy|share this|save job|back to (?:search|results)|view all jobs|similar jobs|log ?in|create (?:an )?alert", re.I)
 SEC_BLURB = re.compile(r"since (?:18|19|20)\d\d|known as|global leader|leading (?:global|international|provider|investment)|"
                        r"we(?:'re|’re| are) (?:looking|a |an |one|proud|committed|a global)|driven by|people worldwide|countries (?:around|across)|"
@@ -843,11 +865,11 @@ _K_PROF = re.compile(r"qualification|requirement|competenc|comp[ée]tences|\bpro
 _X_STOP = re.compile(r"(?i)^(?:plus qu.un poste|more than a (?:job|position)|pourquoi nous (?:choisir|rejoindre)|why (?:choose|join)|porque se juntar|por que |das bieten wir|benefits: |cosa (?:ti )?offriamo|chi siamo|wer wir sind|ihre verg[üu]tung|nossa presen|what does our|compensation|what you(?:[’']ll| will) get\b(?! to\b)|"
                      r"your team\b|your program|our business areas|who we are|inclusion at|what (?:you )?can (?:you )?expect\W*$|what we offer|we offer|ce que nous offrons|les informations pratiques|jane street is an|base salary|"
                      r"über uns|beschreibung des unternehmens|remote working|diversity and|streams\W*$|for\W*$|ready to make|our presence|start date|press space or enter)")
-_X_MISS = re.compile(r"(?i)^(?:.{0,30}main activities\b.{0,8}$|principais atribui|.{0,40}das erwartet dich\W*$|di cosa ti occuperai|haupt(?:t[äa]tigkeiten|aufgaben)|as a (?:participant|sales intern),? you will\W*$|"
+_X_MISS = re.compile(r"(?i)^(?:.{0,30}main activities\b.{0,8}$|principais atribui|.{0,40}das erwartet dich(?: bei uns)?\W*$|your day.to.day will include|di cosa ti occuperai|haupt(?:t[äa]tigkeiten|aufgaben)|as a (?:participant|sales intern),? you will\W*$|"
                      r"you(?:[’']|’)?ll get to\W*$|what role will you play|about the (?:position|role)\W*$|main acc\w*ilit|what will you do|cosa farai|que har[áa]s|o que (?:você )?far[áa]|"
                      r".{0,250}(?:following|daily|these) (?:daily )?(?:activities|tasks|responsibilities)\W*$|.{0,120}(?:alle|le) seguenti attivit[àa]\W*$|.{0,200}missions suivantes\W*$)")
 _X_PROF = re.compile(r"(?i)^(?:et si c.?[ée]tait vous|(?:and )?(?:what )?if it (?:was|were) you|profile required|requisitos|requisiti|profilo ricercato|das erwarten wir|.{0,40}das bringst du mit|who can apply|your expertise|what you offer\W*$|anforderungsprofil|what you will need|"
-                     r"we(?:[’']|’)?re looking for a candidate who|profile and skills|what we look for in|to be considered\b.{0,50}you (?:will|must)\W*$|you should be\W*$|cosa cerchiamo|il tuo profilo)")
+                     r"we(?:[’']|’)?re looking for a candidate who|profile and skills|what we look for in|.{0,40}candidates? (?:will have|must)\W*$|we(?:[’\']|’)?re looking for .{0,30}who are\W*$|to be considered\b.{0,50}you (?:will|must)\W*$|you should be\W*$|cosa cerchiamo|il tuo profilo)")
 
 
 def _phrases(l):
@@ -1028,7 +1050,7 @@ def _boards():
 
 
 GH_BOARDS = _boards()
-FICHE_V = 1  # à augmenter pour relire les annonces front office dont les missions ou le profil manquent
+FICHE_V = 2  # à augmenter pour relire les annonces front office dont les missions ou le profil manquent
 
 
 def detail_text(o):
@@ -1108,6 +1130,15 @@ def detail_text(o):
                 _DESC_HTML[url] = j["descriptionHtml"]
                 t = "\n".join(html_lines(j["descriptionHtml"]))[:30000]
                 return t, t
+    if u.netloc == "jobs.ubs.com":  # UBS : l'annonce est codée dans la page, rubrique par rubrique (« Your role », « Your expertise »…)
+        raw = _html.unescape(fetch_page(url))
+        dec = lambda x: json.loads('"' + x + '"')
+        h = "".join(f"<h3>{dec(a)}</h3><p>{dec(b)}</p>" for a, b in dict.fromkeys(
+            re.findall(r'"QuestionName":"((?:[^"\\]|\\.)*)","AnswerValue":"((?:[^"\\]|\\.)*)"', raw)) if len(b) > 1)
+        if len(h) > 600:
+            _DESC_HTML[url] = h
+            t = "\n".join(html_lines(h))[:30000]
+            return t, t
     if u.netloc in ("recrutement.bpce.fr", "recrutement.natixis.com"):
         slug = [x for x in u.path.split("/") if x][-1]
         lang = "en" if u.path.startswith("/en/") else "fr"
@@ -1879,6 +1910,8 @@ async def refine_starts(offers):
                     o["detail_err"] = "HTTPError HTTP Error 429: trop de lectures, réessai au prochain passage"
                     return
                 o["start_fail"] = o.get("start_fail", 0) + 1
+                if getattr(e, "code", None) == 410:  # « Gone » : la société a retiré l'annonce
+                    o["gone410"] = 1
                 o["detail_err"] = (type(e).__name__ + " " + str(e))[:140]  # cause gardée dans les données pour le diagnostic
                 return
             o.pop("detail_err", None)
@@ -3025,7 +3058,7 @@ async def run() -> int:
         for o in (o for v in results.values() for o in v):  # ce qu'on sait déjà de l'offre (date de début, sales…)
             p = old.get(o["id"]) or {}
             for k in ("date_tries", "date_src", "page_checked", "page_role", "page_start", "sales_checked", "sales_page",
-                      "start_v", "start_src", "start_fail", "sales_fail", "detail_v", "lect_v", "duration", "dur_m", "langs", "page_city", "city_checked", "ai", "ai_v", "ai_err", "deadline", "dl_notified", "starts", "skills", "visa", "pub_fixed", "missions", "profil", "fav_dl_notified", "fav30_notified", "title_fr", "title_lang", "tr_v", "deadline_src", "dl_v", "fiche_v", "no_notif", "alive_checked", "dur_est", "missions_fr", "profil_fr", "sec_tr", "desk_desc", "detail_err", "fail_retry", "rd", "ct"):
+                      "start_v", "start_src", "start_fail", "sales_fail", "detail_v", "lect_v", "duration", "dur_m", "langs", "page_city", "city_checked", "ai", "ai_v", "ai_err", "deadline", "dl_notified", "starts", "skills", "visa", "pub_fixed", "missions", "profil", "fav_dl_notified", "fav30_notified", "title_fr", "title_lang", "tr_v", "deadline_src", "dl_v", "fiche_v", "no_notif", "gone410", "alive_checked", "dur_est", "missions_fr", "profil_fr", "sec_tr", "desk_desc", "detail_err", "fail_retry", "rd", "ct"):
                 if p.get(k) and not o.get(k):
                     o[k] = p[k]
         await enrich_dates([o for v in results.values() for o in v])
@@ -3115,7 +3148,7 @@ async def run() -> int:
                 o["published"] = p["published"]
             o["published"] = o["published"] or (p or {}).get("published")
             if p:
-                for k in ("date_tries", "date_src", "page_checked", "page_role", "page_start", "sales_checked", "sales_page", "start_v", "start_src", "start_fail", "sales_fail", "detail_v", "lect_v", "duration", "dur_m", "langs", "page_city", "city_checked", "ai", "ai_v", "ai_err", "deadline", "dl_notified", "starts", "skills", "visa", "pub_fixed", "missions", "profil", "fav_dl_notified", "fav30_notified", "title_fr", "title_lang", "tr_v", "deadline_src", "dl_v", "fiche_v", "no_notif", "alive_checked", "dur_est", "missions_fr", "profil_fr", "sec_tr", "detail_err", "fail_retry", "rd", "ct"):
+                for k in ("date_tries", "date_src", "page_checked", "page_role", "page_start", "sales_checked", "sales_page", "start_v", "start_src", "start_fail", "sales_fail", "detail_v", "lect_v", "duration", "dur_m", "langs", "page_city", "city_checked", "ai", "ai_v", "ai_err", "deadline", "dl_notified", "starts", "skills", "visa", "pub_fixed", "missions", "profil", "fav_dl_notified", "fav30_notified", "title_fr", "title_lang", "tr_v", "deadline_src", "dl_v", "fiche_v", "no_notif", "gone410", "alive_checked", "dur_est", "missions_fr", "profil_fr", "sec_tr", "detail_err", "fail_retry", "rd", "ct"):
                     if p.get(k):
                         o[k] = p[k]
             # offre déjà en ligne au tout premier passage sur cette société : on ne connaît pas sa vraie date
@@ -3315,6 +3348,7 @@ async def run() -> int:
             o.pop("is_event", None)
         if o.get("published") and o.get("first_seen") and o["published"] > o["first_seen"] and not o.get("baseline"):
             o["published"] = o["first_seen"]  # une offre ne peut pas être publiée après qu'on l'a repérée
+    marque_fermees_et_copies(offers)
     offers.sort(key=lambda o: o.get("published") or "", reverse=True)
 
     if only:
@@ -4343,7 +4377,7 @@ def notify_journal(offers):
     recent = (NOW - timedelta(days=4)).isoformat()
     cand = []
     for o in offers:
-        if o.get("no_notif") or o.get("unconf") or o.get("baseline") or o.get("missing") or (o.get("first_seen") or "") < max(recent, RELU_AVANT):
+        if o.get("no_notif") or o.get("dup_of") or o.get("closed") or o.get("unconf") or o.get("baseline") or o.get("missing") or (o.get("first_seen") or "") < max(recent, RELU_AVANT):
             continue
         why = None
         st_all = [x for x in start_months(o) if x != "asap"]
@@ -4400,7 +4434,7 @@ ENTREPRISE = {"M&A / Advisory", "Financement / Crédit", "Private equity / Dette
 
 def write_home(offers, status):
     """site/accueil.json : les compteurs affichés sur la page d'entrée (stages ouverts par mois de début et par famille)."""
-    vis = [o for o in offers if not (o.get("unconf") or o.get("past_prog") or o.get("is_event") or o.get("missing"))]
+    vis = [o for o in offers if not (o.get("closed") or o.get("dup_of") or o.get("unconf") or o.get("past_prog") or o.get("is_event") or o.get("missing"))]
     fam = lambda o: 0 if o.get("role") in MARCHE else 1 if o.get("role") in ENTREPRISE else 2
     y, m, mois = NOW.year, NOW.month, {}
     for k in range(12):
@@ -4451,7 +4485,7 @@ def notify_guests(offers):
             except Exception as e:
                 print(f"Invités : essai raté ({type(e).__name__}), réessai au prochain passage")
         for o in offers:
-            if o["id"] in done or o.get("no_notif") or o.get("unconf") or o.get("past_prog") or o.get("is_event") or o.get("baseline") or o.get("missing") \
+            if o["id"] in done or o.get("no_notif") or o.get("dup_of") or o.get("closed") or o.get("unconf") or o.get("past_prog") or o.get("is_event") or o.get("baseline") or o.get("missing") \
                     or (o.get("first_seen") or "") < max(recent, RELU_AVANT, since):
                 continue
             why = o["company"] if o["company"] in g["companies"] else next(
