@@ -414,6 +414,8 @@ def lieu_sg(title, loc):
 _FO, _MO = "Front office", "Middle / Back office"
 CLASSEMENT_RELU = [(co, re.compile(rx, re.I), role, metier, niv) for co, rx, role, metier, niv in (
     ("UniCredit", r"equity & brokerage sales", "Sales", _FO, "sales"),
+    ("Deutsche Bank (étudiants)", r"fixed income & currencies", "Sales & Trading", _FO, "sales"),
+    ("Deutsche Bank (étudiants)", r"investment bank coverage", "M&A / Advisory", _FO, None),
     ("Deutsche Bank", r"international lending sales", "Sales", _FO, "sales"),
     ("BlackRock", r"sales (?:&|and) relationship management", "Sales", _FO, "sales"),
     ("Oddo BHF", r"advisory & sales", "Sales", _FO, "sales"),
@@ -446,6 +448,47 @@ CLASSEMENT_RELU = [(co, re.compile(rx, re.I), role, metier, niv) for co, rx, rol
     ("Fidelity International", r"client relationship intern", "Middle / Back office", _MO, None),
     ("Cargill", r"grain origination", "Trading", _FO, None),
 )]
+
+
+_MOT_LANGUE = {"Allemand": r"german|deutsch|allemand", "Italien": r"italian|italien", "Espagnol": r"spanish|espagnol|espa[ñn]ol", "Néerlandais": r"dutch|n[ée]erlandais"}
+_VILLE_LANGUE = {"Milan": "Italien", "Madrid": "Espagnol", "Francfort": "Allemand", "Munich": "Allemand", "Amsterdam": "Néerlandais"}
+
+
+def nettoie_fiches(offers):
+    """Sur les fiches déjà enregistrées : retire les phrases de présentation de la société et complète la langue exigée, écrite dans le profil."""
+    for o in offers:
+        cle = lambda: hashlib.sha1(json.dumps([o.get("missions") or [], o.get("profil") or [], GLOSSARY_V], ensure_ascii=False).encode()).hexdigest()[:10]
+        if any(SEC_JUNK.search(l) for k in ("missions", "profil") for l in o.get(k) or []):
+            sync = o.get("sec_tr") == cle()
+            for k in ("missions", "profil"):
+                src, fr = o.get(k) or [], o.get(k + "_fr") or []
+                ok = [i for i, l in enumerate(src) if not SEC_JUNK.search(l)]
+                if len(ok) == len(src):
+                    continue
+                o[k] = [src[i] for i in ok]
+                if len(fr) == len(src):
+                    o[k + "_fr"] = [fr[i] for i in ok]
+                for kk in (k, k + "_fr"):
+                    if not o.get(kk):
+                        o.pop(kk, None)
+            if sync:
+                o["sec_tr"] = cle()
+        if o.get("company") == "Jane Street" and o.get("langs") == ["Espagnol"]:
+            o.pop("langs")  # annonce relue le 27/12 : l'espagnol, l'italien, l'allemand… y sont « a plus »
+        lignes = [c for l in (o.get("profil") or []) + (o.get("missions") or []) for c in re.split(r"(?<=[.;])\s+", l) if not _NON_SOC.search(c)]
+        if not o.get("langs"):
+            out = []
+            for l in lignes:
+                if re.search(r"(?i)\bor\b|\bou\b|\boder\b", l) and re.search(r"(?i)french|fran[çc]ais|franz", l):
+                    continue
+                for k, rx in _MOT_LANGUE.items():
+                    if k not in out and re.search(rf"(?i)\b(?:{rx})\b.{{0,40}}\b(?:mandatory|required|essential)\b|\b(?:fluent|fluency|proficient)\b.{{0,40}}\b(?:{rx})\b", l):
+                        out.append(k)
+                k = _VILLE_LANGUE.get(o.get("city"))
+                if k and k not in out and re.search(r"(?i)\bfluen\w+\b.{0,30}\blocal language\b", l):
+                    out.append(k)
+            if out:
+                o["langs"] = out[:3]
 
 
 def marque_fermees_et_copies(offers):
@@ -814,7 +857,7 @@ def html_lines(h):
     return out
 
 
-SEC_JUNK = re.compile(r"\{\{|^we look for .{0,40}candidates who\W*$|your summer will be shaped|you(?:[’\']|’)?ll spend your days|working students, interns|requirements listed above|see above and/or contact|eeo policy|know your rights|\}\}|application limit|recommended jobs|application status|return to |close job|job share|apply now|sign in|"
+SEC_JUNK = re.compile(r"\{\{|^das deutsche bank praktikum|^ort: |^individuell planbar|we love hearing from anyone|^with [\d,]+ investment professionals|strives to provide outstanding|navigate an increasingly complex world|we can make a great impact for our client|involved in the following areas\W*$|^desirable qualities include\W*$|open to people with disabilities|will be responsible for the following activities\W*$|^we look for .{0,40}candidates who\W*$|your summer will be shaped|you(?:[’\']|’)?ll spend your days|working students, interns|requirements listed above|see above and/or contact|eeo policy|know your rights|\}\}|application limit|recommended jobs|application status|return to |close job|job share|apply now|sign in|"
                       r"cookie|privacy|share this|save job|back to (?:search|results)|view all jobs|similar jobs|log ?in|create (?:an )?alert", re.I)
 SEC_BLURB = re.compile(r"since (?:18|19|20)\d\d|known as|global leader|leading (?:global|international|provider|investment)|"
                        r"we(?:'re|’re| are) (?:looking|a |an |one|proud|committed|a global)|driven by|people worldwide|countries (?:around|across)|"
@@ -834,6 +877,12 @@ SEC_HEAD = re.compile(r"(?:overview|duration|responsibilities|competencies|requi
                       r"education|skills|experience|about you|programme|program)$", re.I)
 
 
+# condition d'études ou langue demandée : gardée même si la ligne est courte ou contient une date (« graduating in June 2028 », « Vous maîtrisez l'allemand »)
+SEC_COND = re.compile(r"(?i)\b(?:graduat(?:e|ing|ion)|penultimate|final[- ]year|pre-final|avant-derni[èe]re ann[ée]e|derni[èe]re ann[ée]e|ann[ée]e de c[ée]sure|gap year|c[ée]sure)\b|"
+                      r"\b(?:fluen\w+|proficien\w+|native|ma[îi]tris\w+|courant|parlez|command|kenntnisse|flie(?:ß|ss)end|verhandlungssicher\w*|spoken|written|langues?|languages?|anglais courant)\b.{0,60}"
+                      r"\b(?:english|anglais|englisch\w*|german|allemand|deutsch\w*|french|fran[çc]ais|italian|italien|spanish|espagnol|dutch|n[ée]erlandais|mandarin|cantonese|chinois|chinese|japanese|korean|portuguese|arabic)\b")
+
+
 def clean_section(lst):
     """Garde seulement les vraies tâches / critères (pas la présentation de la société, les intertitres, les dates, les menus).
     5 lignes au plus ; moins de 2 lignes fiables = rien."""
@@ -841,14 +890,16 @@ def clean_section(lst):
     for l in lst or []:
         l = re.sub(r"\s+", " ", l).strip(" •·-–—*▪●◦:;")
         words = l.split()
-        if len(l) < 20 or SEC_JUNK.search(l) or SEC_BLURB.search(l) or SEC_DATE.search(l) or re.search(r"(?i)\s(?:à|de|to|in|on|for|um|zu|les suivantes|following)$", l):
+        cond = SEC_COND.search(l) and not re.search(r"(?i)start dates?|date de d[ée]but|\bapply\b|graduate (?:program|scheme|role)", l)
+        if len(l) < (12 if cond else 20) or SEC_JUNK.search(l) or (not cond and (SEC_BLURB.search(l) or SEC_DATE.search(l))) or re.search(r"(?i)\s(?:à|de|to|in|on|for|um|zu|les suivantes|following)$", l):
             continue
         if len(words) <= 5 and not re.search(r"[.,;:!?]", l) and ((SEC_HEAD.search(l) and len(words) <= 3) or all(w[:1].isupper() for w in words if w.isalpha())):
             continue  # intertitre
         if l not in out:
             out.append(l)
-        if len(out) == 5:
-            break
+    while len(out) > 5:  # plus de 5 lignes : les conditions (études, langue) passent avant le reste, dans l'ordre de l'annonce
+        k = next((i for i in range(len(out) - 1, -1, -1) if not SEC_COND.search(out[i])), len(out) - 1)
+        out.pop(k)
     return out if len(out) >= 2 else []
 
 
@@ -865,10 +916,10 @@ _K_PROF = re.compile(r"qualification|requirement|competenc|comp[ée]tences|\bpro
 _X_STOP = re.compile(r"(?i)^(?:plus qu.un poste|more than a (?:job|position)|pourquoi nous (?:choisir|rejoindre)|why (?:choose|join)|porque se juntar|por que |das bieten wir|benefits: |cosa (?:ti )?offriamo|chi siamo|wer wir sind|ihre verg[üu]tung|nossa presen|what does our|compensation|what you(?:[’']ll| will) get\b(?! to\b)|"
                      r"your team\b|your program|our business areas|who we are|inclusion at|what (?:you )?can (?:you )?expect\W*$|what we offer|we offer|ce que nous offrons|les informations pratiques|jane street is an|base salary|"
                      r"über uns|beschreibung des unternehmens|remote working|diversity and|streams\W*$|for\W*$|ready to make|our presence|start date|press space or enter)")
-_X_MISS = re.compile(r"(?i)^(?:.{0,30}main activities\b.{0,8}$|principais atribui|.{0,40}das erwartet dich(?: bei uns)?\W*$|your day.to.day will include|di cosa ti occuperai|haupt(?:t[äa]tigkeiten|aufgaben)|as a (?:participant|sales intern),? you will\W*$|"
+_X_MISS = re.compile(r"(?i)^(?:.{0,30}main activities\b.{0,8}$|principais atribui|.{0,40}das erwartet dich(?: bei uns)?\W*$|deine? (?:bereichsspezifischen )?aufgaben\W*$|your day.to.day will include|di cosa ti occuperai|haupt(?:t[äa]tigkeiten|aufgaben)|as a (?:participant|sales intern),? you will\W*$|"
                      r"you(?:[’']|’)?ll get to\W*$|what role will you play|about the (?:position|role)\W*$|main acc\w*ilit|what will you do|cosa farai|que har[áa]s|o que (?:você )?far[áa]|"
                      r".{0,250}(?:following|daily|these) (?:daily )?(?:activities|tasks|responsibilities)\W*$|.{0,120}(?:alle|le) seguenti attivit[àa]\W*$|.{0,200}missions suivantes\W*$)")
-_X_PROF = re.compile(r"(?i)^(?:et si c.?[ée]tait vous|(?:and )?(?:what )?if it (?:was|were) you|profile required|requisitos|requisiti|profilo ricercato|das erwarten wir|.{0,40}das bringst du mit|who can apply|your expertise|what you offer\W*$|anforderungsprofil|what you will need|"
+_X_PROF = re.compile(r"(?i)^(?:deine qualifikationen\W*$|dein profil\W*$|et si c.?[ée]tait vous|(?:and )?(?:what )?if it (?:was|were) you|profile required|requisitos|requisiti|profilo ricercato|das erwarten wir|.{0,40}das bringst du mit|who can apply|your expertise|what you offer\W*$|anforderungsprofil|what you will need|"
                      r"we(?:[’']|’)?re looking for a candidate who|profile and skills|what we look for in|.{0,40}candidates? (?:will have|must)\W*$|we(?:[’\']|’)?re looking for .{0,30}who are\W*$|to be considered\b.{0,50}you (?:will|must)\W*$|you should be\W*$|cosa cerchiamo|il tuo profilo)")
 
 
@@ -1050,7 +1101,7 @@ def _boards():
 
 
 GH_BOARDS = _boards()
-FICHE_V = 2  # à augmenter pour relire les annonces front office dont les missions ou le profil manquent
+FICHE_V = 3  # à augmenter pour relire les annonces front office (3 : conditions d'études et de langue gardées)
 
 
 def detail_text(o):
@@ -1642,7 +1693,7 @@ _LANGS = {"Allemand": r"german|deutsch|allemand|tedesco|alem[áa]n", "Italien": 
           "Tchèque": r"czech|tchèque", "Turc": r"turkish|turc", "Grec": r"greek|grec", "Hongrois": r"hungarian|hongrois", "Roumain": r"romanian|roumain",
           "Hébreu": r"hebrew|hébreu", "Hindi": r"hindi"}
 _LVL = (r"fluent|fluency|fluently|proficien\w*|native|mother tongue|business[- ]level|working knowledge|excellent|strong|very good|good command|"
-        r"command of|ma[îi]trise|courant|bilingue|parfaite?|excellente?|bonne|niveau|C1|C2|sehr gute|gute|flie(?:ß|ss)end|verhandlungssicher|"
+        r"command of|ma[îi]tris(?:e[rz]?|ant)|parlez|courant|bilingue|parfaite?|excellente?|bonne|niveau|C1|C2|sehr gute|gute|flie(?:ß|ss)end|verhandlungssicher|"
         r"ottim[ao]|buon[ao]|dominio|nivel|perfect|full professional")
 _REQ = (r"required|is required|essential|mandatory|a must|must|needed|necessary|speaker|speaking|native|fluent|courant|exig[ée]e?|requise?|"
         r"obligatoire|indispensable|imp[ée]ratif|C1|C2|kenntnisse|flie(?:ß|ss)end|zwingend|erforderlich|richiest[ao]|imprescindible|obligatorio|"
@@ -1650,7 +1701,7 @@ _REQ = (r"required|is required|essential|mandatory|a must|must|needed|necessary|
 _NOTMKT = (r"(?!\W+(?:and \w+ )?(?:markets?|clients?|customers?|bank|banks|economy|team|desk|office|entit|subsidiar|branch|region|stock|equit|"
            r"bonds?|government|companies|corporates?|investors?|institutions?|real estate|retail|speaking market|business|sector))")
 _PLUS = re.compile(r"plus|advantage|avantage|atout|souhait|appréci|nice to have|preferred|desirable|wünschenswert|vorteil|gradit|valorable|bonus|ideally|idéalement|would be", re.I)
-_LANG_RE = {k: (re.compile(r"\b(?:" + _LVL + r")\b\W+(?:[\w'’-]+\W+){0,4}?(?:in |en |of |de |d')?(?:" + v + r")\b" + _NOTMKT, re.I),
+_LANG_RE = {k: (re.compile(r"\b(?:" + _LVL + r")\b\W+(?:[\w'’-]+\W+){0,4}?(?:in |en |of |de |d['’]|l['’])?(?:" + v + r")\b" + _NOTMKT, re.I),
                 re.compile(r"\b(?:" + v + r")(?:-?\w{0,12})?\b\W+(?:[\w'’-]+\W+){0,3}?(?:" + _REQ + r")\b(?!\W+(?:markets?|clients?|customers?|countries|region|area))", re.I),
                 re.compile(r"\b(?:" + v + r")(?:kenntnisse|sprachkenntnisse)\b", re.I)) for k, v in _LANGS.items()}
 _STOP = {"Allemand": r"\b(und|der|die|das|mit|für|wir|sie|eine?n?|ist|bei|von|auf)\b",
@@ -1873,13 +1924,12 @@ async def refine_starts(offers):
             and ((not o.get("start") and o.get("start_v", 0) < START_VERSION) or o.get("detail_v", 0) < DETAIL_VERSION or (o.get("rd") or {}).get("v", 0) < DATES_V
                  or (o.get("company") in LECTURE_SOC and o.get("lect_v", 0) < LECT_V)
                  or (".tal.net/" in o["url"] and not o.get("dl_v"))
-                 or (o.get("fiche_v", 0) < FICHE_V and (o.get("front_office") or o.get("sales_level")) and not (o.get("missions") and o.get("profil")))
-                 or (o.get("company") == "Macquarie" and o.get("fiche_v", 0) < FICHE_V)
+                 or (o.get("fiche_v", 0) < FICHE_V and (o.get("front_office") or o.get("sales_level")))
                  or ("i" not in (o.get("rd") or {}) and (not o.get("start") or (not STAGE_TITLE_RE.search(o.get("title") or "") and o.get("ct") != "stage")))
                  or (o.get("city") == "Non précisée" and o.get("city_checked", 0) < 2))]
     rang = lambda o: 0 if o.get("sales_level") == "sales" else 1 if o.get("sales_level") else 2 if o.get("front_office") else 3
     todo.sort(key=lambda o: (rang(o), o.get("first_seen", "")))
-    todo = todo[:100000 if MANUAL else START_CHECKS_PER_RUN]
+    todo = todo[:700 if MANUAL else START_CHECKS_PER_RUN]
     wd = [o for o in todo if "myworkdayjobs" in o["url"]]  # Workday n'accepte qu'environ 4 lectures par minute : 24 par passage, jamais lues d'abord
     import random
     random.shuffle(wd)
@@ -1958,6 +2008,9 @@ async def refine_starts(offers):
                     if dl:
                         o["deadline"], o["deadline_src"] = dl
                 langs = find_langs(desc, o.get("title", ""))
+                # « Spanish is a plus » : une langue citée seulement comme un atout n'est pas exigée
+                langs = [k for k in langs if k not in _MOT_LANGUE or not (ph := [c for l in (desc or "").split("\n") for c in re.split(r"(?<=[.;])\s+", l) if re.search(rf"(?i)\b(?:{_MOT_LANGUE[k]})\b", c)])
+                         or not all(_NON_SOC.search(c) for c in ph)]
                 if not langs and o.get("company") not in LECTURE_SOC:  # exigence écrite dans la partie « profil », absente du résumé de la page (UBS)
                     langs = langs_fiche(_DESC_HTML.get(o["url"]) or _PAGE_CACHE.get(o["url"], ""))
                 if o.get("company") in LECTURE_SOC:
@@ -1973,6 +2026,8 @@ async def refine_starts(offers):
                 for k in ("missions", "profil"):
                     if sec[k]:
                         o[k] = sec[k]
+                    elif len(src_) > 1500 and not sec["missions" if k == "profil" else "profil"] and o.get(k):
+                        pass  # page changée ou à moitié chargée : on garde la fiche déjà lue
                     else:
                         o.pop(k, None)
             except Exception:
@@ -3348,6 +3403,7 @@ async def run() -> int:
             o.pop("is_event", None)
         if o.get("published") and o.get("first_seen") and o["published"] > o["first_seen"] and not o.get("baseline"):
             o["published"] = o["first_seen"]  # une offre ne peut pas être publiée après qu'on l'a repérée
+    nettoie_fiches(offers)
     marque_fermees_et_copies(offers)
     offers.sort(key=lambda o: o.get("published") or "", reverse=True)
 
@@ -3878,6 +3934,26 @@ def still_online(o):
 
 # Fiches BBVA relues à la main dans les annonces le 25/12/2026 (le site limite les lectures du robot)
 VERIFIED.update({
+    # annonces relues à la main le 27/12 : page en prose ou refusée au robot (429)
+    "https://jefferies.tal.net/vx/mobile-0/appcentre-ext/brand-4/candidate/so/pm/1/pl/2/opp/2061-": {
+        "missions": ["Desk rotations which may include: Sales Trading, Trading, Research Sales, Derivatives, Prime Brokerage, Electronic Trading, Convertibles, Event Driven, and Desk Strategy", "Working on projects that incorporate research, analysis and recommendations"],
+        "missions_fr": ["Rotations entre desks, par exemple : sales trading, trading, research sales, dérivés, prime brokerage, trading électronique, convertibles, event driven, desk strategy", "Projets de recherche, d'analyse et de recommandation"],
+        "profil": ["Strong academic background, completing the junior year of a four-year Bachelor's degree or equivalent program", "Able to multitask and manage a variety of projects simultaneously",
+            "Professionalism and relationship management skills, with strong technical, written and verbal communication skills", "Able to work under pressure and tight deadlines, independently and as part of a team"],
+        "profil_fr": ["Bon dossier scolaire, avant-dernière année d'un bachelor en quatre ans ou équivalent", "Capable de gérer plusieurs projets en même temps",
+            "Professionnalisme, sens de la relation, bonnes compétences techniques, bonne communication écrite et orale", "Capable de travailler sous pression et avec des délais courts, seul et en équipe"]},
+    "https://jefferies.tal.net/vx/mobile-0/appcentre-ext/brand-4/candidate/so/pm/1/pl/2/opp/2059-": {
+        "missions": ["Weekly desk rotations which may include: Capital Markets, High Yield, Investment Grade, Leveraged Loans, Rates, Emerging Markets, Distressed and Special Situations, Municipals, or Securitized Products and Structured Products", "Working on projects that incorporate research, analysis and recommendations"],
+        "missions_fr": ["Rotations chaque semaine entre desks, par exemple : capital markets, high yield, investment grade, leveraged loans, taux, marchés émergents, distressed, obligations municipales, titrisation et produits structurés", "Projets de recherche, d'analyse et de recommandation"],
+        "profil": ["Strong academic background, completing the junior year of a four-year Bachelor's degree or equivalent program", "Able to multitask and manage a variety of projects simultaneously",
+            "Professionalism and relationship management skills, with strong technical, written and verbal communication skills", "Able to work under pressure and tight deadlines, independently and as part of a team"],
+        "profil_fr": ["Bon dossier scolaire, avant-dernière année d'un bachelor en quatre ans ou équivalent", "Capable de gérer plusieurs projets en même temps",
+            "Professionnalisme, sens de la relation, bonnes compétences techniques, bonne communication écrite et orale", "Capable de travailler sous pression et avec des délais courts, seul et en équipe"]},
+    "https://mufgub.wd3.myworkdayjobs.com/en-US/MUFG-Careers/job/Paris/XMLNAME-6-month-Internship---Fixed-Income-Credit-Sales--Jan---June-2027": {
+        "missions": ["Programme pricing sheets and produce daily market updates", "Work with sales colleagues on KYC and related compliance documentation", "Work on client data bases", "Prepare reports and client pitch books and presentations", "Support the Paris-based Credit Sales team in primary and secondary market activities"],
+        "missions_fr": ["Programmer des feuilles de pricing et préparer les points de marché du jour", "Travailler avec les sales sur le KYC et les documents de conformité", "Travailler sur les bases de données clients", "Préparer des rapports, des pitch books et des présentations clients", "Aider l'équipe Credit Sales de Paris sur le primaire et le secondaire"],
+        "profil": ["At least one internship of 6 months or more in a fixed income sales & trading role with a global investment bank", "Strong interest in financial markets and sound knowledge of economic and financial theories", "Outstanding analytical, quantitative and interpersonal skills", "High attention to detail and accuracy"],
+        "profil_fr": ["Au moins un stage de 6 mois ou plus en sales & trading fixed income dans une grande banque d'investissement", "Fort intérêt pour les marchés et bonnes connaissances en économie et en finance", "Excellentes capacités d'analyse, quantitatives et relationnelles", "Grande attention aux détails et à la précision"]},
  "https://bbva.wd3.myworkdayjobs.com/en-US/BBVA/job/28050-MADRID-Madrid/Prcticas-en-Supervisin---Depositara": {
   "missions": [
    "Realizar la conciliación de títulos y la valoración de activos.",
