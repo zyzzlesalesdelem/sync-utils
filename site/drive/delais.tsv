@@ -1,8 +1,8 @@
 Société	Intitulé	Ville	Publiée le	Début du stage	Écart (jours)	Poste	Date utilisée
 ABN AMRO	Stage Accountmanager voor Ondernemers & Ondernemingen ABN AMRO MeesPierson	Leeuwarden	2026-09-17	2027-02-01	137	Banque privée / Wealth	Publication
 ABN AMRO	Stage Selectie Consultant ABN AMRO MeesPierson	Amsterdam	2026-09-23	2027-02-01	131	Banque privée / Wealth	Publication
-ABN AMRO	Stage Large Client Desk ABN AMRO MeesPierson	Amsterdam	2026-09-23	2027-02-01	131	Trading	Publication
-ABN AMRO	Internship Financing Solutions	Amsterdam	2026-12-03	2027-01-01	29	Structuration	Publication
+ABN AMRO	Stage Large Client Desk ABN AMRO MeesPierson	Amsterdam	2026-09-23	2027-02-01	131	Banque privée / Wealth	Publication
+ABN AMRO	Internship Financing Solutions	Amsterdam	2026-12-03	2027-01-01	29	Financement / Crédit	Publication
 ABN AMRO	Internship Market Risk Reporting & Data Analysis	Amstelveen	2026-12-22	2027-03-01	69	Risques	Publication
 AQR	2027 PhD Summer Associate, Machine Learning Research	Greenwich / Stamford	2026-09-22	2027-06-01	252	Recherche	Publication
 Akuna Capital	Quantitative Development & Strategy Intern, Summer 2027	Chicago	2026-07-13	2027-06-01	323	Quant / Strats	Publication
@@ -10,7 +10,6 @@ Allianz GI	Intern (m/f/d) Private Markets Investment Controlling & Valuation	Mun
 Allianz GI	Intern (m/f/d) Private Markets - Direct Debt Valuation	Munich	2026-12-10	2027-02-01	53	Private equity / Dette privée	Publication
 Allianz GI	Intern - Valuation Team (f/m/d)	Francfort	2026-12-17	2027-01-01	15	Middle / Back office	Publication
 Ardian	Private Equity Semiconductor Stage - Mars 2027 I Paris (H/F)	Paris	2026-12-01	2027-03-01	90	Private equity / Dette privée	Publication
-Ardian	Legal-Structuration Stage - Juillet 2027 I Paris (H/F)	Paris	2026-12-02	2027-07-01	211	Structuration	Publication
 Ardian	Secondaries & Primaries Intern - March 2027 | London	Londres	2026-12-09	2027-03-01	82	Private equity / Dette privée	Publication
 Ardian	Corporate Finance Intern - January 2027 | NYC	New York	2026-12-09	2027-01-01	23	M&A / Advisory	Publication
 Ardian	Private Equity Semiconductor Stage - Juillet ou Septembre 2027 I Paris (H/F)	Paris	2026-12-11	2027-07-01	202	Private equity / Dette privée	Publication
@@ -28,17 +27,15 @@ BMO	Agile Center of Excellence, Summer 2027 (Co-op/Internship) - 4 Months	Toront
 BMO	Private Wealth Administrative Assistant - Oakville, Summer 2027 (Co-op/Internship) - 4 months	Oakville	2026-12-28	2027-06-01	155	Banque privée / Wealth	Publication
 BMO	Private Wealth Administrative Assistant - Winnipeg MB, Summer 2027 (Co-op/Internship) - 4 months	Winnipeg	2026-12-28	2027-06-01	155	Banque privée / Wealth	Publication
 BMO	Private Wealth Administrative Assistant, Summer 2027 (Co-op/Internship) - 4 months	Toronto	2026-12-28	2027-05-01	124	Banque privée / Wealth	Publication
-BNP Paribas	Stage - Consultant Sectoriel Industrials Aerospace Defence H/F	Paris	2026-09-25	2027-01-01	98	Structuration	Publication
+BNP Paribas	Stage - Consultant Sectoriel Industrials Aerospace Defence H/F	Paris	2026-09-25	2027-01-01	98	Financement / Crédit	Publication
 BNP Paribas	Internship – Investment Banking CEE	Varsovie	2026-10-21	2027-01-01	72	M&A / Advisory	Publication
 BNP Paribas	Internship – Investment Banking CEE	Varsovie	2026-10-21	2027-01-01	72	M&A / Advisory	Publication
 BNP Paribas	Stage - Chargé d'Affaires Entrepreneurs - H/F	Toulouse	2026-11-04	2027-01-01	58	Financement / Crédit	Publication
 BNP Paribas	2027 – Summer Associate Internship - Global Banking, Energy, Resources & Infrastructure (Project Finance)	New York	2026-11-12	2027-06-01	201	Financement / Crédit	Publication
-BNP Paribas	HOME BANKING CLIENT SUPPORT INTERN	Milan	2026-11-18	2026-12-01	13	Structuration	Publication
-BNP Paribas	HOME BANKING CLIENT SUPPORT INTERN	Milan	2026-11-18	2026-12-01	13	Structuration	Publication
 BNP Paribas	Stagiaire en alternance - Assistant Animation Commerciale Banque Privée (H/F)	Luxembourg	2026-11-18	2027-01-01	44	Banque privée / Wealth	Publication
 BNP Paribas	Chargé de relation Client Banque Privée – H/F	Lille	2026-11-20	2027-03-01	101	Banque privée / Wealth	Publication
 BNP Paribas	Chargé de relation Client Banque Privée – H/F	Rouen	2026-11-20	2027-01-01	42	Banque privée / Wealth	Publication
-BNP Paribas	Stage - Chargé de Relations Clientèle Entreprises H/F	La Madeleine	2026-11-20	2027-01-01	42	Structuration	Publication
+BNP Paribas	Stage - Chargé de Relations Clientèle Entreprises H/F	La Madeleine	2026-11-20	2027-01-01	42	Financement / Crédit	Publication
 BNP Paribas	STAGE - CHEF DE PRODUITS ASSURANCE - H/F	Paris	2026-11-26	2027-01-01	36	Autre	Publication
 BNP Paribas	Stage - Conseiller en Gestion de Patrimoine - H/F	Toulon	2026-11-27	2027-01-01	35	Banque privée / Wealth	Publication
 BNP Paribas	Stage - Chargé de Soutien à l'organisation - - H/F	Paris	2026-11-30	2027-01-01	32	Banque privée / Wealth	Publication
@@ -51,7 +48,7 @@ BNP Paribas	Stage - Chargé d’Affaires Professionnels (H/F) - 6 mois - Bordeau
 BNP Paribas	Stage - Chargé d’Affaires Professionnels (H/F) - 6 mois - Gradignan	Bordeaux	2026-12-07	2027-01-01	25	Financement / Crédit	Publication
 BNP Paribas	Intern (all genders) Investment Banking – M&A (European Advisory Group) - Q4 2027	Francfort	2026-12-08	2027-10-01	297	M&A / Advisory	Publication
 BNP Paribas	Stage - Chargé d’Affaires Professionnels (H/F) - 4 mois - Bordeaux	Bordeaux	2026-12-09	2027-01-01	23	Financement / Crédit	Publication
-BNP Paribas	Stage - Assistant Gestionnaire Commercial Large Corporate - H/F	Paris	2026-12-09	2027-01-01	23	Structuration	Publication
+BNP Paribas	Stage - Assistant Gestionnaire Commercial Large Corporate - H/F	Paris	2026-12-09	2027-01-01	23	Financement / Crédit	Publication
 BNP Paribas	BNP Paribas Corporate and Institutional Banking - Global Markets – Cross Asset Distribution Sales – Internship	Milan	2026-12-10	2027-02-01	53	Sales	Publication
 BNP Paribas	BNP Paribas Corporate and Institutional Banking - Global Markets – Cross Asset Distribution Sales – Internship	Milan	2026-12-10	2027-02-01	53	Sales	Publication
 BNP Paribas	Stage - Portfolio Manager - Fund Financing - H/F	Paris	2026-12-11	2027-03-01	80	Gestion d'actifs	Publication
@@ -61,21 +58,19 @@ BNP Paribas	Stage - Analyste Sectoriel Industriel Métaux & Mines - H/F	Paris	20
 BNP Paribas	Portzamparc Stage - Assistant développement commercial H/F - Nantes	Nantes	2026-12-15	2027-03-01	76	Banque privée / Wealth	Publication
 BNP Paribas	Global Markets - Equity Derivatives Sales - Internship	Milan	2026-12-16	2027-02-01	47	Sales	Publication
 BNP Paribas	Global Markets - Equity Derivatives Sales - Internship	Milan	2026-12-16	2027-02-01	47	Sales	Publication
-BNP Paribas	Stage « Chargé(e) de projets digitaux » (H/F)	Paris	2026-12-16	2027-01-01	16	Structuration	Publication
 BNP Paribas	Stage - Conseiller en Gestion de Patrimoine - H/F	Nice	2026-12-16	2027-01-01	16	Banque privée / Wealth	Publication
 BNP Paribas	FMCG Private Debt Professional Placement Year Internship	Londres	2026-12-17	2027-06-01	166	Private equity / Dette privée	Publication
-BNP Paribas	Central Services Team Professional Placement Year Internship	Londres	2026-12-17	2027-06-01	166	Structuration	Publication
-BNP Paribas	Commercial Real Estate Debt Professional Placement Year Internship	Londres	2026-12-17	2027-06-01	166	Structuration	Publication
-BNP Paribas	Product Management Professional Placement Year Internship	Londres	2026-12-17	2027-06-01	166	Structuration	Publication
+BNP Paribas	Commercial Real Estate Debt Professional Placement Year Internship	Londres	2026-12-17	2027-06-01	166	Private equity / Dette privée	Publication
+BNP Paribas	Product Management Professional Placement Year Internship	Londres	2026-12-17	2027-06-01	166	Gestion d'actifs	Publication
 BNP Paribas	Private Equity Impact Investing Professional Placement Year Internship	Londres	2026-12-17	2027-06-01	166	Private equity / Dette privée	Publication
-BNP Paribas	Climate-Tech Fund Impact Investing Professional Placement Year Internship	Londres	2026-12-17	2027-06-01	166	Structuration	Publication
-BNP Paribas	Natural Capital Impact Investing Professional Placement Year Internship	Londres	2026-12-17	2027-06-01	166	Structuration	Publication
+BNP Paribas	Climate-Tech Fund Impact Investing Professional Placement Year Internship	Londres	2026-12-17	2027-06-01	166	Private equity / Dette privée	Publication
+BNP Paribas	Natural Capital Impact Investing Professional Placement Year Internship	Londres	2026-12-17	2027-06-01	166	Private equity / Dette privée	Publication
 BNP Paribas	Global Markets - Marketing and Digital Officer, Distribution Business Italy - Internship	Milan	2026-12-17	2027-02-01	46	RH / Communication	Publication
 BNP Paribas	Global Markets - Marketing and Digital Officer, Distribution Business Italy - Internship	Milan	2026-12-17	2027-02-01	46	RH / Communication	Publication
 BNP Paribas	Financial Institutions Coverage Intern – Summer 2027	Toronto	2026-12-17	2027-06-01	166	M&A / Advisory	Publication
-BNP Paribas	Real Estate Sustainable/ Responsible Investing Professional Placement Year Internship	Londres	2026-12-18	2027-06-01	165	Structuration	Publication
-BNP Paribas	Real Assets Transactions Professional Placement Year Internship	Londres	2026-12-18	2027-06-01	165	Structuration	Publication
-BNP Paribas	Operational Due Diligence Professional Placement Year Internship	Londres	2026-12-18	2027-06-01	165	Structuration	Publication
+BNP Paribas	Real Estate Sustainable/ Responsible Investing Professional Placement Year Internship	Londres	2026-12-18	2027-06-01	165	Gestion d'actifs	Publication
+BNP Paribas	Real Assets Transactions Professional Placement Year Internship	Londres	2026-12-18	2027-06-01	165	Private equity / Dette privée	Publication
+BNP Paribas	Operational Due Diligence Professional Placement Year Internship	Londres	2026-12-18	2027-06-01	165	Gestion d'actifs	Publication
 BNP Paribas	Stage - Chargé de Relation Client Banque Privée H/F	Paris	2026-12-18	2027-05-01	134	Banque privée / Wealth	Publication
 BNP Paribas	Stage – Conseiller en Gestion de Patrimoine - H/F	Paris	2026-12-18	2027-05-01	134	Banque privée / Wealth	Publication
 BNP Paribas	Stage - Chargé de Relation Client Entreprises - H/F	Besançon	2026-12-21	2027-01-01	11	Banque privée / Wealth	Publication
@@ -99,21 +94,20 @@ BPCE	Stage - 6 mois - Assistant Solutions d'investissement F/H	Paris	2026-12-28	
 Bank of America	Global Investment Banking Summer Analyst - 2027 - Singapore	Singapour	2026-06-30	2027-06-01	336	M&A / Advisory	Publication
 Bank of America	EMEA Global Technology – Global Markets Technology – Technology 2027 Apprentice – Bromley	Londres	2026-11-30	2027-09-01	275	Tech / Data	Publication
 Bank of America	Global Capital Markets, Debt Capital Markets, 2027 Apprentice within the Global Corporate & Investment Banking Division – London	Londres	2026-11-30	2027-09-01	275	M&A / Advisory	Publication
-Barclays	Banking Associate Summer Internship Program 2027 Chicago	Chicago	2026-09-01	2027-06-01	273	Structuration	Publication
-Barclays	Banking Associate Summer Internship Program 2027 New York	New York	2026-09-01	2027-06-01	273	Structuration	Publication
-Barclays	Banking Associate Summer Internship Program 2027 San Francisco	San Francisco	2026-09-01	2027-06-01	273	Structuration	Publication
-Barclays	Banking Associate Summer Internship Program 2027 Toronto	Toronto	2026-11-19	2027-06-01	194	Structuration	Publication
+Barclays	Banking Associate Summer Internship Program 2027 Chicago	Chicago	2026-09-01	2027-06-01	273	M&A / Advisory	Publication
+Barclays	Banking Associate Summer Internship Program 2027 New York	New York	2026-09-01	2027-06-01	273	M&A / Advisory	Publication
+Barclays	Banking Associate Summer Internship Program 2027 San Francisco	San Francisco	2026-09-01	2027-06-01	273	M&A / Advisory	Publication
+Barclays	Banking Associate Summer Internship Program 2027 Toronto	Toronto	2026-11-19	2027-06-01	194	M&A / Advisory	Publication
 Barclays	Equity Research Analyst Summer Internship Program 2027 New York	New York	2026-12-23	2027-06-01	160	Recherche	Publication
 BlackRock	2027 Off-cycle Internship Program - EMEA	Paris	2026-06-29	2027-01-01	186	Autre	Publication
 BlackRock	2027 Summer Internship Program - EMEA	Paris	2026-06-30	2027-06-01	336	Quant / Strats	Publication
 BlackRock	2027 Summer Internship Program - APAC	Singapour	2026-11-17	2027-06-01	196	Gestion d'actifs	Publication
 BlackRock	2027 Summer Internship Program - AMERS	New York	2026-12-15	2027-06-01	168	Quant / Strats	Publication
 Blackstone	2027 Blackstone Real Estate Partners Summer Analyst – Acquisitions, Asset Management, Capital Markets and Core+ (London)	Londres	2026-07-13	2027-06-01	323	Marchés de capitaux	Publication
-Blackstone	2027 Blackstone Strategic Partners Real Estate Secondaries Summer Analyst (London)	Londres	2026-07-31	2027-06-01	305	Structuration	Publication
+Blackstone	2027 Blackstone Strategic Partners Real Estate Secondaries Summer Analyst (London)	Londres	2026-07-31	2027-06-01	305	Private equity / Dette privée	Publication
 Blackstone	2027 Blackstone Credit and Insurance, Infrastructure and Asset Based Credit Summer Analyst (London)	Londres	2026-08-10	2027-06-01	295	Financement / Crédit	Publication
 Blackstone	2027 Blackstone Private Equity Summer Associate / Senior Associate, Tokyo	Tokyo	2026-09-22	2027-06-01	252	Private equity / Dette privée	Publication
 Blackstone	2027 Blackstone Private Wealth Summer Analyst (London)	Londres	2026-12-01	2027-06-01	182	Banque privée / Wealth	Publication
-Blackstone	2027/28 International Finance Off-cycle Intern, Singapore	Singapour	2026-12-02	2027-12-01	364	Structuration	Publication
 CIBC	Campus Event: In-Person Capital Markets Networking Night, Summer 2028 (Jan 7th, 2027)	Toronto	2026-12-09	2027-01-01	23	Marchés de capitaux	Publication
 CIBC	Global Investment Banking Summer 2027 Analyst, Geoscience & Engineering (Calgary)	Calgary	2026-12-16	2027-05-01	136	M&A / Advisory	Publication
 CIBC	2027 Summer Intern Equity Research (Buy Side) Chicago	Chicago	2026-12-21	2027-06-01	162	Recherche	Publication
@@ -126,9 +120,9 @@ Citi	Wealth - Private Bank, Summer Analyst, Hong Kong, 2027	Hong Kong	2026-10-19
 Citi	Wealth - Citigold, Summer Analyst, Hong Kong, 2027	Hong Kong	2026-10-19	2027-06-01	225	Banque privée / Wealth	Publication
 Citi	Wealth - Private Bank, Summer Analyst, Singapore, 2027	Singapour	2026-10-19	2027-06-01	225	Banque privée / Wealth	Publication
 Citi	Wealth - Citigold, Summer Analyst, Singapore, 2027	Singapour	2026-10-19	2027-06-01	225	Banque privée / Wealth	Publication
-Citi	Banking - Commercial Banking, Summer Analyst, Singapore – APAC, 2027	Singapour	2026-10-19	2027-06-01	225	Structuration	Publication
-Citi	Banking, Commercial Banking, Summer Analyst, Frankfurt - Germany 2027	Francfort	2026-10-19	2027-06-01	225	Structuration	Publication
-Citi	Banking, Commercial Banking, Summer Analyst, Milan - Italy 2027	Milan	2026-10-19	2027-06-01	225	Structuration	Publication
+Citi	Banking - Commercial Banking, Summer Analyst, Singapore – APAC, 2027	Singapour	2026-10-19	2027-06-01	225	Financement / Crédit	Publication
+Citi	Banking, Commercial Banking, Summer Analyst, Frankfurt - Germany 2027	Francfort	2026-10-19	2027-06-01	225	Financement / Crédit	Publication
+Citi	Banking, Commercial Banking, Summer Analyst, Milan - Italy 2027	Milan	2026-10-19	2027-06-01	225	Financement / Crédit	Publication
 Citi	Functions - Finance, Summer Associate, New York - USA, 2027	New York	2026-10-19	2027-06-01	225	Autre	Publication
 Citi	Functions - Finance, Summer Associate, Tampa - USA, 2027	Tampa	2026-10-19	2027-06-01	225	Autre	Publication
 Citi	Banking, Corporate Banking, Summer Analyst, Zurich - Switzerland, 2027	Zurich	2026-10-19	2027-06-01	225	Financement / Crédit	Publication
@@ -139,7 +133,7 @@ Citi	Banking - Capital Markets, Summer Associate, New York (North America – 20
 Citi	Banking - Investment Banking, Summer Associate, New York (North America – 2027)	New York	2026-10-19	2027-06-01	225	M&A / Advisory	Publication
 Citi	Banking - Investment Banking, Latin America Group Summer Associate, New York (North America – 2027)	New York	2026-10-19	2027-06-01	225	M&A / Advisory	Publication
 Citi	Banking, Corporate Banking, Placement Analyst, Copenhagen - Denmark, 2027 - January Start	Copenhague	2026-10-19	2027-01-01	74	Financement / Crédit	Publication
-Citi	Banking, Commercial Banking, Summer Analyst, Amsterdam - The Netherlands 2027	Amsterdam	2026-10-21	2027-06-01	223	Structuration	Publication
+Citi	Banking, Commercial Banking, Summer Analyst, Amsterdam - The Netherlands 2027	Amsterdam	2026-10-21	2027-06-01	223	Financement / Crédit	Publication
 Citi	Services - Summer Analyst, UAE - Dubai, 2027 (UAE Nationals ONLY)	Dubaï	2026-10-21	2027-06-01	223	Autre	Publication
 Citi	Banking, Corporate Banking, Summer Analyst, Dublin - Ireland, 2027	Dublin	2026-10-22	2027-06-01	222	Financement / Crédit	Publication
 Citi	Banking, Corporate Banking, Placement Analyst, Milan, Italy 2027 - January/February Start	Milan	2026-11-04	2027-01-01	58	Financement / Crédit	Publication
@@ -159,7 +153,8 @@ Commerzbank	Praktikant*in im Bereich Unternehmerkunden	Flensburg	2026-11-12	2027
 Commerzbank	Praktikant*in im Chief Investment Office	Francfort	2026-11-18	2027-07-01	225	Recherche	Publication
 Commerzbank	Praktikant*in im Bereich Privat- und Unternehmerkunden - Private Kunden	Stuttgart	2026-12-11	2027-03-01	80	Autre	Publication
 Commerzbank	Praktikant*in im Bereich Privat- und Unternehmerkunden - Wealth Management	Wuppertal	2026-12-15	2027-06-01	168	Banque privée / Wealth	Publication
-Commerzbank	Vocational Trainee	Londres	2026-12-21	2027-09-01	254	Structuration	Publication
+Commerzbank	Trainee im Bereich Institutional Clients & Transaction Banking Sales – Developed Market & Public Sector	Francfort	2026-12-18	2027-02-01	45	Sales	Publication
+Commerzbank	Trainee in Institutional Clients & Transaction Banking Sales	Francfort	2026-12-22	2027-04-01	100	Sales	Publication
 Commerzbank	Praktikant*in im Bereich Unternehmerkunden Premium	Stralsund	2026-12-23	2027-03-01	68	Autre	Publication
 Commerzbank	Praktikant*in im Bereich Unternehmerkunden Premium	Berlin	2026-12-28	2027-02-01	35	Autre	Publication
 DV Trading	Software Engineer Intern - Summer 2027 (DV Commodities)	Londres	2026-08-10	2027-06-01	295	Tech / Data	Publication
@@ -180,10 +175,10 @@ Deutsche Bank (étudiants)	Deutsche Bank Summer Associate Program – Investment
 Deutsche Bank (étudiants)	Deutsche Bank Internship Programme - PhD Research Intern - 2027	Londres	2026-11-04	2027-06-01	209	Recherche	Publication
 Engelhart	Quantitative Research Internship	Houston	2026-12-23	2027-06-01	160	Quant / Strats	Publication
 Engelhart	NA Power & Gas Research Internship	Houston	2026-12-23	2027-01-01	9	Recherche	Publication
-Engie	Intern - Market Analyst	Paris	2026-09-21	2027-03-01	161	Trading	Publication
+Engie	Intern - Market Analyst	Paris	2026-09-21	2027-03-01	161	Recherche	Publication
 Engie	STAGIAIRE BD	Paris	2026-11-17	2027-01-01	45	Autre	Publication
 Engie	STAGIAIRE - Benchmark et évaluation de solutions de traitement du biogaz	Paris	2026-12-09	2027-02-01	54	Autre	Publication
-Engie	Intern - Market Analyst	Paris	2026-12-18	2027-03-01	73	Trading	Publication
+Engie	Intern - Market Analyst	Paris	2026-12-18	2027-03-01	73	Recherche	Publication
 Euronext	Index Structurer (VIE)	Londres	2026-08-24	2026-11-01	69	Structuration	Publication
 Euronext	Quant Intern	Paris	2026-09-04	2027-01-01	119	Quant / Strats	Publication
 Euronext	Equity Listing Analyst Intern	Paris	2026-10-08	2026-12-01	54	Autre	Publication
@@ -194,7 +189,6 @@ Evercore	Q1 2028 Internship Programme (Frankfurt)	Francfort	2026-12-08	2028-01-0
 Evercore	PCA Capital Formation Off Cycle Internship	Londres	2026-12-21	2027-01-01	11	M&A / Advisory	Publication
 Five Rings	Summer Intern 2027 - Quantitative Researcher (PhD)	New York	2026-07-14	2027-06-01	322	Quant / Strats	Publication
 Five Rings	Summer Intern 2027 - Quantitative Trader	New York	2026-07-14	2027-06-01	322	Trading	Publication
-Five Rings	Summer 2027 - Trading Operations Engineer Intern	New York	2026-09-15	2027-06-01	259	Trading	Publication
 Franklin Templeton	Intern (TGI - Portfolio Management/ AI Automation)	Singapour	2026-09-23	2026-12-01	69	Gestion d'actifs	Publication
 Franklin Templeton	Intern, Investor Relations	Londres	2026-12-15	2027-06-01	168	Gestion d'actifs	Publication
 Galaxy Digital	2027 Sales and Trading Internships - NYC	New York	2026-11-03	2027-06-01	210	Sales & Trading	Publication
@@ -203,10 +197,8 @@ Galaxy Digital	2027 Ventures Intern - NYC	New York	2026-11-19	2027-06-01	194	Pri
 Glencore	Trading Analyst Intern (H1 2027)	Singapour	2026-09-24	2027-01-01	99	Trading	Publication
 Goldman Sachs	2027 | Japan | Tokyo | Investment Banking | Summer Associate	Tokyo	2026-12-23	2027-06-01	160	M&A / Advisory	Repérage par le robot
 HSBC	Stage - Chargé d'affaires / Coverage Asset Managers (f/m/d)	Paris	2026-10-19	2027-01-01	74	Financement / Crédit	Publication
-HSBC	Stage en Gestion des crédits structurés et syndiqués (f/m/d)	Paris	2026-10-26	2027-01-01	67	Structuration	Publication
 HSBC	Stage en Front Office - Ingénierie Financière (f/m/d)	Paris	2026-12-04	2027-01-01	28	Quant / Strats	Publication
-HSBC	Stage Assistant Payment Product Managers - Global Payments Solutions (f/m/d)	Paris	2026-12-11	2027-02-01	52	Structuration	Publication
-HSBC	Subsidiary Banking Internship	Amsterdam	2026-12-16	2027-02-01	47	Structuration	Publication
+HSBC	Subsidiary Banking Internship	Amsterdam	2026-12-16	2027-02-01	47	Financement / Crédit	Publication
 HSBC	Internship in Customer Lifecycle Management	Luxembourg	2026-12-23	2027-02-01	40	Banque privée / Wealth	Publication
 HSBC	Stage Ingénieur Financier Quantitatif R&D Solutions HSBC Asset Global Management (f/m/d)	Paris	2026-12-23	2027-02-01	40	Quant / Strats	Publication
 HSBC	Stage en Coverage / Chargé(e) d'affaires - Secteur Public Mars 2027 (f/m/d)	Paris	2026-12-28	2027-03-01	63	Sales probable	Publication
@@ -226,7 +218,6 @@ IMC	Deep Learning Research Intern - Summer 2027 - Amsterdam	Amsterdam	2026-07-06
 IMC	Research Analyst Intern - Summer 2027	Chicago	2026-11-04	2027-06-01	209	Recherche	Publication
 ING	INTERNSHIP - Commercial Support	Luxembourg	2026-12-11	2027-01-01	21	Autre	Publication
 ING	Praktikant Relationship Management – Wholesale Banking (w/m/d)	Munich	2026-12-11	2027-05-01	141	Financement / Crédit	Publication
-ING	Market Intelligence Internship	Plusieurs villes	2026-12-18	2027-03-01	73	Structuration	Publication
 ING	Stagiaire Leveraged Finance H/F/X	Paris	2026-12-19	2027-01-01	13	Marchés de capitaux	Publication
 ING	INTERNSHIP - Assistant Commercial - Private Banking	Luxembourg	2026-12-28	2027-01-01	4	Banque privée / Wealth	Publication
 J.P. Morgan	2027 Quantitative Research – Markets – Summer Internship - Associate – United States	New York	2026-08-04	2027-06-01	301	Quant / Strats	Publication
@@ -295,7 +286,7 @@ MUFG	6 month Internship – ESFO Project Finance France – March 2027	Paris	202
 Millennium	2027 Quantitative Researcher Intern, Hong Kong	Hong Kong	2026-07-27	2027-06-01	309	Quant / Strats	Publication
 Millennium	2027 Quantitative Researcher Intern, Paris	Paris	2026-07-27	2027-03-01	217	Quant / Strats	Publication
 Millennium	2027 Quantitative Researcher Intern, London	Londres	2026-07-27	2027-06-01	309	Quant / Strats	Publication
-Millennium	2027 Sector Specialist Intern, Tokyo	Tokyo	2026-07-27	2027-06-01	309	Trading	Publication
+Millennium	2027 Sector Specialist Intern, Tokyo	Tokyo	2026-07-27	2027-06-01	309	Autre	Publication
 Millennium	2027 Quantitative Researcher Intern, Dublin	Dublin	2026-07-28	2027-06-01	308	Quant / Strats	Publication
 Millennium	2027 Quantitative Intern, Dublin (6 Month Internship)	Dublin	2026-08-19	2027-03-01	194	Quant / Strats	Publication
 Millennium	2027 Quantitative Researcher Intern, London (6 Month Internship)	Londres	2026-08-19	2027-03-01	194	Quant / Strats	Publication
@@ -304,7 +295,7 @@ Mizuho	2027 Summer Internship Program, Debt Syndication	Singapour	2026-12-05	202
 Mizuho	2027 Summer Internship Program, Equity Capital Markets & Corporate Finance	Singapour	2026-12-05	2027-05-01	147	M&A / Advisory	Publication
 Mizuho	2027 Summer Internship Program, Fixed Income Repo Trading	Singapour	2026-12-05	2027-05-01	147	Trading	Publication
 Mizuho	2027 Summer Internship Program, Debt Capital Markets - Hong Kong	Hong Kong	2026-12-09	2027-06-01	174	Marchés de capitaux	Publication
-Mizuho	2027 Summer Internship Program, Equities - Hong Kong	Hong Kong	2026-12-09	2027-06-01	174	Structuration	Publication
+Mizuho	2027 Summer Internship Program, Equities - Hong Kong	Hong Kong	2026-12-09	2027-06-01	174	Sales probable	Publication
 Mizuho	2027 Summer Internship Program, Equity Capital Markets / Corporate Finance - Hong Kong	Hong Kong	2026-12-09	2027-06-01	174	M&A / Advisory	Publication
 Mizuho	2027 Summer Internship Program, Risk Management (Market Risk) - Hong Kong	Hong Kong	2026-12-09	2027-06-01	174	Risques	Publication
 Moelis	2027 Off-Cycle Intern, Investment Banking – Paris	Paris	2026-12-15	2027-07-01	198	M&A / Advisory	Publication
@@ -354,7 +345,6 @@ Oddo BHF	Praktikant (m/w/d) - Produktmanagement (Liquide Investments)	Francfort	
 Oddo BHF	Praktikant (m/w/d)- Bereich Produktmanagement / Asset Management	Francfort	2026-07-24	2026-09-01	39	Gestion d'actifs	Publication
 Oddo BHF	Werkstudent (m/w/d) - Finanzierungen & Einlagen (Private Wealth Management)	Francfort	2026-08-25	2027-03-01	188	Banque privée / Wealth	Publication
 Oddo BHF	Stage Client Servicing - Asset Management - Janvier 2027	Paris	2026-08-26	2027-01-01	128	Gestion d'actifs	Publication
-Oddo BHF	Praktikant (m/w/d) - Business Development im Bereich COO Corporates & Markets	Francfort	2026-08-27	2026-12-01	96	Recherche	Publication
 Oddo BHF	Stage Chef de Projet Evénementiel Junior - Asset Management -Janvier 2027	Paris	2026-08-28	2027-01-01	126	Gestion d'actifs	Publication
 Oddo BHF	V.I.E. Equity Sales & Corporate Access (Vienna)	Vienne (Autriche)	2026-11-16	2027-02-01	77	Sales	Publication
 Oddo BHF	VIE Corporate Development	Nantes	2026-11-17	2027-02-01	76	M&A / Advisory	Publication
@@ -363,12 +353,10 @@ Oddo BHF	Werkstudent (m/w/d) im RFP-Bereich / ODDO BHF Asset Management	Francfor
 Oddo BHF	Stage Analyse ESG - Equity Research (Janvier 2027)	Paris	2026-12-04	2027-01-01	28	Recherche	Publication
 Oddo BHF	Stage Juridique Private Equity (Juillet 2027)	Paris	2026-12-04	2027-07-01	209	Private equity / Dette privée	Publication
 Oddo BHF	PPI/Stage Juridique Asset Management (Juillet 2027)	Paris	2026-12-04	2027-07-01	209	Gestion d'actifs	Publication
-Oddo BHF	Stage Juridique Corporate & Regulatory (Juillet 2027)	Paris	2026-12-04	2027-07-01	209	Structuration	Publication
 Oddo BHF	Werkstudent (m/w/d) - Private Wealth Management Nürnberg	Nuremberg	2026-12-09	2027-03-01	82	Banque privée / Wealth	Publication
 Oddo BHF	VIE Equity Research (London)	Londres	2026-12-14	2027-04-01	108	Recherche	Publication
 Oddo BHF	Stage Analyse Secteur Small Caps - Equity Research - LYON (Janvier 2027)	Lyon	2026-12-15	2027-01-01	17	Recherche	Publication
 Oddo BHF	Praktikant/Werkstudent (m/w/d) - Private Wealth Management Köln	Cologne	2026-12-22	2027-04-01	100	Banque privée / Wealth	Publication
-Oddo BHF	Werkstudent (m/w/d) - Private Wealth Management Frankfurt	Francfort	2026-12-22	2027-03-01	69	Banque privée / Wealth	Publication
 Oddo BHF	Stage Product Specialist Equity - Asset Management - Janvier 2027	Paris	2026-12-24	2027-01-01	8	Gestion d'actifs	Publication
 PDT Partners	Summer 2027 Quantitative Research Intern - PhD/Postdoctoral	New York	2026-10-07	2027-06-01	237	Quant / Strats	Publication
 PJT Partners	2027 Summer Associate - PJT Camberview (Governance)	New York	2026-10-14	2027-06-01	230	M&A / Advisory	Publication
@@ -428,15 +416,14 @@ Société Générale	Trainee	Taipei	2026-12-18	2027-01-01	14	Marchés de capitau
 Société Générale	Trainee	Hong Kong	2026-12-24	2027-01-01	8	Sales	Publication
 Société Générale	Stage Chargés d'affaire Banque Privée Internationale - H/F	Luxembourg	2026-12-24	2027-01-01	8	Banque privée / Wealth	Publication
 Standard Chartered	Mergers & Acquisitions Corporate & Investment Banking Internship Singapore Programme 2027	Singapour	2026-12-21	2027-06-01	162	M&A / Advisory	Repérage par le robot
-Standard Chartered	Markets Intern US 2027	New York	2026-12-22	2027-06-01	161	Structuration	Repérage par le robot
+Standard Chartered	Markets Intern US 2027	New York	2026-12-22	2027-06-01	161	Sales probable	Repérage par le robot
 Standard Chartered	2027 Treasury Intern UAE	Dubaï	2026-12-22	2027-06-01	161	Banque privée / Wealth	Repérage par le robot
 Standard Chartered	2027 Treasury Intern Singapore	Singapour	2026-12-22	2027-06-01	161	Banque privée / Wealth	Repérage par le robot
 Standard Chartered	Coverage Banking Intern Germany 2027	Francfort	2026-12-22	2027-06-01	161	M&A / Advisory	Repérage par le robot
 Standard Chartered	Coverage Banking Intern China Shenzhen 2027	Shenzhen	2026-12-23	2027-06-01	160	M&A / Advisory	Repérage par le robot
 State Street	Sales Enablement- Summer internship - CRD	Boston	2026-12-17	2027-06-01	166	Autre	Publication
-TD	Actuarial Intern/Co-op (Fall 2027)	Toronto	2026-12-16	2027-09-01	259	Trading	Publication
 TD	2027 Summer Internship - Investment Banking (Global Energy, Power and Utilities Team)	Londres	2026-12-21	2027-06-01	162	M&A / Advisory	Publication
-TP ICAP	TP ICAP 2027 Global Broking Summer Internship	New York	2026-12-10	2027-06-01	173	Structuration	Publication
+TP ICAP	TP ICAP 2027 Global Broking Summer Internship	New York	2026-12-10	2027-06-01	173	Sales probable	Publication
 Tikehau Capital	Internship - Credit Research (H/F) - January 2027	Paris	2026-08-10	2027-01-01	144	Recherche	Publication
 Tikehau Capital	Internship - Fund Operations (H/F) - Luxembourg - November 2026	Luxembourg	2026-09-24	2026-11-01	38	Middle / Back office	Publication
 Tikehau Capital	Internship - Private Equity - January 2027 - London	Londres	2026-10-02	2027-01-01	91	Private equity / Dette privée	Publication
