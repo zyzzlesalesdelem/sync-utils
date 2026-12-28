@@ -501,16 +501,21 @@ def nettoie_fiches(offers):
                 o["sec_tr"] = cle()
         if o.get("company") == "Jane Street" and o.get("langs") == ["Espagnol"]:
             o.pop("langs")  # annonce relue le 27/12 : l'espagnol, l'italien, l'allemand… y sont « a plus »
-        cond = [l for l in o.get("profil") or [] if _LANG_COND.search(l)]
-        if cond and o.get("langs"):  # langue demandée seulement à une partie des candidats (JPMorgan : « LatAm applicants only »)
-            reste = find_langs("\n".join(l for l in o["profil"] if l not in cond))
-            vise = [k for k in o["langs"] if k in find_langs(re.sub(r"(?i)\bonly\s*[:–-]", " ", " ".join(cond))) and k not in reste]
-            o["langs"] = [k for k in o["langs"] if k not in vise]
-            if not o["langs"]:
-                o.pop("langs")
-        if cond and o.get("skills"):
-            autres = "\n".join(l for l in o["profil"] if l not in cond)
-            o["skills"] = [k for k in o["skills"] if k not in _LANGS or k in (o.get("langs") or []) or re.search(rf"(?i)\b(?:{_LANGS[k]})\b", autres)]
+        prof = o.get("profil") or []
+        exig, cite = statut_langues(prof, o.get("city"), o.get("title"))
+        ecrite = max(_STOP, key=lambda k: len(re.findall(_STOP[k], " ".join(prof + (o.get("missions") or [])), re.I)))  # annonce rédigée dans cette langue : elle reste exigée
+        txt_ = " ".join(prof + (o.get("missions") or []))
+        ecrite = ecrite if len(re.findall(_STOP[ecrite], txt_, re.I)) > max(3, 1.5 * len(re.findall(_STOP_REF, txt_, re.I))) else ""
+        old = o.get("langs") or []
+        langs_ = [k for k in old if k not in cite or k == ecrite]
+        langs_ += [k for k in exig if k not in langs_]
+        if langs_:
+            o["langs"] = langs_[:3]
+        else:
+            o.pop("langs", None)
+        if o.get("skills") and any(_LANG_COND.search(l) for l in prof):
+            autres = "\n".join(l for l in prof if not _LANG_COND.search(l))
+            o["skills"] = [k for k in o["skills"] if k not in _LANGS or re.search(rf"(?i)\b(?:{_LANGS[k]})\b", autres)]
         if "/job/210816694" in (o.get("url") or ""):
             o["visa"] = "droit"  # annonce relue le 28/12 : « you must be authorized to work in the U.S. »
         lignes = [c for l in (o.get("profil") or []) + (o.get("missions") or []) if not _LANG_COND.search(l) for c in re.split(r"(?<=[.;])\s+", l) if not _NON_SOC.search(c)]
@@ -1819,7 +1824,7 @@ _LANGS = {"Allemand": r"german|deutsch|allemand|tedesco|alem[áa]n", "Italien": 
           "Chinois": r"mandarin|chinese|chinois|cantonese|cantonais", "Arabe": r"arabic|arabe", "Russe": r"russian|russe",
           "Coréen": r"korean|coréen", "Suédois": r"swedish|suédois", "Norvégien": r"norwegian", "Danois": r"danish|danois",
           "Tchèque": r"czech|tchèque", "Turc": r"turkish|turc", "Grec": r"greek|grec", "Hongrois": r"hungarian|hongrois", "Roumain": r"romanian|roumain",
-          "Hébreu": r"hebrew|hébreu", "Hindi": r"hindi"}
+          "Hébreu": r"hebrew|hébreu", "Hindi": r"hindi", "Indonésien": r"bahasa(?: indonesia)?|indonesian", "Langue nordique": r"nordic language|scandinavian language"}
 _LVL = (r"fluent|fluency|fluently|proficien\w*|native|mother tongue|business[- ]level|working knowledge|excellent|strong|very good|good command|"
         r"command of|ma[îi]tris(?:e[rz]?|ant)|parlez|courant|bilingue|parfaite?|excellente?|bonne|niveau|C1|C2|sehr gute|gute|flie(?:ß|ss)end|verhandlungssicher|"
         r"ottim[ao]|buon[ao]|dominio|nivel|perfect|full professional")
@@ -1852,6 +1857,66 @@ _LANG_COND = re.compile(r"(?i)\b(?:latam|latin america\w*|brazil\w*|[\w/&-]+)\s+
 
 def sans_langue_conditionnelle(t):
     return _LANG_COND.sub(" ", t or "")
+
+
+# ---- lecture phrase par phrase : langue exigée, appréciée, au choix, ou demandée à une partie des candidats seulement
+_L_OPT = re.compile(r"(?i)\bplus\b|advantage|beneficial|favou?rabl|\basset\b|desirable|preferred|preferab|nice to have|ideally|differential|not (?:required|a must|a prerequisite|mandatory)|optional|"
+                    r"welcome to apply|all levels|appreciated|\bbonus\b|would be (?:useful|helpful)|\batouts?\b|appréci|souhait|idéalement|von vorteil|w[üu]nschenswert|idealerweise|gradit|valorable|se valora|preferibil|\bpr[ée]\b|een pré")
+_L_CUE = re.compile(r"(?i)\b(?:fluen\w*|proficien\w*|native|mother tongue|bilingu\w*|command|spoken|speak\w*|written|verbal|oral|languages?|language skills|mandatory|required|essential|(?:professional|advanced|intermediate|business|good|excellent|"
+                    r"very good|strong) (?:level|knowledge|skills)?|professional|[abc][12]|ma[îi]tris\w*|courant\w*|parle[zr]?|langues?|kenntnisse|\w+kenntnisse|flie(?:ß|ss)end\w*|verhandlungssicher\w*|wort und schrift|muttersprach\w*|"
+                    r"madrelingua|fluente|ottim[ao]|conoscenza|dominio|nivel|nativo|idiomas?|beheersing|vloeiend)\b")
+_L_NOT = (r"(?!\W+(?:(?:and|or|et|&) [\w-]+ )?(?:or international|universit|college|educational|institution|market|client|customer|investor|bank|econom|team|desk|coverage|office|entit|subsidiar|branch|region|stock|equit|bond|gaap|law|"
+          r"government|compan|corporate|real estate|retail|business|sector|speaking (?:market|client|region)|private equity|domestic|citizen|national))")
+_L_RX = {k: re.compile(r"\b(?:" + v + r")(?:-|kenntnisse|sprachkenntnisse|sprachige\w*)?(?!\w)" + _L_NOT, re.I) for k, v in _LANGS.items()}
+_L_EN = r"(?:english|anglais|englisch\w*|inglese|ingl[ée]s|engels\w*)"
+_L_COND = re.compile(r"(?i)\b(?:applicants?|candidates?|applications?|roles?|positions?) only\b|\bfor (?:the )?(?:applicants|candidates|applications|roles|positions) (?:applying|based|in|to|for)\b|\bif (?:you are |you're )?applying (?:to|for)\b")
+_L_VILLE = {"Milan": "Italien", "Rome": "Italien", "Madrid": "Espagnol", "Mexico": "Espagnol", "Francfort": "Allemand", "Munich": "Allemand", "Berlin": "Allemand", "Hambourg": "Allemand", "Düsseldorf": "Allemand", "Vienne": "Allemand",
+            "Zurich": "Allemand", "Amsterdam": "Néerlandais", "Tokyo": "Japonais", "Séoul": "Coréen", "Sao Paulo": "Portugais", "Lisbonne": "Portugais", "Varsovie": "Polonais", "Shanghai": "Chinois", "Pékin": "Chinois"}
+
+
+def _l_dans(t):
+    """Langues citées dans ce morceau (« polish » sans majuscule est un verbe)."""
+    return [k for k, rx in _L_RX.items() if any(m.group(0)[0].isupper() or not m.group(0).startswith("polish") for m in rx.finditer(t))]
+
+
+def statut_langues(lignes, city="", title=""):
+    """(exigées, seulement citées) : « exigées » = demandées à tous les candidats ; « citées » = appréciées, au choix avec le français ou l'anglais, ou réservées à d'autres candidats."""
+    exig, cite = [], []
+    for l in lignes:
+        l = re.sub(r"\(((?:and|et|und|e|y|&) [^()]*)\)", r"\1", l or "")  # « English (and Italian) »
+        for ph0 in re.split(r"(?<=[.;?!])\s+|\n|;", l):
+            if not _l_dans(ph0):
+                continue
+            ph = re.sub(r"\([^()]*\)?", " ", ph0)  # les parenthèses précisent (niveau, liste) : elles n'exigent rien
+            cite += [k for k in _l_dans(ph0) if k not in cite and k not in _l_dans(ph)]
+            cond = bool(_L_COND.search(ph))
+            morceaux = re.split(r"\s*[,(]\s*|\s+(?:while|whereas|mais|but|sowie eine?)\s+", ph)
+            opt = [bool(_L_OPT.search(m)) for m in morceaux]
+            if any(opt):
+                i = opt.index(True)
+                for j in range(i, len(morceaux)):  # tout ce qui suit « desirable in French, Italian… »
+                    opt[j] = True
+                if not any(_l_dans(m) for m in morceaux[i:]) and not re.search(r"(?i)\b(?:additional|other|further|multiple|autres?|weitere\w*)\b", " ".join(morceaux[i:])):
+                    opt = [True] * len(morceaux)  # « German proficiency, a plus »
+                for j in range(i - 1, -1, -1):  # « French, Italian, Spanish… are a plus » : la liste qui précède
+                    m = morceaux[j]
+                    if re.match(r"(?i)(?:with|additional|further|other|any other|such as|knowledge of|additionally)\b", m) or not _L_CUE.search(m) and len(m.split()) <= 4:
+                        opt[j] = True
+                    else:
+                        break
+            sur = " , ".join(m for m, x in zip(morceaux, opt) if not x)
+            req = []
+            if _l_dans(sur):
+                paire = re.search(r"(?i)\b" + _L_EN + r"(?:\W+(?:\w+\W+){0,1}?)(?:and|et|und|e|y|en|&)\b|\b(?:and|et|und|e|y|en|&)\W+(?:\w+\W+)?" + _L_EN, sur)
+                choix = re.search(r"(?i)\beither\b", sur) or re.search(r"(?i)\b(?:or|ou|oder)\b", sur) and (
+                    re.search(r"(?i)french|fran[çc]ais|franz", sur) or re.search(r"(?i)" + _L_EN + r" (?:and/|et/|und/)?(?:or|ou|oder)\b|\b(?:or|ou|oder) " + _L_EN, sur))
+                if (paire or _L_CUE.search(sur)) and not choix:
+                    req = _l_dans(sur)
+            if cond:
+                req = [k for k in req if _L_VILLE.get(city) == k or k in _l_dans(title or "")]
+            exig += [k for k in req if k not in exig]
+            cite += [k for k in _l_dans(ph) if k not in req and k not in cite]
+    return exig, [k for k in cite if k not in exig]
 
 
 def find_langs(desc, title=""):
@@ -2158,6 +2223,8 @@ async def refine_starts(offers):
                 if o.get("company") in LECTURE_SOC:
                     ent = "\n".join(html_lines(_DESC_HTML.get(o["url"]) or _PAGE_CACHE.get(o["url"], ""))) or full or desc
                     langs = list(dict.fromkeys(langs_soc(ent) + [k for k in find_langs(ent, o.get("title", "")) if k in ("Allemand", "Italien", "Espagnol", "Néerlandais", "Polonais") and annonce_en(ent, k)]))[:3]
+                ex_, ci_ = statut_langues((desc or "").split("\n"), o.get("city"), o.get("title"))
+                langs = [k for k in langs if k not in ci_ or k in _STOP and annonce_en(desc, k)]  # appréciée, au choix ou réservée à d'autres candidats : pas exigée
                 if langs:
                     o["langs"] = langs
                 else:
