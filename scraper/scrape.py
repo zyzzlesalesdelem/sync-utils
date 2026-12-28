@@ -415,6 +415,30 @@ def lieu_sg(title, loc):
 # Classement sales tranché le 27/12/2026 après lecture des annonces : (société, intitulé, poste, métier, niveau sales)
 _FO, _MO = "Front office", "Middle / Back office"
 CLASSEMENT_RELU = [(co, re.compile(rx, re.I), role, metier, niv) for co, rx, role, metier, niv in (
+    # Structuration et Trading relus un par un le 28/12
+    ("Ardian", r"legal-structuration", "Autre", "Autre", None),
+    ("BNP Paribas", r"commercial & administrative officer", "Banque privée / Wealth", _FO, None),
+    ("BNP Paribas", r"asset finance & securitization", "Financement / Crédit", _FO, None),
+    ("ABN AMRO", r"large client desk", "Banque privée / Wealth", _FO, None),
+    ("UBS", r"^ca - intern", "Finance / Contrôle", "Risques / Contrôle", None),
+    ("UBS", r"asset servicing", "Middle / Back office", _MO, None),
+    ("Virtu", r"trading operations", "Middle / Back office", _MO, None),
+    ("Jane Street", r"trading desk operations", "Middle / Back office", _MO, None),
+    ("Five Rings", r"trading operations", "Middle / Back office", _MO, None),
+    ("Commerzbank", r"application operations", "Tech / Data", "Tech / Data", None),
+    ("Engie", r"market analyst", "Recherche", _FO, None),
+    ("Millennium", r"sector specialist", "Autre", _FO, None),
+    ("UniCredit", r"corporate investment products", "Marchés de capitaux", _FO, None),
+    ("UniCredit", r"im bereich markets", "Sales probable", _FO, "probable"),
+    ("Standard Chartered", r"^markets intern", "Sales probable", _FO, "probable"),
+    ("Mizuho", r"summer internship program, equities", "Sales probable", _FO, "probable"),
+    ("TP ICAP", r"global broking", "Sales probable", _FO, "probable"),
+    ("BNP Paribas", r"ccco securities services", "Autre", "Autre", None),
+    ("BNP Paribas", r"structured finance portfolio", "Financement / Crédit", _FO, None),
+    ("SMBC", r"structured finance|cash management", "Financement / Crédit", _FO, None),
+    ("Morgan Stanley", r"\d{4} finance internship", "Finance / Contrôle", "Risques / Contrôle", None),
+    ("Goldman Sachs", r"quantitative strats", "Quant / Strats", _FO, None),
+    ("Louis Dreyfus Company", r"merchandising intern", "Trading", _FO, None),
     ("UniCredit", r"equity & brokerage sales", "Sales", _FO, "sales"),
     ("Deutsche Bank (étudiants)", r"fixed income & currencies", "Sales & Trading", _FO, "sales"),
     ("Deutsche Bank (étudiants)", r"investment bank coverage", "M&A / Advisory", _FO, None),
@@ -514,6 +538,27 @@ def marque_fermees_et_copies(offers):
                 vues[cle] = o["id"]
 
 
+def marque_pas_stage(o):
+    """Poste de sales qui n'est pas un stage : gardé dans la liste avec une étiquette, jamais notifié. « Trainee » seul ne suffit pas : contrat ou durée lus."""
+    t = o.get("title", "")
+    lab = None
+    if o.get("sales_level"):
+        if re.search(r"\bV\.?\s?I\.?\s?E\b", t):
+            lab = "VIE"
+        elif re.search(r"(?i)\bapprenti|alternan(?:ce|t)", t):
+            lab = "apprentissage"
+        elif re.search(r"(?i)new analyst|full[- ]time (?:analyst|associate)", t):
+            lab = "emploi"
+        elif o.get("contrat_lu"):
+            lab = o["contrat_lu"]
+        elif re.search(r"(?i)\btrainee\b", t) and not re.search(r"(?i)intern|stage", t) and (o.get("dur_m") or 0) >= 18:
+            lab = f"contrat de {int(o['dur_m'])} mois"
+    if lab:
+        o["pas_stage"], o["no_notif"] = lab, 1
+    else:
+        o.pop("pas_stage", None)
+
+
 _GS_FICHES = {
     "ficc": (["General announcement: the tasks of the team are not detailed", "Division: buying and selling financial products for clients, with a global sales force", "Training, then work on real responsibilities"],
              ["Annonce générale : les missions exactes de l'équipe ne sont pas détaillées", "Division : achat et vente de produits financiers pour les clients, avec une force de vente mondiale", "Formation, puis travail sur de vraies responsabilités"]),
@@ -526,7 +571,41 @@ def fiche_goldman(o):
     if o.get("company") == "Goldman Sachs" and o.get("sales_level") and re.search(r"(?i)off[- ]?cycle|summer", o.get("title", "")):
         en, fr = _GS_FICHES["am" if re.search(r"(?i)asset management", o["title"]) else "ficc"]
         o["missions"], o["missions_fr"] = list(en), list(fr)
-        o.setdefault("start_note", "4 candidatures au maximum par an chez Goldman Sachs (annonce)")
+        if not o.get("start"):
+            o["start_note"] = "Ni date ni durée dans l'annonce : elles dépendent de l'école. 4 candidatures au maximum par an."
+
+
+# « Structuration » ou « Trading » lus dans le texte de la page : l'intitulé passe avant, un mot isolé ne suffit jamais (relu le 28/12)
+_PAGE_TITRE_OK = re.compile(STRUCT_RX + r"|\btrad(?:ing|er|ers)\b|market[- ]?mak", re.I)
+_PAGE_PREUVE = {
+    "Structuration": re.compile(r"(?i)structur(?:ing|er|ation|e) (?:of |de |des |les |new |complex )?(?:structured |derivative |investment )?(?:products|solutions|payoffs?|d[ée]riv|notes)|(?:design|develop|concevoir)\w* .{0,30}(?:structured|derivative|produits structur)|price .{0,20}(?:structured|derivative)|assist\w* (?:the )?structurers?"),
+    "Trading": re.compile(r"(?i)(?:manage|gérer|gestion d\w+) .{0,20}(?:trading book|book de trading|position)|execut\w+ (?:trades|orders)|market[- ]making|develop\w* .{0,20}trading strateg|assist\w* (?:the )?traders|n[ée]goci\w+ (?:des |de )?contrats|négocier des contrats|negotiat\w+ (?:customer )?contracts")}
+_PAGE_TITRES = [(re.compile(rx, re.I), role, metier) for rx, role, metier in (
+    (r"\bios\b|architecte entreprise|projets digitaux|ux/product|infrastructure internship|software|application operations|m[ée]thodes et qualit", "Tech / Data", "Tech / Data"),
+    (r"juridique|\blegal\b|rechts", "Autre", "Autre"),
+    (r"market intelligence|kommunikation|communication", "RH / Communication", "Autre"),
+    (r"training office", "RH / Communication", "Conformité / RH / Audit"),
+    (r"regulatory reporting|reporting|balance sheet|performance monitoring|international finance|^finance intern|canadian banking - finance|metrics", "Finance / Contrôle", "Risques / Contrôle"),
+    (r"home banking|corporate action|asset servicing|wholesale operation|\bgwo\b|filiales et participations|gestion des cr[ée]dits|comit[ée]s de cr[ée]dit|international markets trainee", "Middle / Back office", "Middle / Back office"),
+    (r"real estate debt|infrastructure debt|dette priv[ée]e|infrastructure transactions|real assets transactions|climate-tech|natural capital|growth partners|five arrows|secondaries", "Private equity / Dette privée", "Front office"),
+    (r"commercial banking|bancaires commerciaux|large corporate|client[èe]le entreprises|asset finance|transaction banking|transaction services|financing solutions|export financing|subsidiary banking|fmcg infra|consultant sectoriel", "Financement / Crédit", "Front office"),
+    (r"^banking (?:analyst|associate|off cycle)|public finance|fund opinions", "M&A / Advisory", "Front office"),
+    (r"responsible investing|product management|operational due diligence|\baccount (?:analyst|manager)|real estate working student|fixed income off-cycle", "Gestion d'actifs", "Front office"),
+    (r"private bank|banque priv|commercial & administrative officer", "Banque privée / Wealth", "Front office"),
+    (r"buyer|actuarial|payment product|firm management|central services|strateg\w+ (?:partnership|& ceo)|charg[ée]\S* de missions|vocational|apprentice hiring|summer student|channel performance|sustainability|explore nomura|\bseo\b", "Autre", "Autre"))]
+
+
+def role_page(o):
+    role = o.get("role")
+    if o.get("role_src") != "page" or role not in _PAGE_PREUVE or o.get("sales_level") or _PAGE_TITRE_OK.search(o.get("title", "")):
+        return
+    t = o.get("title", "")
+    for rx, r2, metier in _PAGE_TITRES:
+        if rx.search(t):
+            o["role"], o["metier"], o["front_office"] = r2, metier, metier == "Front office"
+            return
+    if not _PAGE_PREUVE[role].search(" . ".join(o.get("missions") or [])):
+        o["role"] = "Autre"  # intitulé vague : on garde l'offre en front office, sans lui inventer un métier
 
 
 def classement_relu(o):
@@ -2007,6 +2086,8 @@ async def refine_starts(offers):
             o.pop("detail_err", None)
             o["start_v"], o["detail_v"] = START_VERSION, DETAIL_VERSION
             o["fiche_v"] = FICHE_V
+            if ".tal.net/" in o["url"] and re.search(r"(?i)this opportunity is closed to applications", full or desc or ""):
+                o["gone410"] = 1  # page encore en ligne, mais candidatures closes
             if ".tal.net/" in o["url"]:
                 o["dl_v"] = 1
             if o.get("company") == "Macquarie":  # la ville est la ligne qui précède « Job ID » (« Geneva » venait d'un menu du site)
@@ -3436,11 +3517,17 @@ async def run() -> int:
         else:
             o.pop("excluded", None)
         regles_titre(o)
+        role_page(o)
         classement_relu(o)
         fiche_goldman(o)
+        marque_pas_stage(o)
+        if o.get("pas_stage") and o.get("contrat_lu"):
+            o.pop("unconf", None)
         apply_user_fix(o, fixes.get(o["id"]))
-        if o["id"] in niv_avant and o.get("sales_level") == "sales" and niv_avant[o["id"]] != "sales":
+        if o["id"] in niv_avant and o.get("sales_level") and niv_avant[o["id"]] != o["sales_level"]:
             o["no_notif"] = 1  # offre déjà connue, seulement reclassée : jamais de notif
+        if o["id"] in old and old[o["id"]].get("role") != o.get("role") and (o.get("first_seen") or "") < iso(NOW - timedelta(hours=6)):
+            o["no_notif"] = 1  # offre connue dont le métier vient d'être corrigé : pas de notif non plus pour les alertes par métier
         if is_event_title(o.get("title", "")):
             o["is_event"] = True  # journée découverte, webinaire… : montré dans l'onglet Événements, pas dans les offres
         else:
@@ -3778,7 +3865,22 @@ VERIFIED = {
     "https://job-boards.greenhouse.io/galaxydigitalservices/jobs/6242350004": {"start": "2027-06", "starts": ["2027-06"], "duration": "9 sem.", "dur_m": 2.1,
         "start_src": "page", "start_note": "Programme du 7 juin au 6 août 2027 (annonce)"},
     "https://jobs.commerzbank.com/index.php?ac=jobad&id=63456": {"start": "2027-04", "starts": ["2027-04"], "start_src": "page",
-        "start_note": "Poste de trainee en CDI, premier jour le 1er avril 2027 (annonce) : pas un stage"},
+        "contrat_lu": "CDI", "start_note": "Poste de trainee en CDI, premier jour le 1er avril 2027 (annonce) : pas un stage"},
+    "https://jobs.commerzbank.com/index.php?ac=jobad&id=63258": {"start": "2027-02", "starts": ["2027-02"], "start_src": "page", "contrat_lu": "CDI",
+        "start_note": "Poste de trainee en CDI à partir du 1er février 2027 (annonce) : pas un stage"},
+    # dates et dates limites des offres sales relues le 28/12 (rien n'est rempli quand l'annonce ne le dit pas)
+    "https://ekbq.fa.em2.oraclecloud.com/hcmUI/CandidateExperience/en/sites/CX_2/job/2610": {"start": "asap", "starts": ["asap"], "start_src": "title"},
+    "https://db.recsolu.com/external/requisitions/peMNnhnvhIBj-AzUqy2KPQ": {"duration": "10 sem.", "dur_m": 2.3, "deadline": "2026-12-28",
+        "start_note": "Programme 2028 de 10 semaines, mois non précisé (annonce)"},
+    "https://mufgub.wd3.myworkdayjobs.com/en-US/MUFG-Careers/job/Seoul-Branch---Grand-Central-Bldg/Global-Markets-Department---Global-Corporate-Sales-team-Intern": {"duration": "6-12 mois", "dur_m": 12.0},
+    "https://nomuracampus.tal.net/vx/lang-en-GB/mobile-0/appcentre-1/brand-4/candidate/so/pm/1/pl/1/opp/1587-": {
+        "start_note": "Dates à proposer dans ta candidature (annonce)"},
+    "https://group.bnpparibas/emploi-carriere/offre-emploi/2027-apac-long-internship-programme-global-markets-": {"start_note": "Début selon les besoins de l'équipe (annonce)"},
+    "https://search.jobs.barclays/job/london/sales-trading-and-structuring-off-cycle-internship-programme-2027": {"start_note": "Mois de début non indiqué dans l'annonce"},
+    "https://search.jobs.barclays/job/dubai/sales-trading-and-structuring-off-cycle-internship-programme-2027": {"start_note": "Mois de début non indiqué dans l'annonce"},
+    "https://search.jobs.barclays/job/frankfurt-am-main/sales-trading-and-structuring-off-cycle-internship-programme-2027": {"start_note": "Mois de début non indiqué dans l'annonce"},
+    "https://morganstanley.tal.net/vx/candidate/so/pm/1/pl/1/opp/21623": {"start_note": "Mois de début non indiqué ; ouvert aux diplômés récents et aux diplômés 2027 (annonce)"},
+    "https://jefferies.tal.net/vx/mobile-0/appcentre-ext/brand-4/candidate/so/pm/1/pl/2/opp/2061": {"gone410": 1},  # « closed to applications »
     "https://jpmc.fa.oraclecloud.com/hcmUI/CandidateExperience/en/sites/CX_1001/job/210813506": {"start": "2027-03", "starts": ["2027-03"], "start_src": "page",
         "duration": "12-24 mois", "dur_m": 24.0, "start_note": "Job étudiant à temps partiel dès mars 2027, pendant un ou deux ans (annonce)"},
     "https://recrutement.altays-progiciels.com/oddo/fr/offres/intern-product-development-client-solutions-mwd-2903058": {"duration": "6 mois", "dur_m": 6.0,
@@ -4007,7 +4109,7 @@ VERIFIED["https://jpmc.fa.oraclecloud.com/hcmUI/CandidateExperience/en/sites/CX_
     "missions": ["Support Sales executives in all aspects of the business", "Reporting, client requests and mailings", "Maintain CRM tools and mailing lists", "Prepare product presentations and help with events"],
     "missions_fr": ["Aider les sales dans toute leur activité", "Reporting, demandes clients et envois d'informations", "Tenir à jour le CRM et les listes de diffusion", "Préparer les présentations produits et aider pour les événements"],
     "profil": ["Enrolled in a Bachelor's or Master's degree for the whole contract, graduating March 2028 at the earliest", "Fluent in English and French", "Comfortable with Microsoft Office, organised and precise"],
-    "profil_fr": ["Inscrit en bachelor ou master pendant tout le contrat, diplôme en mars 2028 au plus tôt", "Anglais et français courants", "À l'aise avec Microsoft Office, organisé et rigoureux"], "langs": ["Français"]})
+    "deadline": "2027-01-31", "profil_fr": ["Inscrit en bachelor ou master pendant tout le contrat, diplôme en mars 2028 au plus tôt", "Anglais et français courants", "À l'aise avec Microsoft Office, organisé et rigoureux"], "langs": ["Français"]})
 
 # Fiches BBVA relues à la main dans les annonces le 25/12/2026 (le site limite les lectures du robot)
 VERIFIED.update({
