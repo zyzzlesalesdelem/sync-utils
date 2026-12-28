@@ -108,7 +108,7 @@ ROLES = [
 ROLES_RE = [(n, re.compile(rx, re.I)) for n, rx in ROLES]
 EVENT_RE = re.compile(r"insight (?:day|days|week|evening|event|programme|program|series)|spring (?:week|insight)|discovery (?:day|days|program(?:me)?|event)|"
                       r"open (?:day|house)|journ[ée]e (?:d[ée]couverte|portes ouvertes)|webinar|webinaire|\bforum\b|info(?:rmation)? session|"
-                      r"masterclass|career (?:catalyst|connects?|insights?)|early insights?|possibilities (?:series|summit)|opportunity summit|"
+                      r"networking breakfast|masterclass|career (?:catalyst|connects?|insights?)|early insights?|possibilities (?:series|summit)|opportunity summit|"
                       r"\bbootcamp\b|women in finance day|meet [a-z]+ (?:day|event)|recruitment event|networking (?:event|night|evening)|campus event|coffee chat", re.I)
 EVENT_JOB_RE = re.compile(r"\b(?:associate|analyst|manager|officer|coordinator|specialist|engineer|developer|assistant|administrator|"
                           r"executive|director|lead|stagiaire|intern(?!ship insight))\b(?!.*\b(?:insight|discovery|spring week|open day)\b)", re.I)
@@ -116,6 +116,8 @@ EVENT_JOB_RE = re.compile(r"\b(?:associate|analyst|manager|officer|coordinator|s
 
 def is_event_title(t):
     """Événement (journée découverte, webinaire…) et non un poste qui s'occupe d'événements (« Event Webinars Associate »)."""
+    if re.search(r"(?i)\bUK (?:Horizon|Pioneer)\b.*Work Experience Programme", t or ""):  # Rothschild : 3 jours, réservés aux élèves de terminale (year 13)
+        return True
     return bool(EVENT_RE.search(t or "")) and not (EVENT_JOB_RE.search(t or "") and not re.search(
         r"(?i)insight|discovery|spring week|open day|journ[ée]e|possibilities|summit|coffee chat|networking event", t or ""))
 
@@ -512,6 +514,21 @@ def marque_fermees_et_copies(offers):
                 vues[cle] = o["id"]
 
 
+_GS_FICHES = {
+    "ficc": (["General announcement: the tasks of the team are not detailed", "Division: buying and selling financial products for clients, with a global sales force", "Training, then work on real responsibilities"],
+             ["Annonce générale : les missions exactes de l'équipe ne sont pas détaillées", "Division : achat et vente de produits financiers pour les clients, avec une force de vente mondiale", "Formation, puis travail sur de vraies responsabilités"]),
+    "am": (["General announcement: the tasks of the team are not detailed", "Division: client relationships and investment solutions for clients", "Training, then work on real responsibilities"],
+           ["Annonce générale : les missions exactes de l'équipe ne sont pas détaillées", "Division : relation avec les clients et solutions d'investissement", "Formation, puis travail sur de vraies responsabilités"])}
+
+
+def fiche_goldman(o):
+    """Goldman publie le même texte général pour tous ses stages (pages relues le 28/12) : on le dit, sans inventer de missions."""
+    if o.get("company") == "Goldman Sachs" and o.get("sales_level") and re.search(r"(?i)off[- ]?cycle|summer", o.get("title", "")):
+        en, fr = _GS_FICHES["am" if re.search(r"(?i)asset management", o["title"]) else "ficc"]
+        o["missions"], o["missions_fr"] = list(en), list(fr)
+        o.setdefault("start_note", "4 candidatures au maximum par an chez Goldman Sachs (annonce)")
+
+
 def classement_relu(o):
     for co, rx, role, metier, niv in CLASSEMENT_RELU:
         if o.get("company") == co and rx.search(o.get("title", "")):
@@ -539,6 +556,23 @@ def regles_titre(o):
     if co == "TotalEnergies Trading":
         for rx, role, metier in ((r"digital|innovation|\bdata\b", "Tech / Data", "Tech / Data"), (r"regulatory|reporting", "Finance / Contrôle", "Risques / Contrôle"),
                                  (r"trade support|middle office|back office", "Middle / Back office", "Middle / Back office"), (r"coordinator|engagement", "Autre", "Autre")):
+            if re.search(rx, t, re.I):
+                poser(role, metier)
+                break
+    if co == "Ardian" and not re.search(r"(?i)\bit\b|\bdata\b|legal|juridique|compliance|audit|sustainab|\bsales\b|corporate finance|capital markets", t):
+        if re.search(r"(?i)fund finance", t):  # comptabilité et reporting des fonds
+            poser("Finance / Contrôle", "Risques / Contrôle")
+        elif re.search(r"(?i)secondaries|infrastructure|expansion|buyout|private equity|customized solutions|investor (?:relations|solutions)", t):
+            poser("Private equity / Dette privée", "Front office")
+    if co in ("UniCredit", "Deutsche Bank (étudiants)") or (co == "BNP Paribas" and re.search(r"CEO Office", t)):
+        for rx, role, metier in (
+                (r"rechtsabteilung|rechtsbereich|\blegal\b|corporate history|group governance|start lab|buddy unicredit|ceo office|\bcao\b|management consulting|immobiliengutachter|merchant acquiring|investment bank . central", "Autre", "Autre"),
+                (r"kommunikation|communications", "RH / Communication", "Autre"),
+                (r"digital & information|digital security", "Tech / Data", "Tech / Data"),
+                (r"finance / (?:balance|performance)|chief financial office", "Finance / Contrôle", "Risques / Contrôle"),
+                (r"account & master data", "Middle / Back office", "Middle / Back office"),
+                (r"privatkundenbank", "Autre", "Banque de détail"),
+                (r"firmenkunden|large corporates\b(?!.*coverage)|in der corporate bank", "Financement / Crédit", "Front office")):
             if re.search(rx, t, re.I):
                 poser(role, metier)
                 break
@@ -857,7 +891,7 @@ def html_lines(h):
     return out
 
 
-SEC_JUNK = re.compile(r"\{\{|^das deutsche bank praktikum|^ort: |^individuell planbar|we love hearing from anyone|^with [\d,]+ investment professionals|strives to provide outstanding|navigate an increasingly complex world|we can make a great impact for our client|involved in the following areas\W*$|^desirable qualities include\W*$|open to people with disabilities|will be responsible for the following activities\W*$|^we look for .{0,40}candidates who\W*$|your summer will be shaped|you(?:[’\']|’)?ll spend your days|working students, interns|requirements listed above|see above and/or contact|eeo policy|know your rights|\}\}|application limit|recommended jobs|application status|return to |close job|job share|apply now|sign in|"
+SEC_JUNK = re.compile(r"^cerca per parola chiave|^posizioni global|^digital, tech & data management$|^audit, risk, compliance & legal$|^lending, finance, accounting|\{\{|^das deutsche bank praktikum|^ort: |^individuell planbar|we love hearing from anyone|^with [\d,]+ investment professionals|strives to provide outstanding|navigate an increasingly complex world|we can make a great impact for our client|involved in the following areas\W*$|^desirable qualities include\W*$|open to people with disabilities|will be responsible for the following activities\W*$|^we look for .{0,40}candidates who\W*$|your summer will be shaped|you(?:[’\']|’)?ll spend your days|working students, interns|requirements listed above|see above and/or contact|eeo policy|know your rights|\}\}|application limit|recommended jobs|application status|return to |close job|job share|apply now|sign in|"
                       r"cookie|privacy|share this|save job|back to (?:search|results)|view all jobs|similar jobs|log ?in|create (?:an )?alert", re.I)
 SEC_BLURB = re.compile(r"since (?:18|19|20)\d\d|known as|global leader|leading (?:global|international|provider|investment)|"
                        r"we(?:'re|’re| are) (?:looking|a |an |one|proud|committed|a global)|driven by|people worldwide|countries (?:around|across)|"
@@ -3339,6 +3373,8 @@ async def run() -> int:
                               r"[a-z ]+ (?:risk|compliance|research|client advisory|information technology|technology|operations)", o["city"] or "")
                  or re.search(r"(?i)\b(risk|compliance|research|criterion|advisory|technology|operations|controlling|audit|treasury)\b", o["city"] or "")):
             o["city"] = "Non précisée"  # UBS met souvent un pays ou un métier à la place de la ville
+        if o.get("company") == "UniCredit" and "/AT-EXT-" in o["url"] and o.get("city") in ("Working Student", "Non précisée", "", None):
+            o["city"] = "Vienne"  # UniCredit Bank Austria (annonces relues le 28/12)
         if o.get("city") in VILLES_A_CORRIGER:
             o["city"] = VILLES_A_CORRIGER[o["city"]]
         if is_true_sales(o.get("title", "")) and o.get("role") in (None, "", "Autre", "Recherche", "Structuration", "Trading", "Gestion d'actifs", "Banque privée / Wealth", "Marchés de capitaux"):
@@ -3401,6 +3437,7 @@ async def run() -> int:
             o.pop("excluded", None)
         regles_titre(o)
         classement_relu(o)
+        fiche_goldman(o)
         apply_user_fix(o, fixes.get(o["id"]))
         if o["id"] in niv_avant and o.get("sales_level") == "sales" and niv_avant[o["id"]] != "sales":
             o["no_notif"] = 1  # offre déjà connue, seulement reclassée : jamais de notif
@@ -3939,6 +3976,39 @@ def still_online(o):
     return all(w in low for w in key) if key else True
 
 
+# Annonces de sales relues à la main le 28/12/2026
+VERIFIED.update({
+    "https://jobs.citi.com/job/sao-paulo/markets-sales-and-trading-internship-sao-paulo-brazil-2027/": {
+        "missions": ["Join the Markets team in a rotational internship", "Support financing solutions for corporations, governments and institutional investors", "Learn about a range of market products and services"],
+        "missions_fr": ["Rejoindre l'équipe Markets dans un stage en rotation", "Participer aux solutions de financement proposées aux entreprises, aux États et aux investisseurs institutionnels", "Découvrir une gamme de produits et services de marché"],
+        "profil": ["Graduating by December 2028", "Strong analytical and problem-solving skills", "Proficient in Word, Access, Excel and PowerPoint"],
+        "profil_fr": ["Diplôme prévu au plus tard en décembre 2028", "Esprit d'analyse et de résolution de problèmes", "Maîtrise de Word, Access, Excel et PowerPoint"]},
+    "https://jpmc.fa.oraclecloud.com/hcmUI/CandidateExperience/en/sites/CX_1001/job/210811687": {
+        "start": "2027-06", "starts": ["2027-06"], "start_src": "page", "deadline": "2026-12-31",
+        "missions": ["Support senior colleagues with market research and client meeting preparation", "Follow markets and their impact on clients", "Help develop trade ideas and review client portfolios", "Research products suited to corporate and institutional clients"],
+        "missions_fr": ["Aider les sales seniors : recherche de marché et préparation des rendez-vous clients", "Suivre les marchés et leur impact sur les clients", "Participer aux idées de trade et à la revue des portefeuilles clients", "Étudier les produits adaptés aux entreprises et aux institutionnels"],
+        "profil": ["Bachelor's degree ending December 2028 to June 2029, or Master's within two years of the Bachelor's", "Strong quantitative and analytical skills", "Work authorization in the United States: no visa sponsorship"],
+        "profil_fr": ["Bachelor terminé entre décembre 2028 et juin 2029, ou master dans les deux ans après le bachelor", "Solides capacités quantitatives et d'analyse", "Droit de travailler aux États-Unis : aucun parrainage de visa"]},
+    "https://careers.blackrock.com/job/chicago/2027-quantitative-masters-internship-program-sales-and-relationship-management-institutional-wealth/": {
+        "missions": ["Create and present investment solutions for clients, including options-based strategies (SpiderRock team)", "Develop relationships with distributors of the firm's products", "Contribute to marketing strategies for new business"],
+        "missions_fr": ["Construire et présenter des solutions d'investissement aux clients, dont des stratégies à base d'options (équipe SpiderRock)", "Développer les relations avec les distributeurs des produits de la société", "Contribuer aux stratégies marketing pour gagner de nouveaux clients"]},
+    "https://santander.wd3.myworkdayjobs.com/en-US/SantanderCareers/job/Madison-Ave-Corp/XMLNAME-2028-Markets--Sales---Trading--Summer-Analyst-Program_Req1638400": {
+        "missions": ["Training on Santander CIB, then practice with the Markets (Sales & Trading) team in New York", "Learn global markets strategies and client solutions", "Provide and analyse information used to build client solutions"],
+        "missions_fr": ["Formation à Santander CIB, puis pratique dans l'équipe Markets (Sales & Trading) à New York", "Découvrir les stratégies de marché et les solutions pour les clients", "Fournir et analyser les informations utiles aux solutions proposées aux clients"]},
+    "https://jefferies.tal.net/vx/mobile-0/appcentre-ext/brand-4/candidate/so/pm/1/pl/2/opp/1781-": {
+        "missions": ["Work with the Equity Sales team in São Paulo and support the US team", "Take part in projects and share ideas with the team", "Discover the range of equity products"],
+        "missions_fr": ["Travailler avec l'équipe Equity Sales à São Paulo et aider l'équipe américaine", "Participer aux projets et proposer des idées à l'équipe", "Découvrir la gamme de produits actions"]},
+    "https://db.recsolu.com/external/requisitions/WQ55rW9XfufTj1AF-IiiPw": {
+        "missions": ["Placement in Sales, Trading or Structuring within Fixed Income & Currencies (rates, FX, credit)", "Explore and pitch your own business ideas", "Exposure to products, clients and market trends"],
+        "missions_fr": ["Placement en sales, trading ou structuration au sein de Fixed Income & Currencies (taux, change, crédit)", "Explorer et présenter tes propres idées", "Contact avec les produits, les clients et les tendances de marché"],
+        "start_note": "Période à convenir avec la banque (annonce)"},
+})
+VERIFIED["https://jpmc.fa.oraclecloud.com/hcmUI/CandidateExperience/en/sites/CX_1001/job/210813506"].update({
+    "missions": ["Support Sales executives in all aspects of the business", "Reporting, client requests and mailings", "Maintain CRM tools and mailing lists", "Prepare product presentations and help with events"],
+    "missions_fr": ["Aider les sales dans toute leur activité", "Reporting, demandes clients et envois d'informations", "Tenir à jour le CRM et les listes de diffusion", "Préparer les présentations produits et aider pour les événements"],
+    "profil": ["Enrolled in a Bachelor's or Master's degree for the whole contract, graduating March 2028 at the earliest", "Fluent in English and French", "Comfortable with Microsoft Office, organised and precise"],
+    "profil_fr": ["Inscrit en bachelor ou master pendant tout le contrat, diplôme en mars 2028 au plus tôt", "Anglais et français courants", "À l'aise avec Microsoft Office, organisé et rigoureux"], "langs": ["Français"]})
+
 # Fiches BBVA relues à la main dans les annonces le 25/12/2026 (le site limite les lectures du robot)
 VERIFIED.update({
     # annonces relues à la main le 27/12 : page en prose ou refusée au robot (429)
@@ -4176,7 +4246,7 @@ def alert_match(o, f):
     return not (f.get("tFO") and not o.get("front_office"))
 
 
-SALES_TITLE_RE = re.compile(r"\bsales\b|\bsalesperson\b|\bsales-?trad|\bventes?\b|\bvendeu(?:r|se)s?\b", re.I)
+SALES_TITLE_RE = re.compile(r"\bsales\b|\bsales?[- ]desk\b|\bsalesperson\b|\bsales-?trad|\bventes?\b|\bvendeu(?:r|se)s?\b", re.I)
 NOT_SALES_RE = re.compile(r"salesforce|pre-?sales|presales|sales tax|sales operations|sales ops\b|sales engineer|inside sales|"
                           r"sales enablement|sales excellence|sales planning|after[- ]sales|sales admin|points? de vente|"
                           r"ventes? (en )?magasin|vente à distance|conseill\w* de vente|h[ôo]te\w* de vente|"
@@ -4243,7 +4313,7 @@ SALES_EXCL_RE = re.compile(
     r"private equity|capital markets origination|commercial banking|corporate banking|real estate banking|\bcoo\b|transformation|"
     r"global capital markets|global banking|corporate bank|\bstrats?\b|quantitative strat|tech coverage|attach[ée]\w* commercia|assistant\w* commercia|d[ée]veloppement commercial|financial planner|client advisor|branch", re.I)
 SALES_STRICT_RE = re.compile(
-    r"\bsales\b|sales-?trad|\bsalesperson\b|\bventes?\b|\bvendeu(?:r|se)s?\b|client solutions?|institutional (?:client|sales|distribution|investors?)|"
+    r"\bsales\b|\bsales?[- ]desk\b|sales-?trad|\bsalesperson\b|\bventes?\b|\bvendeu(?:r|se)s?\b|client solutions?|institutional (?:client|sales|distribution|investors?)|"
     r"(?:fx|rates|fixed income|equit\w*|global markets|markets|derivatives|commodit\w*|investor|client|institutional)\s+coverage|"
     r"third[- ]party (?:wealth|distribution)|capital formation|\bclient group\b|fund distribution|wholesale distribution|"
     r"charg[ée] d.affaires (?:institutionnels|investisseurs)", re.I)
@@ -4406,7 +4476,7 @@ def ntfy_send(topic, title, body, click=None, priority=None, tags="briefcase", a
         return 200 <= r.status < 300
 
 
-VILLES_A_CORRIGER = {"Montral": "Montréal", "Nijmegen\\": "Nijmegen", "Les ARCS": "Les Arcs", "China": "Chine", "Colombia": "Colombie", "United Kingdom": "Royaume-Uni",
+VILLES_A_CORRIGER = {"Mehrere Standorte": "Plusieurs villes", "deutschlandweit Deutschland": "Plusieurs villes", "Montral": "Montréal", "Nijmegen\\": "Nijmegen", "Les ARCS": "Les Arcs", "China": "Chine", "Colombia": "Colombie", "United Kingdom": "Royaume-Uni",
                      "United States": "États-Unis", "US Company": "États-Unis", "North Carolina": "Caroline du Nord",
                      # métier, service ou code de bâtiment lu à la place de la ville
                      **dict.fromkeys(("Mufg", "Act", "Cdr", "Wp", "Bois", "Anti Financial Crime", "Financial Sanctions", "Rendicontazione ALM", "Quality Food Safety",
