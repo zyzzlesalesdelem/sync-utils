@@ -516,6 +516,13 @@ header .brand,.brand{display:flex;align-items:center;letter-spacing:-.01em;white
 
 .evn{display:flex;align-items:center;gap:14px;flex-wrap:wrap;margin:0 0 6px;font-size:14px;color:var(--text2)}.evn .btn{height:34px}.evn .btn[hidden]{display:none}.evt{font-size:12px;border:1px solid var(--line2);border-radius:4px;padding:1px 7px;color:var(--text2);white-space:nowrap}.ev .evp{flex-wrap:wrap}
 .evf select{min-width:0;max-width:100%}@media(min-width:761px){.evf select{width:178px}}
+.cells{display:contents}.card .co .ps{color:var(--warn);font-weight:600}
+#health details{display:block}#health summary{cursor:pointer;list-style:none}#health summary::-webkit-details-marker{display:none}#health summary u{text-underline-offset:3px;margin-left:6px;color:var(--muted)}#health details p{margin:6px 0 0}
+.pgn{align-self:center;color:var(--muted);font-size:14px;margin:0 8px}
+@media (max-width:760px){.card .ti{display:block;-webkit-line-clamp:none;overflow:visible}
+ .card .cells{grid-column:2/-1;display:flex;flex-wrap:wrap;line-height:1.5}.card .cells .cell{white-space:nowrap;margin:0;font-size:14px;line-height:1.5}
+ .card .cells .cell.start::before,.card .cells .cell.dur::before,.card .cells .cell.pub>span::before{content:""!important}.card .cells .cell.start:has(i)::before{content:"Début "!important}
+ .card .cells .cell:not(:last-child)::after,.card .cells .cell.pub .dl::before{content:"·";margin:0 6px;color:var(--faint);font-weight:400}.card .cells .cell.start{white-space:normal;max-width:100%}.card .cells .cell.pub{color:var(--muted);white-space:normal}.card .cells .cell.pub small{font-size:14px;white-space:nowrap}.card .cells .cell.pub .di:has(+.dl){display:none}.card .cells .cell.pub .di+.dl::before{content:"";margin:0}}
 </style>
 </head>
 <body>
@@ -787,16 +794,16 @@ function filtered(s=state()){
 const MC=['janv.','févr.','mars','avr.','mai','juin','juil.','août','sept.','oct.','nov.','déc.'];
 function startShort(o){if(o.start_p&&o.start_p.length)return o.start_p.join(' ou ');const l=starts(o);if(!l.length)return'';if(l.includes('asap'))return'Dès que possible';const y=[...new Set(l.map(x=>x.slice(0,4)))];
   if(y.length>1||l.length===1)return l.map(x=>MC[+x.slice(5)-1]+' '+x.slice(0,4)).join(' ou ');return l.map(x=>MC[+x.slice(5)-1]).join(', ').replace(/, ([^,]*)$/,' ou $1')+' '+y[0]}
-function pubCell(o){const d=dlLeft(o),lim=d!==null&&d>=0?`<small class="${d<=7?'lim':''}" title="Date limite de candidature">Limite ${fd(o.deadline)}</small>`:'';
-  return(o.published?`<span title="Date de publication par la société : ${esc(fdt(o.published))}">${o.pub30?'+ de 30 j':ago(o.published)}</span>`:`<small title="La société ne donne pas de date. Vue pour la première fois par le robot : ${esc(fdt(o.first_seen))}">${o.baseline?'Date inconnue':'Repérée '+ago(o.first_seen)}</small>`)+lim}
+function pubCell(o){const d=dlLeft(o),lim=d!==null&&d>=0?`<small class="dl ${d<10?'lim':''}" title="Date limite de candidature">Limite ${fd(o.deadline)}</small>`:'';
+  return(o.published?`<span title="Date de publication par la société : ${esc(fdt(o.published))}">${o.pub30?'+ de 30 j':ago(o.published)}</span>`:`<small class="di" title="La société ne donne pas de date. Vue pour la première fois par le robot : ${esc(fdt(o.first_seen))}">${o.baseline?'Date inconnue':'Repérée '+ago(o.first_seen)}</small>`)+lim}
 function cardHtml(o,x={}){const st=apps[o.id]&&apps[o.id].st;return `<article class="card ${selected===o.id?'active':''} ${readSet.has(o.id)?'read':''}" data-id="${o.id}"${x.close?' data-close':''}>
       ${logo(o.company)}
       <div class="c-main" style="min-width:0"><div class="ti">${esc(o.title_fr||o.title)}</div>
-        <div class="co"><span>${esc(o.company)}</span>${o.city?`<span class="cy">${esc(o.city)}</span>`:''}${isNew(o)?'<span class="nw">Nouveau</span>':''}${isGone(o)?'<span class="gn" title="Absente du site de la société, ou date limite passée">'+finTxt(o)+'</span>':''}${pastStart(o)?'<span>Début passé</span>':''}${st?`<span style="color:${STATUS_COL[st]||'var(--text2)'};font-weight:600">${esc(st)}</span>`:''}</div>${x.note||''}</div>
+        <div class="co"><span>${esc(o.company)}</span>${o.city?`<span class="cy">${esc(o.city)}</span>`:''}${isNew(o)?'<span class="nw">Nouveau</span>':''}${isGone(o)?'<span class="gn" title="Absente du site de la société, ou date limite passée">'+finTxt(o)+'</span>':''}${pastStart(o)?'<span>Début passé</span>':''}${o.pas_stage?`<span class="ps" title="${esc(o.pas_stage)}">Pas un stage</span>`:''}${st?`<span style="color:${STATUS_COL[st]||'var(--text2)'};font-weight:600">${esc(st)}</span>`:''}</div>${x.note||''}</div>
       <div class="cell city">${esc(o.city||'')}</div>
-      <div class="cell start">${esc(startShort(o))||'<i>'+esc(anDebut(o)||'non précisé')+'</i>'}</div>
+      <div class="cells"><div class="cell start">${esc(startShort(o))||'<i>'+esc(anDebut(o)||'non précisé')+'</i>'}</div>
       <div class="cell dur">${o.duration?esc(o.duration):'<i title="Durée non précisée dans l’annonce">—</i>'}</div>
-      <div class="cell pub">${pubCell(o)}</div>
+      <div class="cell pub">${pubCell(o)}</div></div>
       <div class="rbtns"><button class="hidebtn card-x" data-hide="${o.id}" title="${isHid(o)?'Remettre dans la liste':'Masquer cette offre (ne m’intéresse pas)'}">${isHid(o)?'↺':'✕'}</button>${star(favs.has(o.id),o.id)}</div></article>`}
 const TOG_N={tFO:o=>o.front_office&&!isHid(o),tSales:o=>o.front_office&&!isHid(o)&&isSales(o),tFav:o=>favs.has(o.id),tHid:o=>isHid(o),tNew:o=>o.front_office&&!isHid(o)&&isNew(o),tUnread:o=>o.front_office&&!isHid(o)&&!readSet.has(o.id)};
 function railSync(s,n){for(const t in TOG_N){const e=document.querySelector(`[data-n="${t}"]`);if(e)e.textContent=D.offers.filter(TOG_N[t]).length.toLocaleString('fr-FR')}
@@ -804,17 +811,18 @@ function railSync(s,n){for(const t in TOG_N){const e=document.querySelector(`[da
   document.querySelectorAll('[data-qt]').forEach(b=>b.classList.toggle('on',!!s[b.dataset.qt]));$('qSort').value=s.fSort;$('fDone').textContent='Voir '+n.toLocaleString('fr-FR')+' offre'+(n>1?'s':'');
   const k=FIELDS.filter(f=>f!=='fSort'&&f!=='q'&&s[f]).length+['tNew','tUnread','tHid','tNoLang'].filter(t=>s[t]).length;$('qFilt').lastChild.textContent='Filtres'+(k?' ('+k+')':'')}
 function render(){
-  const s=state(), rows=filtered(s), pages=Math.max(1,Math.ceil(rows.length/PER_PAGE));
+  // filtre par mois de début : les offres sans date ne disparaissent pas, elles suivent dans « Début à vérifier »
+  const s=state(), tous=filtered(s.fStart?{...s,tStartNone:true}:s), flou=s.fStart?tous.filter(o=>!startMonths(o).length):[], sure=flou.length?tous.filter(o=>startMonths(o).length):tous, rows=flou.length?[...sure,...flou]:tous, pages=Math.max(1,Math.ceil(rows.length/PER_PAGE));
   page=Math.min(page,pages);
   if($('sFav'))$('sFav').textContent=favs.size;
-  const unread=rows.filter(o=>!readSet.has(o.id)).length;
-  $('count').innerHTML=`<span><b>${rows.length}</b> offre${rows.length>1?'s':''}</span><span>${unread} non lue${unread>1?'s':''}</span><span>Page ${page} sur ${pages}</span>`+(unread?`<a href="#" id="markAll">Tout marquer comme lu</a>`:'');railSync(s,rows.length);
-  const ma=$('markAll');if(ma)ma.onclick=ev=>{ev.preventDefault();if(!confirm(`Marquer les ${unread} offres affichées comme lues ?`))return;rows.forEach(o=>readSet.add(o.id));saveRead();render()};
+  const unread=sure.filter(o=>!readSet.has(o.id)).length;
+  $('count').innerHTML=`<span><b>${sure.length}</b> offre${sure.length>1?'s':''}</span>`+(flou.length?`<span>+ ${flou.length} avec un début à vérifier</span>`:'')+(unread?`<a href="#" id="markAll">Tout marquer comme lu</a>`:'');railSync(s,sure.length);
+  const ma=$('markAll');if(ma)ma.onclick=ev=>{ev.preventDefault();if(!confirm(`Marquer les ${unread} offres affichées comme lues ?`))return;sure.forEach(o=>readSet.add(o.id));saveRead();render()};
   const slice=rows.slice((page-1)*PER_PAGE,page*PER_PAGE);
-  const sepAt=s.fStart&&s.tStartNone?slice.findIndex(o=>!o.start):-1;
-  $('list').innerHTML=slice.length?slice.map((o,i)=>(i===sepAt?`<div class="sepline">Début non précisé <small>l’annonce ne donne pas de date : à confirmer sur l’offre</small></div>`:'')+`
+  const sepAt=flou.length?slice.findIndex(o=>o===flou[0]):-1;
+  $('list').innerHTML=slice.length?slice.map((o,i)=>(i===sepAt?`<div class="sepline">Début à vérifier <small>l’annonce ne donne pas de date</small></div>`:'')+`
 ${cardHtml(o)}`).join(''):'<div class="empty">Aucune offre avec ces filtres.</div>';
-  const pg=[];if(pages>1){if(page>1)pg.push(`<button class="btn" data-page="${page-1}">← Précédent</button>`);if(page<pages)pg.push(`<button class="btn" data-page="${page+1}">Suivant →</button>`)}
+  const pg=[];if(pages>1){if(page>1)pg.push(`<button class="btn" data-page="${page-1}">← Précédent</button>`);pg.push(`<span class="pgn">Page ${page} sur ${pages}</span>`);if(page<pages)pg.push(`<button class="btn" data-page="${page+1}">Suivant →</button>`)}
   $('pager').innerHTML=pg.join('');
   if($('mAlerts').classList.contains('open'))renderNotifs();
   if(rows[0]&&matchMedia('(min-width:1101px)').matches&&(!selected||!rows.some(o=>o.id===selected)))showDetail(rows[0].id,false);
@@ -864,7 +872,7 @@ function showDetail(id,open=true){
   $('detail').innerHTML=`
     <div class="d-top"><button class="btn close-d" data-closedetail>← Retour</button><span></span><button class="linkb" data-copylink="${esc(o.id)}">Copier le lien</button></div>
     <div class="d-head">${logo(o.company)}<div style="min-width:0"><div class="co"><span class="cn">${esc(o.company)}</span>${o.city?`<span class="sep"></span><span class="loc"><svg class="ico"><use href="#i-pin"/></svg>${esc(o.city)}</span>`:''}</div><div class="d-title">${esc(o.title_fr||o.title)}</div>${o.title_fr?`<div class="orig">Titre d’origine (${esc(LANG_NAMES[o.title_lang]||'')}) : ${esc(o.title)}</div>`:''}</div></div>
-    <div class="d-tags">${fixT[o.id]?'<span class="tag me" title="Tes corrections passent avant celles du robot">Corrigée par toi</span>':''}${isGone(o)?'<span class="tag gone">${finTxt(o)}</span>':''}${o.role&&o.role!=='Autre'?`<span class="tag g">${esc(o.role)}</span>`:''}${o.division&&o.division!==o.role?`<span class="tag">${esc(o.division)}</span>`:''}<span class="tag">${esc(o.programme)}</span>${o.year?`<span class="tag">${esc(o.year)}</span>`:''}${o.structure?`<span class="tag">${esc(o.structure)}</span>`:''}</div>
+    <div class="d-tags">${fixT[o.id]?'<span class="tag me" title="Tes corrections passent avant celles du robot">Corrigée par toi</span>':''}${isGone(o)?'<span class="tag gone">'+finTxt(o)+'</span>':''}${o.pas_stage?`<span class="tag" style="color:var(--warn)">Pas un stage (${esc(o.pas_stage)})</span>`:''}${o.role&&o.role!=='Autre'?`<span class="tag g">${esc(o.role)}</span>`:''}${o.division&&o.division!==o.role?`<span class="tag">${esc(o.division)}</span>`:''}<span class="tag">${esc(o.programme)}</span>${o.year?`<span class="tag">${esc(o.year)}</span>`:''}${o.structure?`<span class="tag">${esc(o.structure)}</span>`:''}</div>
     <div class="d-cta">
       <a class="btn primary" href="${esc(o.url)}" target="_blank" rel="noopener">Voir l’offre<svg class="ico"><use href="#i-arrow"/></svg></a>
       ${o.title_fr||(langOf(o)!=='fr'&&langOf(o)!=='en')?`<a class="btn" href="${esc(trUrl(o.url))}" target="_blank" rel="noopener" title="Page officielle traduite par Google Traduction. Si elle ne s’affiche pas, utilise « Voir l’offre ».">Voir l’annonce traduite</a>`:''}
@@ -1086,7 +1094,7 @@ function renderHealth(){
   if(br.length)h.push(`<b>Problème :</b> plus aucune offre récupérée depuis plus de 2 jours chez ${br.map(s=>`<a href="${esc(s.careers||'#')}" target="_blank" rel="noopener" title="${esc(s.error||'0 offre trouvée')}">${esc(s.company)} ↗</a>`).join('')}— le site a sans doute changé, dis-le à Claude pour qu’il le répare.`);
   const pn=D.status.filter(s=>/en panne chez la société/.test(s.error||'')&&s.ko_since&&now-new Date(s.ko_since)>2*DAY);
   if(pn.length)h.push(`<b>Site en panne chez la société :</b> ${pn.map(s=>`${esc(s.company)} depuis le ${esc(fdate(s.ko_since))}`).join(', ').replace(/\.$/,'')}. Les offres affichées datent d’avant ; la lecture reprendra toute seule.`);
-  if(D.mac_updated&&(now-new Date(D.mac_updated))/36e5>14){const nm=D.status.filter(s=>s.via==='mac').length;h.push(`<b>Robot du Mac :</b> rien reçu ${esc(ago(D.mac_updated).replace('il y a','depuis'))}. ${nm?nm+' sociétés':'Les sociétés'} lues par ton Mac (BNP, UBS, Rothschild…) ne sont plus à jour : allume-le et laisse-le connecté.`)}
+  if(D.mac_updated&&(now-new Date(D.mac_updated))/36e5>14){const nm=D.status.filter(s=>s.via==='mac').length;h.push(`<details><summary><b>Robot du Mac :</b> pas de nouvelles ${esc(ago(D.mac_updated).replace('il y a','depuis'))}<u>Détail</u></summary><p>${nm?nm+' sociétés':'Les sociétés'} lues par ton Mac (BNP, UBS, Rothschild…) ne sont plus à jour : allume-le et laisse-le connecté.</p></details>`)}
   if(D.updated&&(now-new Date(D.updated))/36e5>3&&new Date().getHours()>=8&&new Date().getHours()<23)h.push(`<b>Robot GitHub :</b> pas de mise à jour depuis ${esc(ago(D.updated))}.`);
   $('health').innerHTML=h.join('<br>');
 }
