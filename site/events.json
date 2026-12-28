@@ -1,5 +1,5 @@
 {
-"updated": "2026-12-27T21:47:19+00:00",
+"updated": "2026-12-28T03:16:56+00:00",
 "events": [
 {
 "date": "2026-10-05",
@@ -342,15 +342,15 @@
 "first_seen": "2026-12-25T14:37:08+00:00"
 },
 {
-"id": "519c631ecfaa",
+"id": "be8a92e49060",
 "company": "Morgan Stanley",
-"title": "Insight into Technology Apprenticeships at Morgan Stanley (Glasgow)",
+"title": "2027 Insight into Technology Apprenticeships at Morgan Stanley (London)",
 "date": "2027-01-21",
 "place": "En ligne",
 "online": true,
-"deadline": "2027-01-17",
+"deadline": "2027-01-18",
 "audience": "Pre-University",
-"url": "https://morganstanley.tal.net/vx/candidate/so/pm/1/pl/2/opp/22461",
+"url": "https://morganstanley.tal.net/vx/candidate/so/pm/1/pl/2/opp/22743",
 "src": "page",
 "reserved": null,
 "profile_ok": false,
@@ -362,15 +362,15 @@
 "first_seen": "2026-12-22T23:53:53+00:00"
 },
 {
-"id": "be8a92e49060",
+"id": "519c631ecfaa",
 "company": "Morgan Stanley",
-"title": "2027 Insight into Technology Apprenticeships at Morgan Stanley (London)",
+"title": "Insight into Technology Apprenticeships at Morgan Stanley (Glasgow)",
 "date": "2027-01-21",
 "place": "En ligne",
 "online": true,
-"deadline": "2027-01-18",
+"deadline": "2027-01-17",
 "audience": "Pre-University",
-"url": "https://morganstanley.tal.net/vx/candidate/so/pm/1/pl/2/opp/22743",
+"url": "https://morganstanley.tal.net/vx/candidate/so/pm/1/pl/2/opp/22461",
 "src": "page",
 "reserved": null,
 "profile_ok": false,
@@ -1278,7 +1278,7 @@
 "online": false,
 "deadline": null,
 "reserved": null,
-"audience": null,
+"audience": "This event will be beneficial for students looking to network with industry professionals, gain insights into career opportunities within capital markets, and learn more about the recruitment process at CIBC",
 "url": "https://cibc.wd3.myworkdayjobs.com/en-US/campus/job/Toronto-ON/Campus-Event--In-Person-Capital-Markets-Networking-Night--Summer-2028--Jan-7th--2027-_2625744",
 "src": "offre",
 "profile_ok": null,
