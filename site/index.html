@@ -13,6 +13,8 @@
 <link rel="manifest" href="/manifest.webmanifest">
 <meta name="robots" content="noindex, nofollow">
 <title>Stage Radar</title>
+<meta name="referrer" content="strict-origin-when-cross-origin">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'unsafe-inline' https://cdn.jsdelivr.net/npm/xlsx@0.18.5/; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com; img-src 'self' data: blob: https:; connect-src 'self' https://raw.githubusercontent.com https://api.github.com; manifest-src 'self'; base-uri 'none'; form-action 'self'; object-src 'none'">
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Schibsted+Grotesk:wght@400..800&display=swap" rel="stylesheet">
 <style>
@@ -692,7 +694,8 @@ function fdate(iso){return iso?new Date(iso).toLocaleDateString('fr-FR',{day:'nu
 // date utile : vraie publication, sinon date de repérage (sauf offres déjà en ligne au 1er passage)
 function pub(o){return o.published||(o.baseline?null:o.first_seen)}
 function age(o){const p=pub(o);return p?Date.now()-new Date(p):Infinity}
-function isNew(o){return age(o)<2*DAY&&!readSet.has(o.id)&&!isGone(o)}  // une offre ouverte n'est plus « nouvelle »
+// une offre connue depuis longtemps dont la société change la date de publication n'est pas nouvelle
+function isNew(o){return age(o)<2*DAY&&Date.now()-new Date(o.first_seen)<3*DAY&&!readSet.has(o.id)&&!isGone(o)}  // une offre ouverte n'est plus « nouvelle »
 function isGone(o){return (o.missing||0)>=2||!!o.closed}
 function finTxt(o){return o.closed&&(o.missing||0)<2?'Offre fermée':'Plus en ligne'}  // absente 2 relevés de suite ET page vérifiée par le robot
 function when(o){return o.published?pubText(o):'date de publication inconnue'}
@@ -789,7 +792,7 @@ function pubCell(o){const d=dlLeft(o),lim=d!==null&&d>=0?`<small class="${d<=7?'
 function cardHtml(o,x={}){const st=apps[o.id]&&apps[o.id].st;return `<article class="card ${selected===o.id?'active':''} ${readSet.has(o.id)?'read':''}" data-id="${o.id}"${x.close?' data-close':''}>
       ${logo(o.company)}
       <div class="c-main" style="min-width:0"><div class="ti">${esc(o.title_fr||o.title)}</div>
-        <div class="co"><span>${esc(o.company)}</span>${o.city?`<span class="cy">${esc(o.city)}</span>`:''}${isNew(o)?'<span class="nw">Nouveau</span>':''}${isGone(o)?'<span class="gn" title="Absente du site de la société, ou date limite passée">${finTxt(o)}</span>':''}${pastStart(o)?'<span>Début passé</span>':''}${st?`<span style="color:${STATUS_COL[st]||'var(--text2)'};font-weight:600">${esc(st)}</span>`:''}</div>${x.note||''}</div>
+        <div class="co"><span>${esc(o.company)}</span>${o.city?`<span class="cy">${esc(o.city)}</span>`:''}${isNew(o)?'<span class="nw">Nouveau</span>':''}${isGone(o)?'<span class="gn" title="Absente du site de la société, ou date limite passée">'+finTxt(o)+'</span>':''}${pastStart(o)?'<span>Début passé</span>':''}${st?`<span style="color:${STATUS_COL[st]||'var(--text2)'};font-weight:600">${esc(st)}</span>`:''}</div>${x.note||''}</div>
       <div class="cell city">${esc(o.city||'')}</div>
       <div class="cell start">${esc(startShort(o))||'<i>'+esc(anDebut(o)||'non précisé')+'</i>'}</div>
       <div class="cell dur">${o.duration?esc(o.duration):'<i title="Durée non précisée dans l’annonce">—</i>'}</div>
@@ -1016,7 +1019,7 @@ function renderApps(){
 }
 function updAppBadge(){const n=Object.values(apps).filter(isDue).length;$('appBadge').hidden=!n;$('appBadge').textContent=n}
 async function exportApps(){
-  if(!window.XLSX){await new Promise((ok,ko)=>{const sc=document.createElement('script');sc.src='https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js';sc.onload=ok;sc.onerror=ko;document.head.appendChild(sc)}).catch(()=>{})}
+  if(!window.XLSX){await new Promise((ok,ko)=>{const sc=document.createElement('script');sc.integrity='sha384-vtjasyidUo0kW94K5MXDXntzOJpQgBKXmE7e2Ga4LG0skTTLeBi97eFAXsqewJjw';sc.crossOrigin='anonymous';sc.src='https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js';sc.onload=ok;sc.onerror=ko;document.head.appendChild(sc)}).catch(()=>{})}
   if(!window.XLSX){alert('Export impossible : vérifie ta connexion.');return}
   const d=v=>v?new Date(v):'';
   const rows=appRows().map(({id,a,o})=>({'Société':o.company||'','Offre':o.title||'','Ville':o.city||'','Début':starts(o).map(startLabel).join(' ou '),'Durée':o.duration||'','Sales':o.sales_level==='sales'?'Oui':o.sales_level==='probable'?'Probable':'Non','Corrigé par moi':fixT[id]?'Oui':'','Statut':a.st||'','Envoyée le':d(a.applied),'Prochaine étape':a.next||'','Date étape':d(a.next_d),'À relancer':isDue(a)?'Oui':'','Notes':a.notes||'','Lien':o.url||'','Historique':(a.hist||[]).map(h=>h.st+' ('+h.d+')').join(' → ')}));
@@ -1075,7 +1078,9 @@ function setStatus(t,ok){$('sStatus').innerHTML=t?`<span class="${ok?'ok':'ko'}"
 function trackedIds(){return[...new Set([...favs,...Object.keys(apps).filter(k=>apps[k].st!=='Refusé')])]}
 let syncT;function syncTracked(){clearTimeout(syncT);syncT=setTimeout(()=>{if(store.get('ghtoken',''))syncAlerts()},4000)}
 function snapFavs(){const by={};D.offers.forEach(o=>by[o.id]=o);for(const id of favs){const o=by[id];if(o)favSnap[id]={title:o.title,company:o.company,city:o.city,url:o.url}}for(const id in favSnap)if(!favs.has(id))delete favSnap[id];store.set('favSnap',favSnap)}
+let frais=false,echecMaj=false;  // frais : données reçues à cette ouverture (celles gardées sur l'appareil ne déclenchent aucune alerte)
 function renderHealth(){
+  if(!frais){$('health').innerHTML=echecMaj&&D.updated?`<b>Actualisation impossible :</b> vérifie ta connexion. Les offres affichées datent du ${esc(new Date(D.updated).toLocaleString('fr-FR',{day:'numeric',month:'long',hour:'2-digit',minute:'2-digit'}))}.`:'';return}
   const h=[],now=Date.now();
   const br=D.status.filter(s=>s.broken);
   if(br.length)h.push(`<b>Problème :</b> plus aucune offre récupérée depuis plus de 2 jours chez ${br.map(s=>`<a href="${esc(s.careers||'#')}" target="_blank" rel="noopener" title="${esc(s.error||'0 offre trouvée')}">${esc(s.company)} ↗</a>`).join('')}— le site a sans doute changé, dis-le à Claude pour qu’il le répare.`);
@@ -1202,8 +1207,10 @@ document.addEventListener('mousedown',e=>{const it=e.target.closest('[data-pickc
 
 // --- chargement instantané : on affiche la dernière version gardée sur l'appareil, puis on met à jour en arrière-plan
 const DATA_URL=()=>RAW_BASE()+'offers.json?'+Math.floor(Date.now()/60000);
-async function loadFresh(){try{const r=await fetch(DATA_URL(),{cache:'no-store'});if(r.status===401)return dehors();if(!r.ok)throw 0;return await r.json()}catch(e){if(GUEST)throw e;return await(await fetch('offers.json?'+Date.now())).json()}}
-async function cacheGet(){try{const m=await(await caches.open('sr-data')).match('offers');return m?await m.json():null}catch(e){return null}}
+const lienSur=u=>/^https?:\/\//i.test(u||'')?u:'#';
+function nettoie(d){(d.offers||[]).forEach(o=>o.url=lienSur(o.url));for(const l of [d.status,d.direct])(l||[]).forEach(x=>{if(x.careers)x.careers=lienSur(x.careers)});return d}
+async function loadFresh(){try{const r=await fetch(DATA_URL(),{cache:'no-store'});if(r.status===401)return dehors();if(!r.ok)throw 0;return nettoie(await r.json())}catch(e){if(GUEST)throw e;return nettoie(await(await fetch('offers.json?'+Date.now())).json())}}
+async function cacheGet(){try{const m=await(await caches.open('sr-data')).match('offers');return m?nettoie(await m.json()):null}catch(e){return null}}
 function cachePut(d){try{caches.open('sr-data').then(c=>c.put('offers',new Response(JSON.stringify(d)))).catch(()=>{})}catch(e){}}
 // ===== Corrections manuelles (version perso) : passent toujours avant le robot, synchronisées et envoyées au robot
 let fixT=store.get('fixT',{});
@@ -1251,7 +1258,7 @@ document.addEventListener('click',e=>{const u=e.target.closest('[data-unhide]');
 let EV=null;
 async function loadEvents(){try{const r=await fetch(RAW_BASE()+'events.json?'+Math.floor(Date.now()/60000),{cache:'no-store'});if(r.ok)EV=await r.json()}catch(e){}
   if(!EV)try{EV=await(await fetch('events.json?'+Date.now())).json()}catch(e){EV={events:[],pages:[]}}
-  const seen=store.get('evSeenT','');const n=(EV.events||[]).filter(e=>(!seen||e.first_seen>seen)&&!evCache(e)&&!(e.deadline&&e.deadline<new Date().toISOString().slice(0,10))).length;$('evBadge').hidden=!n;$('evBadge').textContent=n}
+  (EV.events||[]).concat(EV.pages||[]).forEach(e=>{if(e.url)e.url=lienSur(e.url)});const seen=store.get('evSeenT','');const n=(EV.events||[]).filter(e=>(!seen||e.first_seen>seen)&&!evCache(e)&&!(e.deadline&&e.deadline<new Date().toISOString().slice(0,10))).length;$('evBadge').hidden=!n;$('evBadge').textContent=n}
 function RAW_BASE(){return SR.base||'https://raw.githubusercontent.com/zyzzlesalesdelem/sync-utils/main/site/'}
 const EV_PUB={lyceens:'réservé aux lycéens',apprentis:'réservé aux apprentis',ecole:'réservé à une autre école ou université',annee:'réservé aux premières années d’université',candidats:'pour les candidats à l’école',invitation:'sur invitation seulement'};let evAll=false;
 // masqué par défaut : lycéens et apprentis pour tout le monde ; sur ma version, aussi tout public dont je ne fais pas partie
@@ -1323,15 +1330,15 @@ if(SR.chef){$('bGest').hidden=false;if(SR.avis){$('gestBadge').hidden=false;$('g
   $('gTest').onclick=async()=>{$('gTest').disabled=true;const r=await api('POST','essai',{});toast(r&&r.ok?'Essai demandé : il arrive dans les 20 minutes':'Échec de l’envoi, réessaie');$('gTest').disabled=false};
   $('gEnv').onclick=async()=>{const t=$('gAvis').value.trim();if(!t)return;const r=await api('POST','avis',{texte:t});$('gEnvS').textContent=r?'Merci, c’est envoyé.':'Pas envoyé : vérifie ta connexion.';if(r)$('gAvis').value=''}}
 let refreshing=false;
-async function refreshData(){if(refreshing||document.hidden)return;refreshing=true;try{const F=await loadFresh();if(F&&F.updated&&F.updated!==D.updated){cachePut(F);D=F;const keep=page;applyData();page=keep}else if(D.updated){$('maj').textContent='Mis à jour '+ago(D.updated)}}catch(e){}finally{refreshing=false}}
+async function refreshData(){if(refreshing||document.hidden)return;refreshing=true;try{const F=await loadFresh();if(F&&F.updated)frais=true;if(F&&F.updated&&F.updated!==D.updated){cachePut(F);D=F;const keep=page;applyData();page=keep}else if(D.updated){$('maj').textContent='Mis à jour '+ago(D.updated);renderHealth()}}catch(e){if(!frais){echecMaj=true;if(D.updated)$('maj').textContent='Mis à jour '+ago(D.updated);renderHealth()}}finally{refreshing=false}}
 setInterval(refreshData,3*60*1000);
 document.addEventListener('visibilitychange',()=>{if(!document.hidden)refreshData()});
 (async()=>{
   let cached=await cacheGet();
-  try{D=cached||await loadFresh()}catch(e){$('list').innerHTML='<div class="empty">Pas encore de données : lance le robot une première fois dans GitHub (onglet Actions).</div>';$('maj').textContent='Pas de données';return}
+  try{D=cached||await loadFresh();if(!cached)frais=true}catch(e){$('list').innerHTML='<div class="empty">Pas encore de données : lance le robot une première fois dans GitHub (onglet Actions).</div>';$('maj').textContent='Pas de données';return}
   if(!cached)cachePut(D);
   if(!GUEST&&!follows.companies.length&&!follows.filters.length){try{const A=await(await fetch('https://raw.githubusercontent.com/zyzzlesalesdelem/sync-utils/main/site/alerts.json?'+Date.now())).json();follows={companies:A.companies||[],filters:A.filters||[]};settings.allFO=!!A.all_fo;store.set('follows',follows);store.set('settings',settings)}catch(e){}}
-  applyData();loadNotifs();
+  applyData();if(cached)$('maj').textContent='Actualisation…';loadNotifs();
   if(GUEST)try{const d=localStorage.getItem('sr_depart');localStorage.removeItem('sr_depart');const R={mar:'Sales|Sales probable|Sales & Trading|Trading|Structuration|Quant / Strats|Recherche|Marchés de capitaux',ent:'M&A / Advisory|Financement / Crédit|Private equity / Dette privée|Finance / Contrôle',ges:"Banque privée / Wealth|Gestion d'actifs"}[d];if(R)setState({fRole:R,fSort:'recent'})}catch(e){}
   {const m=location.hash.match(/^#o=([\w-]+)/);if(m&&D.offers.some(o=>o.id===m[1])){history.replaceState({o:m[1]},'',HERE()+location.hash);showDetail(m[1])}}
   store.set('lastVisit',Date.now());
