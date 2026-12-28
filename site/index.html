@@ -722,8 +722,10 @@ function startTexts(o){return o.start_p&&o.start_p.length?o.start_p:starts(o).ma
 function startLabel(v){if(!v)return'';if(v==='asap')return'Dès que possible';const[y,m]=v.split('-');const t=new Date(+y,+m-1,1).toLocaleDateString('fr-FR',{month:'long',year:'numeric'});return t[0].toUpperCase()+t.slice(1)}
 function hue(n){let h=0;for(const c of n)h=(h*31+c.charCodeAt(0))%360;return h}
 function initials(n){const w=n.replace(/\(.*?\)/g,'').replace(/[^\p{L}\p{N}\s&]/gu,' ').split(/\s+/).filter(x=>x&&!/^(de|du|des|la|le|et|&|the|of|and|group|groupe|bank|banque|sa|ag|plc|inc|llc)$/i.test(x));return(w.length>1?w[0][0]+w[1][0]:(w[0]||n).slice(0,2)).toUpperCase()}
-const LOGO_HOST={'dws.com':'download.dws.com','societegenerale.com':'careers.societegenerale.com','totalenergies.com':'totalenergies.fr','ca-cib.com':'credit-agricole.com','intesasanpaolo.com':'group.intesasanpaolo.com','macquarie.com':'macquarie.com.au','rbc.com':'rbccm.com'};
-function logoSrcs(dom){const h=LOGO_HOST[dom]||dom;const w=h.split('.').length==2?'www.'+h:h;return['https://www.google.com/s2/favicons?domain='+h+'&sz=128','https://t1.gstatic.com/faviconV2?client=SOCIAL&type=FAVICON&fallback_opts=TYPE,SIZE,URL&url=https://'+w+'&size=128','https://icons.duckduckgo.com/ip3/'+h+'.ico']}
+// icône officielle du site carrière quand les services d'icônes n'ont rien
+const LOGO_URL={'dws.com':'https://cdn.prod.website-files.com/652e7b362d57fa7aceb340e9/652e7c97d1e880d65cbd5dc4_DWS_webclips.png'};
+const LOGO_HOST={'societegenerale.com':'careers.societegenerale.com','totalenergies.com':'totalenergies.fr','ca-cib.com':'credit-agricole.com','intesasanpaolo.com':'group.intesasanpaolo.com','macquarie.com':'macquarie.com.au','rbc.com':'rbccm.com'};
+function logoSrcs(dom){if(LOGO_URL[dom])return[LOGO_URL[dom]];const h=LOGO_HOST[dom]||dom;const w=h.split('.').length==2?'www.'+h:h;return['https://www.google.com/s2/favicons?domain='+h+'&sz=128','https://t1.gstatic.com/faviconV2?client=SOCIAL&type=FAVICON&fallback_opts=TYPE,SIZE,URL&url=https://'+w+'&size=128','https://icons.duckduckgo.com/ip3/'+h+'.ico']}
 function logoNext(img){const L=logoSrcs(img.dataset.d);const i=+(img.dataset.i||0)+1;if(i<L.length){img.dataset.i=i;img.src=L[i]}else logoFail(img)}
 function logoChk(img){if(img.naturalWidth<32)logoNext(img)}
 function logoFail(img){const d=img.parentNode;if(!d)return;d.classList.add('mono');d.textContent=d.dataset.ini}
