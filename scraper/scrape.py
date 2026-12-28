@@ -4989,4 +4989,12 @@ def notify(new):
 
 
 if __name__ == "__main__":
-    sys.exit(asyncio.run(run()))
+    code = asyncio.run(run())
+    if FULL and not LOCAL:
+        try:  # contrôle automatique : ne modifie rien, écrit site/drive/controle.json
+            import controle
+            sys.argv = sys.argv[:1]
+            controle.main()
+        except Exception as e:
+            print("Contrôle ignoré :", e)
+    sys.exit(code)
