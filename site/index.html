@@ -692,7 +692,7 @@ function anDebut(o){const y=[...new Set(String(o.title||'').match(/\b20[2-3]\d\b
 function keylineLite(o){const st=starts(o);return`<span class="kl"><svg class="ico"><use href="#i-cal"/></svg>${st.length?startTexts(o).map(x=>esc(x)).join(' ou '):'<i>'+esc(anDebut(o)||'Début non précisé')+'</i>'}</span><span class="kl"><svg class="ico"><use href="#i-clock"/></svg>${o.duration?esc(o.duration):'<i>Durée non précisée</i>'}</span>`}
 // une seule date sur la carte : la date limite si elle existe, sinon la publication (ou le repérage)
 function oneDate(o){const d=dlLeft(o);if(d!==null&&d>=0)return`<span class="pubd ${d<=7?'fresh':'week'}" title="Date limite de candidature">Limite ${fd(o.deadline)}${d<=7?' · J-'+d:''}</span>`;if(o.published)return`<span class="pubd ${pubClass(o)}" title="Date de publication par la société : ${esc(fdt(o.published))}">${pubFull(o)}</span>`;return`<span class="seen" title="Vue pour la première fois par le robot : ${esc(fdt(o.first_seen))}">${o.baseline?'Déjà en ligne au 1er passage':'Repérée '+ago(o.first_seen)}</span>`}
-function keyline(o){const st=starts(o);const a=[`<span class="kl"><svg class="ico"><use href="#i-cal"/></svg>${st.length?startTexts(o).map(x=>esc(x)).join(' ou '):'<i>'+esc(anDebut(o)||'Début non précisé')+'</i>'}</span>`,`<span class="kl"><svg class="ico"><use href="#i-clock"/></svg>${o.duration?esc(o.duration):'<i>Durée non précisée</i>'}</span>`];if(pastStart(o))a.unshift('<span class="kl past">Début passé</span>');const ck=checkedLabel(o);if(ck)a.push(`<span class="kl" title="Ce site est lu par ton Mac : dernière lecture réussie"><i>${esc(ck)}</i></span>`);return a.join('')}
+function keyline(o){const st=starts(o);const a=[`<span class="kl"><svg class="ico"><use href="#i-cal"/></svg>${st.length?startTexts(o).map(x=>esc(x)).join(' ou '):'<i>'+esc(anDebut(o)||'Début non précisé')+'</i>'}</span>`,`<span class="kl"><svg class="ico"><use href="#i-clock"/></svg>${o.duration?esc(o.duration):'<i>Durée non précisée</i>'}</span>`];if(pastStart(o))a.unshift('<span class="kl past">Début dépassé</span>');const ck=checkedLabel(o);if(ck)a.push(`<span class="kl" title="Ce site est lu par ton Mac : dernière lecture réussie"><i>${esc(ck)}</i></span>`);return a.join('')}
 const FIELDS=['q','fCo','fMetier','fStruct','fRole','fLang','fDur','fStart','fCity','fDiv','fProg','fYear','fZone','fVisa','fDesk','fSort'];
 const TOGS=['tFO','tFav','tHid','tNew','tUnread','tSales','tNoLang','tStartNone'];
 
@@ -707,10 +707,12 @@ function isGone(o){return (o.missing||0)>=2||!!o.closed}
 function finTxt(o){return o.closed&&(o.missing||0)<2?'Offre fermée':'Plus en ligne'}  // absente 2 relevés de suite ET page vérifiée par le robot
 function when(o){return o.published?pubText(o):'date de publication inconnue'}
 // Publication (date donnée par la banque) et repérage (passage du robot) : deux informations distinctes.
-function pubText(o){if(!o.published)return 'Publication : date inconnue';if(o.pub30)return'Publiée il y a 30 j ou plus';const m=(Date.now()-new Date(o.published))/6e4,d=Math.floor(m/1440);
+// au-delà de 12 mois, la société laisse son annonce ouverte toute l'année
+function perm(o){return !!o.published&&!o.pub30&&Date.now()-new Date(o.published)>365*DAY}
+function pubText(o){if(!o.published)return 'Publication : date inconnue';if(perm(o))return'Annonce permanente';if(o.pub30)return'Publiée il y a 30 j ou plus';const m=(Date.now()-new Date(o.published))/6e4,d=Math.floor(m/1440);
   if(m<60)return`Publiée il y a ${Math.max(1,Math.round(m))} min`;if(m<1440)return`Publiée il y a ${Math.round(m/60)} h`;if(d===1)return'Publiée hier';if(d<45)return`Publiée il y a ${d} j`;return`Publiée il y a ${Math.round(d/30)} mois`}
-function pubFull(o){if(!o.published)return'Date de publication inconnue';if(o.pub30)return'Publiée il y a plus de 30 j';return'Publiée '+ago(o.published)}
-function shortPub(o){if(!o.published)return'date inconnue';if(o.pub30)return'30 j +';const m=(Date.now()-new Date(o.published))/6e4,d=Math.floor(m/1440);if(m<60)return Math.max(1,Math.round(m))+' min';if(m<1440)return Math.round(m/60)+' h';if(d<45)return d+' j';return Math.round(d/30)+' mois'}
+function pubFull(o){if(!o.published)return'Date de publication inconnue';if(perm(o))return'Annonce permanente';if(o.pub30)return'Publiée il y a plus de 30 j';return'Publiée '+ago(o.published)}
+function shortPub(o){if(!o.published)return'date inconnue';if(perm(o))return'permanente';if(o.pub30)return'30 j +';const m=(Date.now()-new Date(o.published))/6e4,d=Math.floor(m/1440);if(m<60)return Math.max(1,Math.round(m))+' min';if(m<1440)return Math.round(m/60)+' h';if(d<45)return d+' j';return Math.round(d/30)+' mois'}
 function pubClass(o){if(!o.published)return'unk';const d=(Date.now()-new Date(o.published))/DAY;return d<2?'fresh':d<=14?'week':'old'}
 function seenText(o){const f=new Date(o.first_seen);return o.baseline?`Repérée le ${f.toLocaleDateString('fr-FR',{day:'numeric',month:'short'})} (déjà en ligne)`:'Repérée '+ago(o.first_seen)}
 function fdt(iso){return iso?new Date(iso).toLocaleString('fr-FR',{day:'numeric',month:'long',year:'numeric',hour:'2-digit',minute:'2-digit'}):''}
@@ -720,7 +722,7 @@ function startTexts(o){return o.start_p&&o.start_p.length?o.start_p:starts(o).ma
 function startLabel(v){if(!v)return'';if(v==='asap')return'Dès que possible';const[y,m]=v.split('-');const t=new Date(+y,+m-1,1).toLocaleDateString('fr-FR',{month:'long',year:'numeric'});return t[0].toUpperCase()+t.slice(1)}
 function hue(n){let h=0;for(const c of n)h=(h*31+c.charCodeAt(0))%360;return h}
 function initials(n){const w=n.replace(/\(.*?\)/g,'').replace(/[^\p{L}\p{N}\s&]/gu,' ').split(/\s+/).filter(x=>x&&!/^(de|du|des|la|le|et|&|the|of|and|group|groupe|bank|banque|sa|ag|plc|inc|llc)$/i.test(x));return(w.length>1?w[0][0]+w[1][0]:(w[0]||n).slice(0,2)).toUpperCase()}
-const LOGO_HOST={'societegenerale.com':'careers.societegenerale.com','totalenergies.com':'totalenergies.fr','ca-cib.com':'credit-agricole.com','intesasanpaolo.com':'group.intesasanpaolo.com','macquarie.com':'macquarie.com.au','rbc.com':'rbccm.com'};
+const LOGO_HOST={'dws.com':'download.dws.com','societegenerale.com':'careers.societegenerale.com','totalenergies.com':'totalenergies.fr','ca-cib.com':'credit-agricole.com','intesasanpaolo.com':'group.intesasanpaolo.com','macquarie.com':'macquarie.com.au','rbc.com':'rbccm.com'};
 function logoSrcs(dom){const h=LOGO_HOST[dom]||dom;const w=h.split('.').length==2?'www.'+h:h;return['https://www.google.com/s2/favicons?domain='+h+'&sz=128','https://t1.gstatic.com/faviconV2?client=SOCIAL&type=FAVICON&fallback_opts=TYPE,SIZE,URL&url=https://'+w+'&size=128','https://icons.duckduckgo.com/ip3/'+h+'.ico']}
 function logoNext(img){const L=logoSrcs(img.dataset.d);const i=+(img.dataset.i||0)+1;if(i<L.length){img.dataset.i=i;img.src=L[i]}else logoFail(img)}
 function logoChk(img){if(img.naturalWidth<32)logoNext(img)}
@@ -795,11 +797,11 @@ const MC=['janv.','févr.','mars','avr.','mai','juin','juil.','août','sept.','o
 function startShort(o){if(o.start_p&&o.start_p.length)return o.start_p.join(' ou ');const l=starts(o);if(!l.length)return'';if(l.includes('asap'))return'Dès que possible';const y=[...new Set(l.map(x=>x.slice(0,4)))];
   if(y.length>1||l.length===1)return l.map(x=>MC[+x.slice(5)-1]+' '+x.slice(0,4)).join(' ou ');return l.map(x=>MC[+x.slice(5)-1]).join(', ').replace(/, ([^,]*)$/,' ou $1')+' '+y[0]}
 function pubCell(o){const d=dlLeft(o),lim=d!==null&&d>=0?`<small class="dl ${d<10?'lim':''}" title="Date limite de candidature">Limite ${fd(o.deadline)}</small>`:'';
-  return(o.published?`<span title="Date de publication par la société : ${esc(fdt(o.published))}">${o.pub30?'+ de 30 j':ago(o.published)}</span>`:`<small class="di" title="La société ne donne pas de date. Vue pour la première fois par le robot : ${esc(fdt(o.first_seen))}">${o.baseline?'Date inconnue':'Repérée '+ago(o.first_seen)}</small>`)+lim}
+  return(o.published?`<span title="Date de publication par la société : ${esc(fdt(o.published))}">${perm(o)?'Annonce permanente':o.pub30?'+ de 30 j':ago(o.published)}</span>`:`<small class="di" title="La société ne donne pas de date. Vue pour la première fois par le robot : ${esc(fdt(o.first_seen))}">${o.baseline?'Date inconnue':'Repérée '+ago(o.first_seen)}</small>`)+lim}
 function cardHtml(o,x={}){const st=apps[o.id]&&apps[o.id].st;return `<article class="card ${selected===o.id?'active':''} ${readSet.has(o.id)?'read':''}" data-id="${o.id}"${x.close?' data-close':''}>
       ${logo(o.company)}
       <div class="c-main" style="min-width:0"><div class="ti">${esc(o.title_fr||o.title)}</div>
-        <div class="co"><span>${esc(o.company)}</span>${o.city?`<span class="cy">${esc(o.city)}</span>`:''}${isNew(o)?'<span class="nw">Nouveau</span>':''}${isGone(o)?'<span class="gn" title="Absente du site de la société, ou date limite passée">'+finTxt(o)+'</span>':''}${pastStart(o)?'<span>Début passé</span>':''}${o.pas_stage?`<span class="ps" title="${esc(o.pas_stage)}">Pas un stage</span>`:''}${st?`<span style="color:${STATUS_COL[st]||'var(--text2)'};font-weight:600">${esc(st)}</span>`:''}</div>${x.note||''}</div>
+        <div class="co"><span>${esc(o.company)}</span>${o.city?`<span class="cy">${esc(o.city)}</span>`:''}${isNew(o)?'<span class="nw">Nouveau</span>':''}${isGone(o)?'<span class="gn" title="Absente du site de la société, ou date limite passée">'+finTxt(o)+'</span>':''}${pastStart(o)?'<span>Début dépassé</span>':''}${o.pas_stage?`<span class="ps" title="${esc(o.pas_stage)}">Pas un stage</span>`:''}${st?`<span style="color:${STATUS_COL[st]||'var(--text2)'};font-weight:600">${esc(st)}</span>`:''}</div>${x.note||''}</div>
       <div class="cell city">${esc(o.city||'')}</div>
       <div class="cells"><div class="cell start">${esc(startShort(o))||'<i>'+esc(anDebut(o)||'non précisé')+'</i>'}</div>
       <div class="cell dur">${o.duration?esc(o.duration):'<i title="Durée non précisée dans l’annonce">—</i>'}</div>
@@ -810,9 +812,11 @@ function railSync(s,n){for(const t in TOG_N){const e=document.querySelector(`[da
   $('fReset').hidden=!(FIELDS.some(f=>f!=='fSort'&&s[f])||TOGS.some(t=>s[t]!==(t==='tFO')));
   document.querySelectorAll('[data-qt]').forEach(b=>b.classList.toggle('on',!!s[b.dataset.qt]));$('qSort').value=s.fSort;$('fDone').textContent='Voir '+n.toLocaleString('fr-FR')+' offre'+(n>1?'s':'');
   const k=FIELDS.filter(f=>f!=='fSort'&&f!=='q'&&s[f]).length+['tNew','tUnread','tHid','tNoLang'].filter(t=>s[t]).length;$('qFilt').lastChild.textContent='Filtres'+(k?' ('+k+')':'')}
+// année écrite dans l'intitulé (hors « Class of 2029 ») : une offre 2028 n'a rien à faire sous un filtre 2027
+function anPossible(o,f){const w=f.split('|');if(w.includes('asap'))return true;const y=(String(o.title||'').replace(/class of 20\d\d/gi,'').replace(/\b(20\d\d)\s*\/\s*(\d\d)\b/g,'$1 20$2').match(/\b20[2-3]\d\b/g)||[]);return !y.length||y.some(a=>w.some(m=>m.startsWith(a)))}
 function render(){
   // filtre par mois de début : les offres sans date ne disparaissent pas, elles suivent dans « Début à vérifier »
-  const s=state(), tous=filtered(s.fStart?{...s,tStartNone:true}:s), flou=s.fStart?tous.filter(o=>!startMonths(o).length):[], sure=flou.length?tous.filter(o=>startMonths(o).length):tous, rows=flou.length?[...sure,...flou]:tous, pages=Math.max(1,Math.ceil(rows.length/PER_PAGE));
+  const s=state(), tous=filtered(s.fStart?{...s,tStartNone:true}:s), flou=s.fStart?tous.filter(o=>!startMonths(o).length&&anPossible(o,s.fStart)):[], sure=s.fStart?tous.filter(o=>startMonths(o).length):tous, rows=s.fStart?[...sure,...flou]:tous, pages=Math.max(1,Math.ceil(rows.length/PER_PAGE));
   page=Math.min(page,pages);
   if($('sFav'))$('sFav').textContent=favs.size;
   const unread=sure.filter(o=>!readSet.has(o.id)).length;
