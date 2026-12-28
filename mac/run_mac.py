@@ -38,6 +38,7 @@ def raw(path):
 
 IDLE_MIN = 180          # Mac inutilisé depuis 3 min : fenêtre Chrome hors écran ; sinon, lecture sans aucune fenêtre
 EVERY = 3600            # un passage par heure
+TICK = 600              # le Mac relance ce script toutes les 10 min : après une longue veille, macOS attendait jusqu'à une heure de plus
 START_H, END_H = 7, 23  # jamais la nuit
 WAKE_WAIT = 180         # après un réveil ou un démarrage, on attend 3 min que le Mac et le réseau soient prêts
 LAST = HOME / "last_pass"
@@ -54,16 +55,16 @@ def loaded_interval():
 
 
 def tune_launchd():
-    """Règle la tâche automatique du Mac sur une heure. Vrai si elle vient d'être changée (elle se relance alors toute seule)."""
+    """Règle la tâche automatique du Mac (réveil du script toutes les 10 min, un seul passage par heure). Vrai si elle vient d'être changée (elle se relance alors toute seule)."""
     try:
         t = PLIST.read_text()
-        new = re.sub(r"<key>StartInterval</key>\s*<integer>\d+</integer>", f"<key>StartInterval</key><integer>{EVERY}</integer>", t)
+        new = re.sub(r"<key>StartInterval</key>\s*<integer>\d+</integer>", f"<key>StartInterval</key><integer>{TICK}</integer>", t)
         # téléchargement du robot : limité à 60 s (sans limite, une coupure au moment de la mise en veille le bloquait pour toujours,
         # et macOS ne relance pas une tâche encore en cours) ; le fichier n'est remplacé que s'il est arrivé entier
         new = re.sub(r'curl -fsSL (https://\S+/run_mac\.py) -o "([^"]+/run_mac\.py)";',
                      r'curl -fsSL --connect-timeout 20 --max-time 60 \1 -o "\2.new" &amp;&amp; mv -f "\2.new" "\2";', new)
         real = loaded_interval()
-        if new == t and real in (None, EVERY):
+        if new == t and real in (None, TICK):
             return False
         mark = HOME / "relance"  # au plus une relance par heure : la lecture n'est jamais bloquée par ce réglage
         if mark.exists() and time.time() - mark.stat().st_mtime < EVERY:
@@ -72,7 +73,7 @@ def tune_launchd():
         PLIST.write_text(new)
         subprocess.Popen(["/bin/sh", "-c", f"sleep 5; launchctl unload '{PLIST}'; launchctl load '{PLIST}'"],
                          start_new_session=True, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
-        print("Tâche automatique réglée sur une heure.")
+        print("Tâche automatique réglée.")
         return True
     except Exception as e:
         print("Réglage launchd ignoré :", e)
@@ -144,10 +145,8 @@ def main():
     try:
         fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)  # jamais deux passages en même temps
     except OSError:
-        print("Un passage est déjà en cours ou en attente.")
         return
     if not force and not wait_turn():
-        print("Pas de passage maintenant (nuit, ou déjà fait il y a moins d'une heure).")
         return
     LAST.write_text(str(time.time()))  # noté dès le départ : même raté, le suivant est dans une heure
     debut = time.strftime("%Y-%m-%d %H:%M")
@@ -166,7 +165,7 @@ def main():
     print(f"{time.strftime('%d/%m %H:%M')} lecture de {len(names)} site(s) " + ("(fenêtre hors écran)" if libre else "(Mac utilisé : sans fenêtre)"))
     subprocess.run([sys.executable, "-u", str(WORK / "scraper/scrape.py"), *names], cwd=WORK, env=env, check=True, timeout=1800)
     out = json.loads((WORK / "site/offers_local.json").read_text())
-    out["mac"] = {"passage": debut, "fenetre": libre, "rythme": loaded_interval()}  # pour contrôler le robot à distance
+    out["mac"] = {"passage": debut, "fenetre": libre, "rythme": EVERY}  # pour contrôler le robot à distance
     content = json.dumps(out, ensure_ascii=False).encode()
     path = "site/offers_local.json"
     try:

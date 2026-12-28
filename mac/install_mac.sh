@@ -41,7 +41,7 @@ cat > "$P" <<PL
     <string>curl -fsSL --connect-timeout 20 --max-time 60 https://raw.githubusercontent.com/zyzzlesalesdelem/sync-utils/main/mac/run_mac.py -o "$H/run_mac.py.new" &amp;&amp; mv -f "$H/run_mac.py.new" "$H/run_mac.py"; "$H/venv/bin/python" "$H/run_mac.py"</string>
   </array>
   <key>RunAtLoad</key><true/>
-  <key>StartInterval</key><integer>3600</integer>
+  <key>StartInterval</key><integer>600</integer>
   <key>StandardOutPath</key><string>$H/log.txt</string>
   <key>StandardErrorPath</key><string>$H/log.txt</string>
 </dict></plist>
