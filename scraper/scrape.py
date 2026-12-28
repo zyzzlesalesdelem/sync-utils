@@ -415,6 +415,7 @@ def lieu_sg(title, loc):
 # Classement sales tranché le 27/12/2026 après lecture des annonces : (société, intitulé, poste, métier, niveau sales)
 _FO, _MO = "Front office", "Middle / Back office"
 CLASSEMENT_RELU = [(co, re.compile(rx, re.I), role, metier, niv) for co, rx, role, metier, niv in (
+    ("Société Générale", r"sales credit management", "Finance / Contrôle", "Risques / Contrôle", None),  # contrôle des marges et du P&L
     # Structuration et Trading relus un par un le 28/12
     ("Ardian", r"legal-structuration", "Autre", "Autre", None),
     ("BNP Paribas", r"commercial & administrative officer", "Banque privée / Wealth", _FO, None),
@@ -4168,6 +4169,22 @@ def still_online(o):
 
 # Annonces de sales relues à la main le 28/12/2026
 VERIFIED.update({
+    "https://db.wd3.myworkdayjobs.com/en-US/DBWebsite/job/Hong-Kong-Intl-Commerce-Ctr/XMLNAME-2027-Summer-Internship---Client-Coverage--Xtrackers": {
+        "start": "2027-06", "starts": ["2027-06"], "start_src": "page", "duration": "10 sem.", "dur_m": 2.3, "start_note": "Du 22 juin au 28 août 2027, chez DWS (annonce)",
+        "langs": ["Chinois"], "visa": "droit",
+        "missions": ["Support the Xtrackers (ETF) and Private Wealth sales team in its daily work, with colleagues in London, Frankfurt and the US", "Prepare client pitches, product and strategy materials",
+            "Follow competitors, market trends and ETF flows", "Join client calls and meetings, and present industry research to the team"],
+        "missions_fr": ["Aider l'équipe sales Xtrackers (ETF) et Private Wealth au quotidien, avec Londres, Francfort et les États-Unis", "Préparer les pitchs clients et les supports produits et stratégie",
+            "Suivre les concurrents, les tendances de marché et les flux sur les ETF", "Participer aux appels et réunions, et présenter des recherches sectorielles à l'équipe"],
+        "profil": ["Bachelor's or Master's degree ending between December 2027 and July 2028", "Economics, finance, mathematics or related field", "Excellent English and Chinese, written and spoken",
+            "Right to work in Hong Kong for the whole internship", "Bloomberg or Morningstar Direct is a plus"],
+        "profil_fr": ["Bachelor ou master terminé entre décembre 2027 et juillet 2028", "Études d'économie, de finance, de mathématiques ou proches", "Excellent anglais et chinois, à l'écrit comme à l'oral",
+            "Droit de travailler à Hong Kong pendant tout le stage", "Bloomberg ou Morningstar Direct : un plus"]},
+    # début écrit par erreur par la société : l'offre est récente et ouverte, la date est à confirmer
+    "https://nomuracampus.tal.net/vx/lang-en-GB/mobile-0/appcentre-1/brand-4/candidate/so/pm/1/pl/1/opp/1583-": {"start": "", "starts": None, "start_doubt": "2026-07",
+        "start_note": "L'annonce écrit « juillet 2026 », mais c'est l'offre 2027, ouverte jusqu'au 29 janvier 2027 : date à confirmer"},
+    "https://www.euronext.com/en/about/careers/job-offers/r28679-ireland-business-development-analyst-intern": {"start": "", "starts": None, "start_doubt": "2026-01",
+        "start_note": "L'annonce écrit « janvier à juin 2026 », mais elle a été publiée en septembre 2026 : date à confirmer"},
     "https://jobs.citi.com/job/sao-paulo/markets-sales-and-trading-internship-sao-paulo-brazil-2027/": {
         "missions": ["Join the Markets team in a rotational internship", "Support financing solutions for corporations, governments and institutional investors", "Learn about a range of market products and services"],
         "missions_fr": ["Rejoindre l'équipe Markets dans un stage en rotation", "Participer aux solutions de financement proposées aux entreprises, aux États et aux investisseurs institutionnels", "Découvrir une gamme de produits et services de marché"],
@@ -4437,7 +4454,7 @@ def alert_match(o, f):
 
 
 SALES_TITLE_RE = re.compile(r"\bsales\b|\bsales?[- ]desk\b|\bsalesperson\b|\bsales-?trad|\bventes?\b|\bvendeu(?:r|se)s?\b", re.I)
-NOT_SALES_RE = re.compile(r"salesforce|pre-?sales|presales|sales tax|sales operations|sales ops\b|sales engineer|inside sales|"
+NOT_SALES_RE = re.compile(r"salesforce|sales credits? (?:management|control|analysis)|pre-?sales|presales|sales tax|sales operations|sales ops\b|sales engineer|inside sales|"
                           r"sales enablement|sales excellence|sales planning|after[- ]sales|sales admin|points? de vente|"
                           r"ventes? (en )?magasin|vente à distance|conseill\w* de vente|h[ôo]te\w* de vente|"
                           r"administration des ventes|\badv\b|force de vente|sales analytics|avant-vente|\bquant|\bstrats\b", re.I)
@@ -4512,8 +4529,21 @@ SALES_PROBABLE_RE = re.compile(
     r"\bcoverage\b|\bdistribution\b|client service|\bs&t\b", re.I)
 
 
+_VERTRIEB_OUI = re.compile(r"(?i)pitch|kunden(?:meeting|termin|veranstaltung|betreuung|pr[äa]sentation)|investoren|institutionell|vertriebs(?:team|unterst)|client")
+_VERTRIEB_CADRE = re.compile(r"(?i)asset management|fonds|\betf|kapitalmarkt|zertifikat|investmentprodukt|derivat|markets")
+_VERTRIEB_NON = re.compile(r"(?i)privatkunden|filial|retail|versicherung|bauspar|baufinanz|gesch[äa]ftsstelle|online[- ]?vertrieb")
+
+
+def vertrieb_marches(o):
+    """« Vertrieb » (vente) : un poste de sales seulement si les missions parlent de clients et de produits de marché ou d'asset management, jamais en banque de détail."""
+    t, m = o.get("title", "") or "", " ".join(o.get("missions") or [])
+    return bool(re.search(r"(?i)\bvertrieb", t) and _VERTRIEB_OUI.search(m) and _VERTRIEB_CADRE.search(t + " " + m) and not _VERTRIEB_NON.search(t + " " + m))
+
+
 def sales_level(o):
     t = o.get("title", "") or ""
+    if vertrieb_marches(o):
+        return "sales"
     if NOT_SALES_RE.search(t) and not re.search(r"sales (?:assistant|trader|& trading|and trading)", t, re.I):
         return None
     if re.search(r"assistant\w* sales|sales assistant", t, re.I):  # « Assistant Sales » : toujours un vrai sales
@@ -4704,6 +4734,13 @@ def journal_entries(journal, offers):
     return out
 
 
+def hors_cesure(o):
+    """Ma césure finit en juin 2028 : pas de notif perso pour un stage qui commence en juin 2028 ou après, ni pour un titre « 2028 » sans date."""
+    st_ = [x for x in (o.get("starts") or [o.get("start")]) if x and x != "asap"]
+    t = o.get("title", "")
+    return min(st_) >= "2028-06" if st_ else bool(re.search(r"\b20(?:2[89]|3\d)\b", t) and not re.search(r"\b2027\b", t))
+
+
 def notify_journal(offers):
     """Notifie après l'enregistrement, d'après un journal (site/notified.json) : une seule notif par offre,
     réessai au passage suivant si l'envoi échoue. Les sales qui peuvent débuter en juillet-septembre 2027 passent en priorité haute."""
@@ -4721,6 +4758,8 @@ def notify_journal(offers):
     cand = []
     for o in offers:
         if o.get("no_notif") or o.get("dup_of") or o.get("closed") or o.get("unconf") or o.get("baseline") or o.get("missing") or (o.get("first_seen") or "") < max(recent, RELU_AVANT):
+            continue
+        if o.get("past_prog") or o.get("is_event") or hors_cesure(o):
             continue
         why = None
         st_all = [x for x in start_months(o) if x != "asap"]
@@ -4910,9 +4949,7 @@ def notify(new):
     for o in new:
         if o.get("baseline") or o.get("past_prog") or o.get("is_event") or o.get("unconf"):
             continue
-        # césure finie en juin 2028 : pas d'alerte pour un stage qui commence en juin 2028 ou après (ex. TD « Summer 2028 »)
-        st_ = [x for x in (o.get("starts") or [o.get("start")]) if x and x != "asap"]
-        if (st_ and min(st_) >= "2028-06") or (not st_ and re.search(r"\b20(?:2[89]|3\d)\b", o.get("title", "")) and not re.search(r"\b2027\b", o.get("title", ""))):
+        if hors_cesure(o):
             continue
         if al.get("sales_only", True):  # réglage par défaut : uniquement les vrais postes de sales
             if is_sales_offer(o):
