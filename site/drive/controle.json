@@ -1,15 +1,16 @@
 {
- "maj": "2026-12-29T07:07:17+00:00",
+ "maj": "2026-12-29T07:37:17+00:00",
  "cas_rates": [],
  "resume": {
   "début avant la publication": 12,
   "sales sans missions": 2
  },
- "sources": [
-  "BPCE : illisible depuis le 2026-12-29 (<urlopen error timed out>)"
- ],
+ "sources": [],
  "ecarts_depuis_la_veille": [
-  "société Millennium : 18 → 15",
+  "société BMO : 38 → 34",
+  "société Cargill : 13 → 11",
+  "société Santander : 11 → 9",
+  "société Millennium : 18 → 14",
   "société Coinbase : 11 → 9"
  ],
  "anomalies": [
