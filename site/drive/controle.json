@@ -1,12 +1,11 @@
 {
- "maj": "2026-12-29T10:48:01+00:00",
+ "maj": "2026-12-29T11:18:01+00:00",
  "cas_rates": [],
  "resume": {
   "début avant la publication": 11,
   "sales sans missions": 2
  },
  "sources": [
-  "Barclays : illisible depuis le 2026-12-29 (<urlopen error [Errno 104] Connection reset by peer>)",
   "Rabobank : illisible depuis le 2026-12-29 (HTTP Error 403: Forbidden)"
  ],
  "ecarts_depuis_la_veille": [
