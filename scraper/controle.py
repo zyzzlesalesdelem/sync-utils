@@ -96,6 +96,8 @@ def cas():
     S.garde_ville(p, {"city": "Amsterdam"})
     if (o["city"], p["city"]) != ("Genève", "Amsterdam"):
         rates.append("ville : une ville connue est remplacée par « Non précisée »")
+    if S.zone_of({"city": "Colombie", "title": "Prospecting Intern"}) != "Amérique latine":
+        rates.append("zone : la Colombie n'est plus en Amérique latine")
     for t, att in CAS_DUREE:
         d = S.read_duration("Internship", t, "")
         if d[1] != att:

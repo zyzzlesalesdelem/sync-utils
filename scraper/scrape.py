@@ -396,7 +396,7 @@ COUNTRY_ZONE = [(re.compile(rx, re.I), z) for rx, z in (
     (r"united states|\busa?\b|canada|\b(ny|nj|ma|ca|tx|il|fl|ct|nc|ga|wa|co|pa|oh)\b", "Amérique du Nord"),
     (r"china|japan|india|singapore|hong kong|australia|korea|corée|taiwan|malaysia|indonesia|philippines|thailand|vietnam|new zealand", "Asie-Pacifique"),
     (r"united arab emirates|\buae\b|qatar|saudi|israel|bahrain|kuwait|egypt|south africa|morocco|nigeria|kenya", "Moyen-Orient et Afrique"),
-    (r"brazil|brasil|mexico|argentina|chile|colombia|peru", "Amérique latine"))]
+    (r"br[ae][sz]il|brésil|mexico|mexique|argentin[ae]|chil[ei]\b|colombi[ae]|peru|pérou", "Amérique latine"))]
 
 
 _VOLATILE_Q = re.compile(r"([?&])(?:page|frmSiteId|utm_[a-z]+|src|source|ref)=[^&#]*&?", re.I)
@@ -3590,6 +3590,9 @@ async def run() -> int:
         garde_ville(o, old.get(o["id"]))
         if o.get("zone") == "Non précisée":
             o["zone"] = zone_of(o)
+            av = old.get(o["id"]) or {}
+            if o["zone"] == "Non précisée" and av.get("zone") and av.get("city") == o.get("city"):  # une zone connue ne se perd pas non plus
+                o["zone"] = av["zone"]
         if is_true_sales(o.get("title", "")) and o.get("role") in (None, "", "Autre", "Recherche", "Structuration", "Trading", "Gestion d'actifs", "Banque privée / Wealth", "Marchés de capitaux"):
             o["role"] = "Sales" if not re.search(r"trad", o.get("title", ""), re.I) else "Sales & Trading"
             o["front_office"], o["metier"] = True, "Front office"
