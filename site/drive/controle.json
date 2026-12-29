@@ -1,11 +1,12 @@
 {
- "maj": "2026-12-29T10:18:01+00:00",
+ "maj": "2026-12-29T10:48:01+00:00",
  "cas_rates": [],
  "resume": {
-  "début avant la publication": 12,
+  "début avant la publication": 11,
   "sales sans missions": 2
  },
  "sources": [
+  "Barclays : illisible depuis le 2026-12-29 (<urlopen error [Errno 104] Connection reset by peer>)",
   "Rabobank : illisible depuis le 2026-12-29 (HTTP Error 403: Forbidden)"
  ],
  "ecarts_depuis_la_veille": [
@@ -23,15 +24,6 @@
    "titre": "Internship - Client Services Intern with German and English (for students only)",
    "detail": "HTTPError HTTP Error 429: trop de lectures, réessai au prochain passage",
    "url": "https://ing.wd3.myworkdayjobs.com/en-US/ICSGBLCOR/job/Bratislava/Internship---Client-Services-Intern-with-German-and-English--for-students-only-_REQ-10126621",
-   "depuis": "2026-12-28"
-  },
-  {
-   "regle": "début avant la publication",
-   "offre": "a905da2ba647",
-   "societe": "UniCredit",
-   "titre": "Praktikant Client Relationship Management (m/w/d)",
-   "detail": "2026-02 / publiée 2026-12-18",
-   "url": "https://careers.unicredit.eu/en_GB/jobsuche/JobDetail/Praktikant-Client-Relationship-Management-m-w-d/124619",
    "depuis": "2026-12-28"
   },
   {
