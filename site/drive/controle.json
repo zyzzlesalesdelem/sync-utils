@@ -1,11 +1,15 @@
 {
- "maj": "2026-12-29T03:22:34+00:00",
+ "maj": "2026-12-29T04:22:56+00:00",
  "cas_rates": [],
  "resume": {
   "début avant la publication": 12,
   "sales sans missions": 2
  },
- "sources": [],
+ "sources": [
+  "BNP Paribas : illisible depuis le 2026-12-29 (site protégé contre les robots (Access Denied) : à consulter)",
+  "Citadel : illisible depuis le 2026-12-29 (site protégé contre les robots (Attention Required! | Cloudf)",
+  "Rothschild & Co : illisible depuis le 2026-12-29 (site protégé contre les robots (Un instant…) : à consulter d)"
+ ],
  "ecarts_depuis_la_veille": [
   "société Coinbase : 11 → 9"
  ],
