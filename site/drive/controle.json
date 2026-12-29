@@ -1,17 +1,12 @@
 {
- "maj": "2026-12-29T16:28:00+00:00",
+ "maj": "2026-12-29T16:57:50+00:00",
  "cas_rates": [],
  "resume": {
   "début avant la publication": 11,
   "sales sans missions": 2
  },
  "sources": [],
- "ecarts_depuis_la_veille": [
-  "société BMO : 38 → 34",
-  "société Santander : 11 → 9",
-  "société Millennium : 18 → 14",
-  "société Coinbase : 11 → 9"
- ],
+ "ecarts_depuis_la_veille": [],
  "anomalies": [
   {
    "regle": "sales sans missions",
