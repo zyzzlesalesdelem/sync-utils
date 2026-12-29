@@ -34,16 +34,33 @@ CAS_METIER = [
     ("UniCredit", "Praktikant Unternehmenskommunikation - interne Kommunikationsmedien (m/w/d)", "Trading", "RH / Communication"),
     ("Ardian", "Secondaries & Primaries Intern - July 2027 / Frankfurt (M/F)", "Structuration", "Private equity / Dette privée"),
     ("Natixis", "Internship - 6 months - Alternative Credit Structuring F/M", "Structuration", "Structuration"),
+    ("Morgan Stanley", "2027 Fixed Income Off-Cycle Internship (Copenhagen)", "Autre", "Sales & Trading"),
+    ("Jefferies", "2027 Fixed Income Off-Cycle Internship Programme - Dubai, MENA (January/February 2027)", "Autre", "Sales & Trading"),
+    ("Tikehau Capital", "Internship - Fixed Income (H/F) - March 2027", "Autre", "Gestion d'actifs"),
+    ("BPCE", "Stage - 6 mois - Assistant Investissements Fixed Income F/H", "Autre", "Gestion d'actifs"),
+    ("Natixis", "Internship - 6 months - FO Controls on Equity and Fixed income products F/M", "Autre", "Risques"),
 ]
 # (intitulé, débuts, bloquée pour mes notifs)
 CAS_NOTIF = [("Summer Analyst", ["2028-06"], True), ("2028 Sales Summer Analyst", [], True), ("Sales Intern", ["2027-07"], False), ("2027/2028 Sales Internship", [], False)]
 CAS_EVENEMENT = [("Women in Global Banking & FIC Networking Breakfast Lisbon", True), ("UK Pioneer Work Experience Programme – Summer 2027", True), ("Event Webinars and Webcast Associate", False)]
+# (adresse de l'offre, ville attendue) : code de bureau devant la ville
+CAS_VILLE = [("https://ing.wd3.myworkdayjobs.com/en-US/ICSGBLCOR/job/KQB-Amsterdam---Herengracht-578-58/x", "Amsterdam"), ("https://ing.wd3.myworkdayjobs.com/en-US/ICSGBLCOR/job/CDR-Amsterdam---Cedar/x", "Amsterdam"),
+             ("https://ing.wd3.myworkdayjobs.com/en-US/ICSGBLCOR/job/ACT-Amsterdam---Acanthus/x", "Amsterdam"), ("https://ing.wd3.myworkdayjobs.com/en-US/ICSGBLCOR/job/WP-Rotterdam---Wilgenplas/x", "Rotterdam"),
+             ("https://rbc.wd3.myworkdayjobs.com/en-US/RBC/job/BAIE-COMEAU-Quebec-Canada/x", "Baie-Comeau")]
+# (phrase de l'annonce, durée en mois attendue)
+CAS_DUREE = [("Enrolled in a Ph.D. or 2-year Master’s degree program in math, science, engineering", None), ("Pursuing a two-year Master's degree program in finance", None),
+             ("Approximately $9bn raised in the program over twelve months ending June 2025", None),
+             ("Contract type: Apprenticeship (2 years)", 24.0), ("Internship duration: 6 months", 6.0)]
+# (phrase de l'annonce, début attendu) : un exemple entre parenthèses n'est pas une date
+CAS_DEBUT = [("Always mention your availability period (e.g. from May 2026 to October 2026) and the purpose of your internship", None), ("Start date: January 2027", "2027-01")]
 CAS_PAS_STAGE = [("Trainee", 24.0, True), ("V.I.E. - 12 months - Sales Assistant F/M - Milan", 12.0, True), ("Trainee Sales Intern", 6.0, False), ("Sales Trainee", 6.0, False)]
 
 
 # points relus à la main dans l'annonce : date vraiment écrite par la société, rien à corriger
 DEJA_RELU = {"ca4c0b1cc43a", "6f18aa33c96a", "54ee9828b07d", "fff3ca38ccdd", "803b94279693", "6a14abbd7404", "a44bc6eb4b1c", "368f1f1d395b", "eaca8bece0f4", "c321c1780f46",
-             "368f21df33b0", "9c6eed8d43ce", "41d2e8dcf814"}
+             "368f21df33b0", "9c6eed8d43ce", "41d2e8dcf814",
+             # relus le 29/12 : l'ancienne date est bien écrite dans l'annonce, encore ouverte
+             "19477227e630", "c801d4d33702", "e7318271653b", "fe8ad7ff3c96", "6442af6d453a", "e2c4835bf7e2", "9ac6946151e5", "add18cee1494", "d227b62ea4b0"}
 
 
 def relu(o):
@@ -70,6 +87,30 @@ def cas():
     for t, att in CAS_EVENEMENT:
         if S.is_event_title(t) != att:
             rates.append(f"événement : « {t} »")
+    for u, att in CAS_VILLE:
+        if S.wd_city(u) != att:
+            rates.append(f"ville : {u.split('/job/')[1]} → {S.wd_city(u)} au lieu de {att}")
+    o = {"city": "Non précisée", "page_city": "Genève"}
+    S.garde_ville(o)
+    p = {"city": "Non précisée"}
+    S.garde_ville(p, {"city": "Amsterdam"})
+    if (o["city"], p["city"]) != ("Genève", "Amsterdam"):
+        rates.append("ville : une ville connue est remplacée par « Non précisée »")
+    for t, att in CAS_DUREE:
+        d = S.read_duration("Internship", t, "")
+        if d[1] != att:
+            rates.append(f"durée : « {t[:60]} » → {d[0] or 'rien'}")
+    for t, att in CAS_DEBUT:
+        d = (S.read_start("Internship", t, "") or {}).get("start")
+        if d != att:
+            rates.append(f"début : « {t[:60]} » → {d}")
+    o = {"title": "Human Resources - Full-Time Analyst, Belfast, 2027 (2026 Summer Intern Converts Only)"}
+    S.confirm_stage(o)
+    if not o.get("unconf"):
+        rates.append("pas un stage : embauche réservée aux anciens stagiaires")
+    page = (S.ROOT / "site" / "index.html").read_text(encoding="utf-8")  # chiffres des filtres : le vrai test est scraper/test_filtres.py
+    if "function compteurs(" not in page or "function railSync(s,n){poseCompteurs(s)" not in page:
+        rates.append("filtres : les chiffres ne suivent plus les filtres actifs (index.html)")
     for t, d, att in CAS_PAS_STAGE:
         o = {"title": t, "dur_m": d, "sales_level": "sales"}
         S.marque_pas_stage(o)
@@ -118,6 +159,14 @@ def controler(J):
         c = o.get("city") or ""
         if c and c not in S.CITIES and re.search(r"(?i)\b(standorte|student|deutschland|remote|office|various|multiple|locations?|risk|sales|bank|intern)\b|\d", c):
             note("ville douteuse", o, c)
+        if c in ("", "Non précisée") and (o.get("page_city") in S.CITIES or S.wd_city(o["url"]) in S.CITIES):
+            note("ville connue mais affichée « Non précisée »", o, o.get("page_city") or S.wd_city(o["url"]))
+        if re.fullmatch(r"[A-Z][a-z]{1,3}", c) and c not in S.CITIES and f"/{c.upper()}-" in o["url"]:  # code de bureau pris pour une ville
+            note("ville douteuse", o, c)
+        if o.get("role") == "Autre" and o.get("front_office") and re.search(r"(?i)fixed[- ]income|\bequit(?:y|ies)\b|global markets", t) and not relu(o):
+            note("intitulé de marchés classé « Autre »", o)
+        if (o.get("dur_m") or 0) >= 12 and re.search(r"(?i)\bsummer\b", t) and not re.search(r"(?i)\b(?:1[2-8]|24)\b.{0,3}(?:month|mois)|co-?op", t):
+            note("durée trop longue pour un stage d'été", o, o.get("duration") or "")
         if o.get("deadline") and o["deadline"] > (now + timedelta(days=400)).strftime("%Y-%m-%d"):
             note("date limite douteuse", o, o["deadline"])
         if re.search(r"(?i)breakfast|networking|open day|insight day|webinar", t) and not S.EVENT_JOB_RE.search(t):

@@ -327,12 +327,26 @@ def wd_city(url):
     if "myworkdayjobs.com" not in url or "/job/" not in url:
         return None
     seg = urllib.parse.unquote(url.split("/job/")[1].split("/")[0])
+    code = re.match(r"[A-Z]{2,4}-(?=[A-ZÀ-Ý][a-zà-ÿ])(.+)", seg)  # ING : « KQB-Amsterdam---Herengracht », « CDR-Amsterdam---Cedar » = code du bureau, puis la ville
+    if code:
+        debut = code.group(1).replace("-", " ")
+        hit = next((n for n, rx in CITIES_RE for mm in [rx.search(debut)] if mm and mm.start() == 0), None)
+        if hit:
+            return hit
     m = re.match(r"((?:[A-ZÀ-Ý'.]{2,}-)*[A-ZÀ-Ý'.]{2,})-[A-Z][a-zà-ÿ]", seg)
     if not m:
         return None
     raw = m.group(1)
     hit = first(CITIES_RE, raw.replace("-", " "))
     return hit or "-".join(w.capitalize() for w in raw.split("-"))
+
+
+def garde_ville(o, avant=None):
+    """Une ville connue n'est jamais remplacée par « Non précisée » : ville lue dans la page, sinon celle du passage précédent."""
+    if o.get("city") in (None, "", "Non précisée"):
+        c = next((x for x in (o.get("page_city"), (avant or {}).get("city")) if x in CITIES), None)
+        if c:
+            o["city"] = c
 
 
 def norm_city(location, title):
@@ -416,6 +430,18 @@ def lieu_sg(title, loc):
 _FO, _MO = "Front office", "Middle / Back office"
 CLASSEMENT_RELU = [(co, re.compile(rx, re.I), role, metier, niv) for co, rx, role, metier, niv in (
     ("Société Générale", r"sales credit management", "Finance / Contrôle", "Risques / Contrôle", None),  # contrôle des marges et du P&L
+    # « Fixed income », « equity », « global markets » relus un par un le 29/12 : ces mots seuls ne disent pas le métier
+    ("Morgan Stanley", r"fixed income off-cycle.*copenhagen", "Sales & Trading", _FO, "sales"),  # programme Sales & Trading, desk « Nordic Sales »
+    ("Jefferies", r"fixed income off-cycle.*dubai", "Sales & Trading", _FO, "sales"),  # « Business unit : Sales and Trading », avec les sales, le trading et l'EMTN
+    ("BNP Paribas", r"equity settlements", "Middle / Back office", _MO, None),
+    ("Société Générale", r"equity financing trade support", "Middle / Back office", _MO, None),
+    ("Natixis", r"fo controls on equity and fixed income", "Risques", "Risques / Contrôle", None),  # contrôle de 1er niveau du front office
+    ("Euronext", r"equity listing", "Marchés de capitaux", _FO, None),
+    ("Tikehau Capital", r"^internship - fixed income", "Gestion d'actifs", _FO, None),  # outils Python et suivi des fonds
+    ("BPCE", r"investissements fixed income", "Gestion d'actifs", _FO, None),  # études quantitatives sur des fonds
+    ("Schroders", r"fixed income product", "Gestion d'actifs", _FO, None),
+    ("Lazard", r"assistant de gestion fixed income", "Gestion d'actifs", _FO, None),
+    ("Citadel", r"^equities - citadel associate", "Gestion d'actifs", _FO, None),
     # Structuration et Trading relus un par un le 28/12
     ("Ardian", r"legal-structuration", "Autre", "Autre", None),
     ("BNP Paribas", r"commercial & administrative officer", "Banque privée / Wealth", _FO, None),
@@ -452,7 +478,7 @@ CLASSEMENT_RELU = [(co, re.compile(rx, re.I), role, metier, niv) for co, rx, rol
     ("Tikehau Capital", r"capital formation", "Private equity / Dette privée", _FO, None),
     ("BNP Paribas", r"sales support corporate|chief sales officer|ifitalia", "Autre", "Autre", None),
     ("BNP Paribas", r"sales support officer|client services? (?:intern|professional)", "Middle / Back office", _MO, None),
-    ("BNP Paribas", r"coo - transformation global markets", "Autre", _MO, None),
+    ("BNP Paribas", r"coo - transformation global markets|cost office global markets", "Autre", _MO, None),
     ("BNP Paribas", r"global markets product marketing", "Marchés de capitaux", _FO, None),
     ("Oddo BHF", r"product development & client solutions", "Banque privée / Wealth", _FO, None),
     ("Oddo BHF", r"client & business development", "Autre", "Autre", None),
@@ -820,9 +846,12 @@ def stage_text(text, html=""):
     return False
 
 
+CONVERTS_RE = re.compile(r"(?i)\bconverts? only\b|\bintern converts?\b")  # Citi « Full-Time Analyst (2026 Summer Intern Converts Only) » : une embauche
+
+
 def confirm_stage(o):
     """Marque « unconf » les offres que rien ne confirme comme stage : ni affichées, ni notifiées (page « Écartées »)."""
-    ok = bool(STAGE_TITLE_RE.search(o.get("title") or "")) or o.get("ct") == "stage" or bool((o.get("rd") or {}).get("i")) or is_event_title(o.get("title") or "")
+    ok = not CONVERTS_RE.search(o.get("title") or "") and (bool(STAGE_TITLE_RE.search(o.get("title") or "")) or o.get("ct") == "stage" or bool((o.get("rd") or {}).get("i")) or is_event_title(o.get("title") or ""))
     if ok:
         o.pop("unconf", None)
     else:
@@ -1647,6 +1676,8 @@ def _merge_starts(toks):
 def read_start(title, desc, full="", ref=None, us=False):
     """Début du stage lu dans le titre, puis les champs « Date de début », puis le texte. None si rien d'écrit."""
     ref = ref or NOW
+    # « mention your availability period (e.g. from May 2026 to October 2026) » : un exemple n'est pas une date de début
+    desc, full = (re.sub(r"(?i)\((?:e\.? ?g\.?|for example|par ex\w*\.?|bijv\w*\.?|z\. ?b\.?)[^()]{0,120}\)", " ", x or "") for x in (desc, full))
     lo, hi = _ym(*_add(ref.year, ref.month, -13)), _ym(*_add(ref.year, ref.month, 20))
     ty = [int(y) for y in re.findall(r"(?<!\d)(20[2-3]\d)(?!\d)", title or "")]
     ty1 = ty[0] if len(set(ty)) == 1 else None
@@ -1765,6 +1796,7 @@ DUR_TRAP_B = re.compile(r"\b(?:within(?: an?| the)?|entro|innerhalb(?: von)?|(?<
 DUR_TRAP_A = re.compile(r"^[\s\-–,(]*(?:\+\W*)?(?:(?:of|d['’](?=\w)|de|di|an|von|full[- ]time|professional|relevant|prior|work|previous|hands[- ]on|similar|minimum|practical|related|working|or more|ou plus|in|intensive|classroom)\b\W*){0,4}(?:exp[ée]rience|berufserfahrung|erfahrung|esperienza|experiencia|"
                         r"ago|after|post|following|before|prior|notice|probation|old|rotation|training|onboarding|orientation|induction|bootcamp|course\b|paid (?:leave|holiday|vacation)|vacation|leave|in advance|avant|warranty|history|in business|of (?:university|college|study|studies|education|bachelor)|"
                         r"d['’][ée]tudes?|consecutive|leaders|d['’]exp|validity|from (?:the )?(?:date|graduat)|anniversary|post\b|dal cons|zur[üu]ck|stem\b)", re.I)
+DIPLOME_RE = re.compile(r"(?i)^[\s\-–,(]*(?:full[- ]time |accelerated |university |graduate |undergraduate |post-?graduate |de |d['’])*(?:master|bachelor|licence|mba\b|ph\.? ?d|doctora|degree|diploma|college|law school|studium|undergrad)|^\W*(?:ending|ended)\b")
 DUR_NOISE = re.compile(r"probation|p[ée]riode d['’]essai|probezeit|pr[ée]avis|notice period|parental|maternity|paternit|vacation|visa|work authori|permit|graduat(?:e|ed|ing|ion) (?:within|in the)|pension|401|insurance|benefits|avantages|cong[ée]s|\bOPT\b|cookie|browser|navigateur|preferenza|consent", re.I)
 
 
@@ -1792,6 +1824,8 @@ def read_duration(title, desc, full="", start=None):
             week = unit[0] in "w" or unit.startswith(("sem", "sett"))
             year = unit.startswith(("an", "year", "jahr", "añ"))
             if year and not (lab or re.search(r"(?i)(?:intern|stage|contra|V\.?I\.?E|placement|program|trainee|apprenti|alternance|cdd|assignment)", sa[:30]) or (src == "title")):
+                continue
+            if DIPLOME_RE.match(t[m.end():m.end() + 60]):  # « 2-year Master's degree program » : durée des études, pas du stage
                 continue
             if (week and not 1 <= hi <= 52) or (year and hi > 3) or (not week and not year and not 1 <= hi <= 36):
                 continue
@@ -2060,6 +2094,12 @@ def apply_dates(o):
             autres = {x for lab in o["start_p"] if not lab.startswith("Été ") for x in _label_months(lab)}
             o["start_m"] = [x for x in o["start_m"] if x[5:] not in ("07", "08") or x in autres]
         o["start_src"] = "title" if s_.get("src") == "title" else "liste" if s_ is ls else "page"
+    if ((rd or {}).get("d") or ["", None])[1] in (12.0, 24.0, 36.0):  # lecture déjà enregistrée : même contrôle sur le profil
+        an = int(rd["d"][1] // 12)
+        L_ = [l for l in (o.get("profil") or []) + (o.get("missions") or [])]
+        rx = re.compile(rf"(?i)\b(?:{an}|{['one', 'two', 'three'][an - 1]})[- ]years?(?P<s>.*)")
+        if any(DIPLOME_RE.match(m["s"]) for l in L_ for m in [rx.search(l)] if m) and rd["d"][0] == f"{an * 12} mois":
+            rd["d"] = ["", None]
     d = (rd or {}).get("d") or list(read_duration(o.get("title", ""), "", "", s_ if s_ and s_.get("dur") else None))
     if not d[0] and s_ and s_ is ls and s_.get("dur"):
         d = s_["dur"]  # « June-September » dans la liste du site : 4 mois
@@ -3547,6 +3587,9 @@ async def run() -> int:
             o["city"] = "Vienne"  # UniCredit Bank Austria (annonces relues le 28/12)
         if o.get("city") in VILLES_A_CORRIGER:
             o["city"] = VILLES_A_CORRIGER[o["city"]]
+        garde_ville(o, old.get(o["id"]))
+        if o.get("zone") == "Non précisée":
+            o["zone"] = zone_of(o)
         if is_true_sales(o.get("title", "")) and o.get("role") in (None, "", "Autre", "Recherche", "Structuration", "Trading", "Gestion d'actifs", "Banque privée / Wealth", "Marchés de capitaux"):
             o["role"] = "Sales" if not re.search(r"trad", o.get("title", ""), re.I) else "Sales & Trading"
             o["front_office"], o["metier"] = True, "Front office"
@@ -3951,6 +3994,10 @@ FR_FIX = [(r"(?i)\b[ée]tudiant(?:\(e\)|e)?s (?:salari[ée]e?s|employ[ée]e?s|tr
 
 
 VERIFIED = {
+    # relu le 29/12 : « in the twelve months ending June 2025 » parlait des ventes de l'équipe, pas du stage
+    "https://hl.wd1.myworkdayjobs.com/en-US/Campus/job/New-York-NY-USA/XMLNAME-2028-Summer-Financial-Analyst---Capital-Solutions": {"duration": "", "dur_m": None},
+    # relu le 29/12 : « able to start as soon as possible » (mai 2026 n'était qu'un exemple de lettre)
+    "https://www.werkenbijabnamro.nl/en/vacancy/8582/": {"start": "asap", "starts": ["asap"], "start_src": "page"},
     "https://job-boards.greenhouse.io/galaxydigitalservices/jobs/6242350004": {"start": "2027-06", "starts": ["2027-06"], "duration": "9 sem.", "dur_m": 2.1,
         "start_src": "page", "start_note": "Programme du 7 juin au 6 août 2027 (annonce)"},
     "https://jobs.commerzbank.com/index.php?ac=jobad&id=63456": {"start": "2027-04", "starts": ["2027-04"], "start_src": "page",
