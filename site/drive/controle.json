@@ -1,12 +1,14 @@
 {
- "maj": "2026-12-29T01:37:37+00:00",
+ "maj": "2026-12-29T02:26:03+00:00",
  "cas_rates": [],
  "resume": {
   "début avant la publication": 12,
   "sales sans missions": 2
  },
  "sources": [],
- "ecarts_depuis_la_veille": [],
+ "ecarts_depuis_la_veille": [
+  "société Coinbase : 11 → 9"
+ ],
  "anomalies": [
   {
    "regle": "sales sans missions",
