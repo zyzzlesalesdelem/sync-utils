@@ -1,14 +1,15 @@
 {
- "maj": "2026-12-30T14:37:08+00:00",
+ "maj": "2026-12-30T15:07:26+00:00",
  "cas_rates": [],
  "resume": {
   "sales sans missions": 2,
   "début avant l'année de l'intitulé": 1
  },
- "sources": [
-  "Robot du Mac : rien reçu depuis plus de 14 h"
+ "sources": [],
+ "ecarts_depuis_la_veille": [
+  "société Lombard Odier : 27 → 24",
+  "société UBS : 43 → 48"
  ],
- "ecarts_depuis_la_veille": [],
  "anomalies": [
   {
    "regle": "début avant l'année de l'intitulé",
