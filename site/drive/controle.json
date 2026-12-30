@@ -1,18 +1,17 @@
 {
- "maj": "2026-12-30T20:36:27+00:00",
+ "maj": "2026-12-30T21:07:16+00:00",
  "cas_rates": [],
  "resume": {
-  "sales sans missions": 3,
-  "début avant l'année de l'intitulé": 1,
-  "intitulé de marchés classé « Autre »": 1
+  "sales sans missions": 4,
+  "sales qui n'est peut-être pas un stage": 1,
+  "début avant l'année de l'intitulé": 1
  },
  "sources": [
-  "Natixis : illisible depuis le 2026-12-30 (le site n'a renvoyé aucune offre (page vide, bloquée ou chan)",
   "Rabobank : illisible depuis le 2026-12-30 (HTTP Error 403: Forbidden)"
  ],
  "ecarts_depuis_la_veille": [
   "société BMO : 58 → 66",
-  "société RBC : 37 → 33",
+  "société RBC : 37 → 32",
   "société Lombard Odier : 27 → 23",
   "société State Street : 20 → 17",
   "société Houlihan Lokey : 20 → 17",
@@ -30,21 +29,21 @@
    "depuis": "2026-12-30"
   },
   {
+   "regle": "sales qui n'est peut-être pas un stage",
+   "offre": "be701b187392",
+   "societe": "BNP Paribas",
+   "titre": "Global Markets Trainee Academy",
+   "detail": "10 mois",
+   "url": "https://group.bnpparibas/emploi-carriere/offre-emploi/coo-bm-us-global-markets-trainee-academy",
+   "depuis": "2026-12-30"
+  },
+  {
    "regle": "début avant l'année de l'intitulé",
    "offre": "73a0268a0d77",
    "societe": "Société Générale",
    "titre": "2028 Global Transaction & Payment Services Summer Analyst Program",
    "detail": "2027-06",
    "url": "https://careers.societegenerale.com/en/job-offers/2028-global-transaction-payment-services-summer-analyst-program-26000OF6-en",
-   "depuis": "2026-12-30"
-  },
-  {
-   "regle": "intitulé de marchés classé « Autre »",
-   "offre": "be701b187392",
-   "societe": "BNP Paribas",
-   "titre": "COO - BM US Global Markets Trainee Academy",
-   "detail": "",
-   "url": "https://group.bnpparibas/emploi-carriere/offre-emploi/coo-bm-us-global-markets-trainee-academy",
    "depuis": "2026-12-30"
   },
   {
@@ -55,6 +54,15 @@
    "detail": "HTTPError HTTP Error 429: trop de lectures, réessai au prochain passage",
    "url": "https://ing.wd3.myworkdayjobs.com/en-US/ICSGBLCOR/job/Bratislava/Internship---Client-Services-Intern-with-German-and-English--for-students-only-_REQ-10126621",
    "depuis": "2026-12-28"
+  },
+  {
+   "regle": "sales sans missions",
+   "offre": "c8367690dd3b",
+   "societe": "TD",
+   "titre": "2028 Summer Analyst Program – Global Markets Sales, Trading (New York)",
+   "detail": "HTTPError HTTP Error 429: trop de lectures, réessai au prochain passage",
+   "url": "https://td.wd3.myworkdayjobs.com/en-US/TD_Bank_Careers/job/New-York-New-York/XMLNAME-2028-Summer-Analyst-Program---Global-Markets-Sales--Trading--New-York-_R_1526976-1",
+   "depuis": "2026-12-30"
   },
   {
    "regle": "sales sans missions",
