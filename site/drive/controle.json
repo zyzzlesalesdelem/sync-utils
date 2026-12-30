@@ -1,8 +1,9 @@
 {
- "maj": "2026-12-30T10:17:39+00:00",
+ "maj": "2026-12-30T10:48:02+00:00",
  "cas_rates": [],
  "resume": {
-  "sales sans missions": 2
+  "sales sans missions": 2,
+  "début avant l'année de l'intitulé": 1
  },
  "sources": [],
  "ecarts_depuis_la_veille": [
@@ -10,6 +11,15 @@
   "société RBC : 33 → 37"
  ],
  "anomalies": [
+  {
+   "regle": "début avant l'année de l'intitulé",
+   "offre": "73a0268a0d77",
+   "societe": "Société Générale",
+   "titre": "2028 Global Transaction & Payment Services Summer Analyst Program",
+   "detail": "2027-06",
+   "url": "https://careers.societegenerale.com/en/job-offers/2028-global-transaction-payment-services-summer-analyst-program-26000OF6-en",
+   "depuis": "2026-12-30"
+  },
   {
    "regle": "sales sans missions",
    "offre": "a381604e5d6d",
