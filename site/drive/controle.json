@@ -1,20 +1,32 @@
 {
- "maj": "2026-12-30T17:07:22+00:00",
+ "maj": "2026-12-30T17:47:17+00:00",
  "cas_rates": [],
  "resume": {
-  "sales sans missions": 2,
-  "début avant l'année de l'intitulé": 1
+  "sales sans missions": 3,
+  "début avant l'année de l'intitulé": 1,
+  "intitulé de marchés classé « Autre »": 1
  },
  "sources": [],
  "ecarts_depuis_la_veille": [
   "société BMO : 58 → 66",
+  "société RBC : 37 → 33",
   "société ING : 26 → 23",
   "société Lombard Odier : 27 → 23",
+  "société State Street : 20 → 17",
   "société Houlihan Lokey : 20 → 17",
   "société DV Trading : 13 → 9",
   "société UBS : 43 → 49"
  ],
  "anomalies": [
+  {
+   "regle": "sales sans missions",
+   "offre": "689ae609f6be",
+   "societe": "BNP Paribas",
+   "titre": "Intern (all genders) Relationship Management Team at BNP Paribas Securities Services",
+   "detail": "",
+   "url": "https://group.bnpparibas/emploi-carriere/offre-emploi/intern-all-genders-relationship-management-team-at-bnp-paribas-securities-services",
+   "depuis": "2026-12-30"
+  },
   {
    "regle": "début avant l'année de l'intitulé",
    "offre": "73a0268a0d77",
@@ -22,6 +34,15 @@
    "titre": "2028 Global Transaction & Payment Services Summer Analyst Program",
    "detail": "2027-06",
    "url": "https://careers.societegenerale.com/en/job-offers/2028-global-transaction-payment-services-summer-analyst-program-26000OF6-en",
+   "depuis": "2026-12-30"
+  },
+  {
+   "regle": "intitulé de marchés classé « Autre »",
+   "offre": "be701b187392",
+   "societe": "BNP Paribas",
+   "titre": "COO - BM US Global Markets Trainee Academy",
+   "detail": "",
+   "url": "https://group.bnpparibas/emploi-carriere/offre-emploi/coo-bm-us-global-markets-trainee-academy",
    "depuis": "2026-12-30"
   },
   {
