@@ -1,5 +1,5 @@
 {
- "maj": "2026-12-30T16:37:21+00:00",
+ "maj": "2026-12-30T17:07:22+00:00",
  "cas_rates": [],
  "resume": {
   "sales sans missions": 2,
@@ -7,8 +7,12 @@
  },
  "sources": [],
  "ecarts_depuis_la_veille": [
-  "société Lombard Odier : 27 → 24",
-  "société UBS : 43 → 48"
+  "société BMO : 58 → 66",
+  "société ING : 26 → 23",
+  "société Lombard Odier : 27 → 23",
+  "société Houlihan Lokey : 20 → 17",
+  "société DV Trading : 13 → 9",
+  "société UBS : 43 → 49"
  ],
  "anomalies": [
   {
