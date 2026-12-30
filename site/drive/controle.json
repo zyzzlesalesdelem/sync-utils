@@ -1,12 +1,14 @@
 {
- "maj": "2026-12-30T18:47:14+00:00",
+ "maj": "2026-12-30T18:58:13+00:00",
  "cas_rates": [],
  "resume": {
   "sales sans missions": 3,
   "début avant l'année de l'intitulé": 1,
   "intitulé de marchés classé « Autre »": 1
  },
- "sources": [],
+ "sources": [
+  "Rabobank : illisible depuis le 2026-12-30 (HTTP Error 403: Forbidden)"
+ ],
  "ecarts_depuis_la_veille": [
   "société BMO : 58 → 66",
   "société RBC : 37 → 33",
