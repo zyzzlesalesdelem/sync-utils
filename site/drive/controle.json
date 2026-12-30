@@ -1,8 +1,8 @@
 {
- "maj": "2026-12-30T21:37:02+00:00",
+ "maj": "2026-12-30T22:36:59+00:00",
  "cas_rates": [],
  "resume": {
-  "sales sans missions": 4,
+  "sales sans missions": 3,
   "sales qui n'est peut-être pas un stage": 1,
   "début avant l'année de l'intitulé": 1
  },
@@ -10,10 +10,11 @@
   "Rabobank : illisible depuis le 2026-12-30 (HTTP Error 403: Forbidden)"
  ],
  "ecarts_depuis_la_veille": [
-  "société BMO : 58 → 66",
+  "société BMO : 58 → 13",
   "société RBC : 37 → 32",
   "société Lombard Odier : 27 → 23",
-  "société State Street : 20 → 17",
+  "société ABN AMRO : 24 → 20",
+  "société State Street : 20 → 16",
   "société Houlihan Lokey : 20 → 17",
   "société DV Trading : 13 → 9",
   "société UBS : 43 → 49"
@@ -54,15 +55,6 @@
    "detail": "HTTPError HTTP Error 429: trop de lectures, réessai au prochain passage",
    "url": "https://ing.wd3.myworkdayjobs.com/en-US/ICSGBLCOR/job/Bratislava/Internship---Client-Services-Intern-with-German-and-English--for-students-only-_REQ-10126621",
    "depuis": "2026-12-28"
-  },
-  {
-   "regle": "sales sans missions",
-   "offre": "c8367690dd3b",
-   "societe": "TD",
-   "titre": "2028 Summer Analyst Program – Global Markets Sales, Trading (New York)",
-   "detail": "HTTPError HTTP Error 429: trop de lectures, réessai au prochain passage",
-   "url": "https://td.wd3.myworkdayjobs.com/en-US/TD_Bank_Careers/job/New-York-New-York/XMLNAME-2028-Summer-Analyst-Program---Global-Markets-Sales--Trading--New-York-_R_1526976-1",
-   "depuis": "2026-12-30"
   },
   {
    "regle": "sales sans missions",
