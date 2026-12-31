@@ -1,5 +1,5 @@
 {
- "maj": "2026-12-30T23:37:57+00:00",
+ "maj": "2026-12-31T00:38:43+00:00",
  "cas_rates": [],
  "resume": {
   "sales sans missions": 3,
@@ -10,6 +10,7 @@
   "Rabobank : illisible depuis le 2026-12-30 (HTTP Error 403: Forbidden)"
  ],
  "ecarts_depuis_la_veille": [
+  "société HSBC : 33 → 29",
   "société BMO : 58 → 13",
   "société RBC : 37 → 32",
   "société Lombard Odier : 27 → 23",
