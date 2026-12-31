@@ -1,14 +1,12 @@
 {
- "maj": "2026-12-31T00:38:43+00:00",
+ "maj": "2026-12-31T00:52:21+00:00",
  "cas_rates": [],
  "resume": {
   "sales sans missions": 3,
   "sales qui n'est peut-être pas un stage": 1,
   "début avant l'année de l'intitulé": 1
  },
- "sources": [
-  "Rabobank : illisible depuis le 2026-12-30 (HTTP Error 403: Forbidden)"
- ],
+ "sources": [],
  "ecarts_depuis_la_veille": [
   "société HSBC : 33 → 29",
   "société BMO : 58 → 13",
