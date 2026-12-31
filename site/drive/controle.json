@@ -1,5 +1,5 @@
 {
- "maj": "2026-12-31T18:47:05+00:00",
+ "maj": "2026-12-31T19:17:06+00:00",
  "cas_rates": [],
  "resume": {
   "sales sans missions": 3,
@@ -9,7 +9,9 @@
  "sources": [
   "Rabobank : illisible depuis le 2026-12-31 (HTTP Error 403: Forbidden)"
  ],
- "ecarts_depuis_la_veille": [],
+ "ecarts_depuis_la_veille": [
+  "société HSBC : 29 → 26"
+ ],
  "anomalies": [
   {
    "regle": "sales sans missions",
