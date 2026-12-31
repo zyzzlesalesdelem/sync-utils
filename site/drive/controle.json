@@ -1,5 +1,5 @@
 {
- "maj": "2026-12-31T08:06:57+00:00",
+ "maj": "2026-12-31T08:36:51+00:00",
  "cas_rates": [],
  "resume": {
   "sales sans missions": 3,
@@ -9,14 +9,15 @@
  "sources": [],
  "ecarts_depuis_la_veille": [
   "société HSBC : 33 → 29",
-  "société BMO : 58 → 13",
+  "société BMO : 58 → 11",
   "société RBC : 37 → 32",
   "société Lombard Odier : 27 → 23",
   "société ABN AMRO : 24 → 20",
   "société State Street : 20 → 16",
   "société Houlihan Lokey : 20 → 17",
   "société DV Trading : 13 → 9",
-  "société UBS : 43 → 49"
+  "société UBS : 43 → 49",
+  "société Standard Chartered : 15 → 17"
  ],
  "anomalies": [
   {
