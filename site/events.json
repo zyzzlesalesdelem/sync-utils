@@ -1,5 +1,5 @@
 {
-"updated": "2027-01-01T00:06:02+00:00",
+"updated": "2027-01-01T05:51:05+00:00",
 "events": [
 {
 "date": "2026-10-05",
@@ -21,25 +21,6 @@
 "month": "2026-10",
 "kind": "evenement",
 "first_seen": "2026-12-25T14:37:08+00:00"
-},
-{
-"id": "7ff3469e41a2",
-"company": "Goldman Sachs",
-"title": "Applications for Goldman Sachs 2028 Summer Internships Will Open",
-"date": "2027-01-01",
-"place": "Lieu à confirmer",
-"online": false,
-"deadline": null,
-"audience": null,
-"url": "https://www.goldmansachs.com/careers/students/prepare",
-"src": "page",
-"reserved": null,
-"profile_ok": null,
-"type": "Autre",
-"country": "",
-"month": "2027-01",
-"kind": "ouverture",
-"first_seen": "2026-12-23T00:21:31+00:00"
 },
 {
 "id": "4759861bd80b",
@@ -1614,10 +1595,10 @@
 {
 "company": "Goldman Sachs",
 "url": "https://www.goldmansachs.com/careers/students/prepare",
-"ok": true,
-"n": 1,
-"how": "page",
-"error": null
+"ok": false,
+"n": 0,
+"how": "navigateur",
+"error": "page lue (y compris avec le navigateur) mais aucun événement daté à venir"
 },
 {
 "company": "HSBC",
