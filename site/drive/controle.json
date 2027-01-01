@@ -1,5 +1,5 @@
 {
- "maj": "2027-01-01T00:06:02+00:00",
+ "maj": "2027-01-01T01:02:26+00:00",
  "cas_rates": [],
  "resume": {
   "sales sans missions": 3,
@@ -9,7 +9,8 @@
  "sources": [],
  "ecarts_depuis_la_veille": [
   "société Engie : 76 → 67",
-  "société HSBC : 29 → 26"
+  "société HSBC : 29 → 26",
+  "société J.P. Morgan : 28 → 19"
  ],
  "anomalies": [
   {
