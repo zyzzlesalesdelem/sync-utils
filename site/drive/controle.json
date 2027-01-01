@@ -1,5 +1,5 @@
 {
- "maj": "2027-01-01T17:31:08+00:00",
+ "maj": "2027-01-01T17:57:37+00:00",
  "cas_rates": [],
  "resume": {
   "sales sans missions": 3,
@@ -14,7 +14,8 @@
   "société Bank of America : 27 → 31",
   "société J.P. Morgan : 19 → 17",
   "société BPCE : 138 → 117",
-  "société Morgan Stanley : 48 → 54"
+  "société Morgan Stanley : 48 → 54",
+  "société Jefferies : 29 → 26"
  ],
  "anomalies": [
   {
