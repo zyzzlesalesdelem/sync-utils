@@ -1,15 +1,14 @@
 {
- "maj": "2026-12-31T23:47:05+00:00",
+ "maj": "2027-01-01T00:06:02+00:00",
  "cas_rates": [],
  "resume": {
   "sales sans missions": 3,
   "sales qui n'est peut-être pas un stage": 1,
   "début avant l'année de l'intitulé": 1
  },
- "sources": [
-  "Rabobank : illisible depuis le 2026-12-31 (HTTP Error 403: Forbidden)"
- ],
+ "sources": [],
  "ecarts_depuis_la_veille": [
+  "société Engie : 76 → 67",
   "société HSBC : 29 → 26"
  ],
  "anomalies": [
