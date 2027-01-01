@@ -1,20 +1,20 @@
 {
- "maj": "2027-01-01T17:08:33+00:00",
+ "maj": "2027-01-01T17:31:08+00:00",
  "cas_rates": [],
  "resume": {
   "sales sans missions": 3,
   "sales qui n'est peut-être pas un stage": 1,
-  "début avant l'année de l'intitulé": 1
+  "début avant l'année de l'intitulé": 1,
+  "intitulé de marchés classé « Autre »": 1
  },
  "sources": [
-  "Rabobank : illisible depuis le 2027-01-01 (HTTP Error 403: Forbidden)",
   "Robot du Mac : rien reçu depuis plus de 14 h"
  ],
  "ecarts_depuis_la_veille": [
   "société Bank of America : 27 → 31",
   "société J.P. Morgan : 19 → 17",
   "société BPCE : 138 → 117",
-  "société Morgan Stanley : 48 → 53"
+  "société Morgan Stanley : 48 → 54"
  ],
  "anomalies": [
   {
@@ -61,6 +61,15 @@
    "detail": "",
    "url": "https://careers.unicredit.eu/en_GB/jobsuche/JobDetail/AT-EXT-WP-Praktikum-Corporates-8786-u-8671-2027/114713",
    "depuis": "2026-12-28"
+  },
+  {
+   "regle": "intitulé de marchés classé « Autre »",
+   "offre": "57060c0fd5d4",
+   "societe": "Morgan Stanley",
+   "titre": "2028 Fixed Income Summer Analyst Program (New York)",
+   "detail": "",
+   "url": "https://morganstanley.tal.net/vx/candidate/so/pm/1/pl/1/opp/22686",
+   "depuis": "2027-01-01"
   }
  ],
  "ref_le": "2027-01-01T05:51:04+00:00",
