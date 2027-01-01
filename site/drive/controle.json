@@ -1,8 +1,8 @@
 {
- "maj": "2027-01-01T19:28:31+00:00",
+ "maj": "2027-01-01T19:58:17+00:00",
  "cas_rates": [],
  "resume": {
-  "sales sans missions": 5,
+  "sales sans missions": 6,
   "sales qui n'est peut-être pas un stage": 1,
   "début avant l'année de l'intitulé": 1,
   "intitulé de marchés classé « Autre »": 1
@@ -21,9 +21,18 @@
   "société Morgan Stanley : 48 → 54",
   "société TD : 18 → 9",
   "société Jefferies : 29 → 26",
-  "société Standard Chartered : 17 → 22"
+  "société Standard Chartered : 17 → 13"
  ],
  "anomalies": [
+  {
+   "regle": "sales sans missions",
+   "offre": "75f3e952b36c",
+   "societe": "CIBC",
+   "titre": "2028 Global Markets Summer Analyst",
+   "detail": "",
+   "url": "https://cibc.wd3.myworkdayjobs.com/en-US/campus/job/New-York-NY/XMLNAME-2028-Global-Markets-Summer-Analyst_2625302",
+   "depuis": "2027-01-01"
+  },
   {
    "regle": "sales sans missions",
    "offre": "3af1edeea649",
@@ -35,11 +44,11 @@
   },
   {
    "regle": "sales sans missions",
-   "offre": "75f3e952b36c",
-   "societe": "CIBC",
-   "titre": "2028 Global Markets Summer Analyst",
-   "detail": "",
-   "url": "https://cibc.wd3.myworkdayjobs.com/en-US/campus/job/New-York-NY/XMLNAME-2028-Global-Markets-Summer-Analyst_2625302",
+   "offre": "423fccdcfa1f",
+   "societe": "Wells Fargo",
+   "titre": "2028 Markets Summer Analyst Program - Early Careers",
+   "detail": "HTTPError HTTP Error 429: trop de lectures, réessai au prochain passage",
+   "url": "https://wf.wd1.myworkdayjobs.com/en-US/WellsFargoJobs/job/NEW-YORK-NY/XMLNAME-2028-Markets-Summer-Analyst-Program---Early-Careers_R-592833",
    "depuis": "2027-01-01"
   },
   {
