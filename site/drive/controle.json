@@ -1,5 +1,5 @@
 {
- "maj": "2027-01-01T10:47:50+00:00",
+ "maj": "2027-01-01T11:17:59+00:00",
  "cas_rates": [],
  "resume": {
   "sales sans missions": 3,
@@ -10,7 +10,7 @@
   "Robot du Mac : rien reçu depuis plus de 14 h"
  ],
  "ecarts_depuis_la_veille": [
-  "société Bank of America : 27 → 30",
+  "société Bank of America : 27 → 31",
   "société BPCE : 138 → 117"
  ],
  "anomalies": [
