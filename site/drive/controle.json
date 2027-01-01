@@ -1,5 +1,5 @@
 {
- "maj": "2027-01-01T11:17:59+00:00",
+ "maj": "2027-01-01T11:38:48+00:00",
  "cas_rates": [],
  "resume": {
   "sales sans missions": 3,
@@ -7,6 +7,7 @@
   "début avant l'année de l'intitulé": 1
  },
  "sources": [
+  "Rabobank : illisible depuis le 2027-01-01 (HTTP Error 403: Forbidden)",
   "Robot du Mac : rien reçu depuis plus de 14 h"
  ],
  "ecarts_depuis_la_veille": [
