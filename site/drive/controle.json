@@ -1,5 +1,5 @@
 {
- "maj": "2027-01-01T14:08:12+00:00",
+ "maj": "2027-01-01T14:38:28+00:00",
  "cas_rates": [],
  "resume": {
   "sales sans missions": 3,
@@ -12,7 +12,8 @@
  ],
  "ecarts_depuis_la_veille": [
   "société Bank of America : 27 → 31",
-  "société BPCE : 138 → 117"
+  "société BPCE : 138 → 117",
+  "société Morgan Stanley : 48 → 53"
  ],
  "anomalies": [
   {
