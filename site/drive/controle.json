@@ -1,5 +1,5 @@
 {
- "maj": "2027-01-01T05:51:04+00:00",
+ "maj": "2027-01-01T06:18:00+00:00",
  "cas_rates": [],
  "resume": {
   "sales sans missions": 3,
@@ -7,14 +7,7 @@
   "début avant l'année de l'intitulé": 1
  },
  "sources": [],
- "ecarts_depuis_la_veille": [
-  "société Engie : 76 → 67",
-  "société HSBC : 29 → 26",
-  "société J.P. Morgan : 28 → 19",
-  "société Morgan Stanley : 35 → 48",
-  "société Bank of America : 14 → 27",
-  "société Goldman Sachs : 117 → 190"
- ],
+ "ecarts_depuis_la_veille": [],
  "anomalies": [
   {
    "regle": "sales sans missions",
