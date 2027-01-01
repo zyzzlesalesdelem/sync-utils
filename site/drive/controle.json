@@ -1,23 +1,47 @@
 {
- "maj": "2027-01-01T18:27:32+00:00",
+ "maj": "2027-01-01T18:58:33+00:00",
  "cas_rates": [],
  "resume": {
-  "sales sans missions": 3,
+  "sales sans missions": 5,
   "sales qui n'est peut-être pas un stage": 1,
   "début avant l'année de l'intitulé": 1,
   "intitulé de marchés classé « Autre »": 1
  },
  "sources": [
-  "Robot du Mac : rien reçu depuis plus de 14 h"
+  "BNP Paribas : illisible depuis le 2027-01-01 (site protégé contre les robots (Access Denied) : à consulter)",
+  "Citadel : illisible depuis le 2027-01-01 (site protégé contre les robots (Attention Required! | Cloudf)",
+  "Rothschild & Co : illisible depuis le 2027-01-01 (site protégé contre les robots (Un instant…) : à consulter d)"
  ],
  "ecarts_depuis_la_veille": [
   "société Bank of America : 27 → 31",
   "société J.P. Morgan : 19 → 17",
   "société BPCE : 138 → 117",
+  "société State Street : 16 → 3",
+  "société CIBC : 12 → 17",
   "société Morgan Stanley : 48 → 54",
-  "société Jefferies : 29 → 26"
+  "société TD : 18 → 9",
+  "société Jefferies : 29 → 26",
+  "société Standard Chartered : 17 → 22"
  ],
  "anomalies": [
+  {
+   "regle": "sales sans missions",
+   "offre": "3af1edeea649",
+   "societe": "Wells Fargo",
+   "titre": "2028 Markets Summer Analyst Program CA - Early Careers",
+   "detail": "",
+   "url": "https://wf.wd1.myworkdayjobs.com/en-US/WellsFargoJobs/job/LOS-ANGELES-CA/XMLNAME-2028-Markets-Summer-Analyst-Program-CA---Early-Careers_R-592839",
+   "depuis": "2027-01-01"
+  },
+  {
+   "regle": "sales sans missions",
+   "offre": "75f3e952b36c",
+   "societe": "CIBC",
+   "titre": "2028 Global Markets Summer Analyst",
+   "detail": "",
+   "url": "https://cibc.wd3.myworkdayjobs.com/en-US/campus/job/New-York-NY/XMLNAME-2028-Global-Markets-Summer-Analyst_2625302",
+   "depuis": "2027-01-01"
+  },
   {
    "regle": "sales sans missions",
    "offre": "689ae609f6be",
