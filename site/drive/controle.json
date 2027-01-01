@@ -1,5 +1,5 @@
 {
- "maj": "2027-01-01T07:17:50+00:00",
+ "maj": "2027-01-01T07:47:50+00:00",
  "cas_rates": [],
  "resume": {
   "sales sans missions": 3,
@@ -9,7 +9,9 @@
  "sources": [
   "Robot du Mac : rien reçu depuis plus de 14 h"
  ],
- "ecarts_depuis_la_veille": [],
+ "ecarts_depuis_la_veille": [
+  "société BPCE : 138 → 117"
+ ],
  "anomalies": [
   {
    "regle": "sales sans missions",
