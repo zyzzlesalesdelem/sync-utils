@@ -1,5 +1,5 @@
 {
-"updated": "2027-01-02T05:01:51+00:00",
+"updated": "2027-01-02T10:52:48+00:00",
 "events": [
 {
 "date": "2026-10-05",
@@ -1538,7 +1538,8 @@
 "url": "https://www.commerzbank.de/group/careers/events/",
 "ok": false,
 "n": 0,
-"error": "page bloquée ou illisible (<urlopen error [Errno 104] Connection reset by peer>)"
+"how": "navigateur",
+"error": "page lue (y compris avec le navigateur) mais aucun événement daté à venir"
 },
 {
 "company": "Deutsche Bank",
