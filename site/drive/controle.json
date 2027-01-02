@@ -1,5 +1,5 @@
 {
- "maj": "2027-01-02T10:52:48+00:00",
+ "maj": "2027-01-02T11:18:45+00:00",
  "cas_rates": [],
  "resume": {
   "sales sans missions": 6,
@@ -13,9 +13,19 @@
   "Rothschild & Co : illisible depuis le 2027-01-01 (site protégé contre les robots (Un instant…) : à consulter d)"
  ],
  "ecarts_depuis_la_veille": [
+  "société HSBC : 26 → 29",
   "société Robinhood : 23 → 8"
  ],
  "anomalies": [
+  {
+   "regle": "sales sans missions",
+   "offre": "75f3e952b36c",
+   "societe": "CIBC",
+   "titre": "2028 Global Markets Summer Analyst",
+   "detail": "",
+   "url": "https://cibc.wd3.myworkdayjobs.com/en-US/campus/job/New-York-NY/XMLNAME-2028-Global-Markets-Summer-Analyst_2625302",
+   "depuis": "2027-01-01"
+  },
   {
    "regle": "sales sans missions",
    "offre": "3af1edeea649",
@@ -32,15 +42,6 @@
    "titre": "2028 Markets Summer Analyst Program - Early Careers",
    "detail": "HTTPError HTTP Error 429: trop de lectures, réessai au prochain passage",
    "url": "https://wf.wd1.myworkdayjobs.com/en-US/WellsFargoJobs/job/NEW-YORK-NY/XMLNAME-2028-Markets-Summer-Analyst-Program---Early-Careers_R-592833",
-   "depuis": "2027-01-01"
-  },
-  {
-   "regle": "sales sans missions",
-   "offre": "75f3e952b36c",
-   "societe": "CIBC",
-   "titre": "2028 Global Markets Summer Analyst",
-   "detail": "",
-   "url": "https://cibc.wd3.myworkdayjobs.com/en-US/campus/job/New-York-NY/XMLNAME-2028-Global-Markets-Summer-Analyst_2625302",
    "depuis": "2027-01-01"
   },
   {
