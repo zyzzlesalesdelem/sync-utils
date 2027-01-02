@@ -1,5 +1,5 @@
 {
-"updated": "2027-01-01T23:18:59+00:00",
+"updated": "2027-01-02T05:01:51+00:00",
 "events": [
 {
 "date": "2026-10-05",
@@ -21,25 +21,6 @@
 "month": "2026-10",
 "kind": "evenement",
 "first_seen": "2026-12-25T14:37:08+00:00"
-},
-{
-"id": "4759861bd80b",
-"company": "Morgan Stanley",
-"title": "Morgan Stanley Asia 2027/28 Recruiting News",
-"date": "2027-01-01",
-"place": "Australia,Japan,China,Hong Kong,Singapore,Korea, Republic of + en ligne",
-"online": false,
-"deadline": null,
-"audience": "Undergraduate",
-"url": "https://morganstanley.tal.net/vx/candidate/so/pm/1/pl/2/opp/22491",
-"src": "page",
-"reserved": null,
-"profile_ok": false,
-"type": "Autre",
-"country": "Hong Kong",
-"month": "2027-01",
-"kind": "evenement",
-"first_seen": "2026-12-31T18:18:03+00:00"
 },
 {
 "id": "2dc3bfaf0c5f",
@@ -342,15 +323,15 @@
 "first_seen": "2026-12-25T14:37:08+00:00"
 },
 {
-"id": "519c631ecfaa",
+"id": "be8a92e49060",
 "company": "Morgan Stanley",
-"title": "Insight into Technology Apprenticeships at Morgan Stanley (Glasgow)",
+"title": "2027 Insight into Technology Apprenticeships at Morgan Stanley (London)",
 "date": "2027-01-21",
 "place": "En ligne",
 "online": true,
-"deadline": "2027-01-17",
+"deadline": "2027-01-18",
 "audience": "Pre-University",
-"url": "https://morganstanley.tal.net/vx/candidate/so/pm/1/pl/2/opp/22461",
+"url": "https://morganstanley.tal.net/vx/candidate/so/pm/1/pl/2/opp/22743",
 "src": "page",
 "reserved": null,
 "profile_ok": false,
@@ -362,15 +343,15 @@
 "first_seen": "2026-12-22T23:53:53+00:00"
 },
 {
-"id": "be8a92e49060",
+"id": "519c631ecfaa",
 "company": "Morgan Stanley",
-"title": "2027 Insight into Technology Apprenticeships at Morgan Stanley (London)",
+"title": "Insight into Technology Apprenticeships at Morgan Stanley (Glasgow)",
 "date": "2027-01-21",
 "place": "En ligne",
 "online": true,
-"deadline": "2027-01-18",
+"deadline": "2027-01-17",
 "audience": "Pre-University",
-"url": "https://morganstanley.tal.net/vx/candidate/so/pm/1/pl/2/opp/22743",
+"url": "https://morganstanley.tal.net/vx/candidate/so/pm/1/pl/2/opp/22461",
 "src": "page",
 "reserved": null,
 "profile_ok": false,
@@ -1557,8 +1538,7 @@
 "url": "https://www.commerzbank.de/group/careers/events/",
 "ok": false,
 "n": 0,
-"how": "navigateur",
-"error": "page lue (y compris avec le navigateur) mais aucun événement daté à venir"
+"error": "page bloquée ou illisible (<urlopen error [Errno 104] Connection reset by peer>)"
 },
 {
 "company": "Deutsche Bank",
